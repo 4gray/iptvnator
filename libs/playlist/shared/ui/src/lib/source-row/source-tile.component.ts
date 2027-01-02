@@ -88,10 +88,15 @@ export class SourceTileComponent {
         const reason = status.pending
             ? 'checking'
             : (status.reason ?? REACHABILITY_REASON[status.reachability]);
-        const label = this.translate.instant(`SOURCE_HEALTH.REASON.${reason}`);
+        const kind = resolvePlaylistSourceKind(this.playlist());
+        const label = this.translate.instant(
+            kind === 'xtream' && reason === 'available'
+                ? 'SOURCE_HEALTH.XTREAM_ACCOUNT_ACTIVE'
+                : `SOURCE_HEALTH.REASON.${reason}`
+        );
         // An M3U check reaches the playlist URL, not its channels.
         const scope =
-            resolvePlaylistSourceKind(this.playlist()) === 'm3u'
+            kind === 'm3u'
                 ? this.translate.instant('SOURCE_HEALTH.M3U_SCOPE')
                 : '';
         const time = status.checkedAt

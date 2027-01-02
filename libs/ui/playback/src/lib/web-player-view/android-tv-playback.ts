@@ -58,6 +58,7 @@ export class AndroidTvPlayback {
     readonly isEnabled = this.enabled.asReadonly();
     readonly isShell = typeof this.window?.TvShell?.postMessage === 'function';
     readonly failed = computed(() => this.ownedSession()?.failed === true);
+    readonly started = computed(() => this.ownedSession()?.started === true);
     readonly unavailable = computed(
         () => this.ownedSession()?.unavailable === true
     );

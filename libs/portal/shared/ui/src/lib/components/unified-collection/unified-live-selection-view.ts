@@ -85,6 +85,9 @@ export function createUnifiedLiveSelectionView(options: {
             ...playback,
             streamUrl: timeshift.url,
             isLive: false,
+            sourcePlaylistId:
+                playback.catalogIdentity?.playlistId ??
+                playback.sourcePlaylistId,
             catalogIdentity: undefined,
         };
     });

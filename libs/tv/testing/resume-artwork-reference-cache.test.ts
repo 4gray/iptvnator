@@ -113,7 +113,6 @@ test('cold artwork reference cache reuses only authorized current page without p
         new AbortController().signal,
         () => true,
         () => undefined,
-        undefined,
         cold.readReferences(binding, page, source, () => true)
     );
     assert.equal(requests, 0);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import {
     ResumePrefetch,
     ResumeArtworkMemory,
@@ -17,10 +17,7 @@ import type { Source, UserData } from '@iptvnator/tv/util';
 import { initialResumeDemand } from './continue-watching-rail';
 
 export type VerifiedResumeSelection = { id: string; revision: number };
-type PrefetchHandle = Pick<
-    ResumePrefetch,
-    'take' | 'discard' | 'settled' | 'ready'
->;
+type PrefetchHandle = Pick<ResumePrefetch, 'take' | 'discard' | 'ready'>;
 type Started = {
     eligibility: ResumePrefetchEligibility;
     handle: PrefetchHandle;
@@ -33,7 +30,6 @@ export class ProfileResumePrefetch {
     private pages = new Map<string, Started>();
     private selected?: VerifiedResumeSelection;
     private claimed = false;
-    private claimedArtwork?: PrefetchHandle;
     private artworkMemory = new ResumeArtworkMemory();
     private artworkGrant?: string;
     constructor(
@@ -51,8 +47,7 @@ export class ProfileResumePrefetch {
     ) {}
     discard() {
         this.controller?.abort();
-        this.claimedArtwork?.discard();
-        this.claimedArtwork = undefined;
+        this.controller = undefined;
         this.metadataReady = undefined;
         for (const { handle } of this.pages.values()) handle.discard();
         this.pages.clear();
@@ -85,14 +80,19 @@ export class ProfileResumePrefetch {
         resumePrefetchTrace('prepare-start');
         const controller = new AbortController();
         this.controller = controller;
-        const stillCurrent = () =>
-            !controller.signal.aborted &&
-            tvLibraryReadOptimizations() &&
-            listCurrent() &&
-            current().activeId === source.id &&
-            sameActivitySource(current(), source) &&
-            validResumePrefetchGrant(current().library)?.generation ===
-                grant.generation;
+        const stillCurrent = () => {
+            if (controller.signal.aborted || !listCurrent()) return false;
+            const now = current();
+            return (
+                tvLibraryReadOptimizations() &&
+                now.activeId === source.id &&
+                sameActivitySource(now, source) &&
+                now.sources.find((item) => item.id === source.id)
+                    ?.searchBrowsing === source.searchBrowsing &&
+                validResumePrefetchGrant(now.library)?.generation ===
+                    grant.generation
+            );
+        };
         this.metadataReady = storage
             .readResumePrefetchEligibility(
                 library,
@@ -126,7 +126,8 @@ export class ProfileResumePrefetch {
         ).catch(() => resumePrefetchTrace('eligibility-failed'));
     }
     checkArtworkGrant(generation?: string) {
-        if (this.artworkGrant !== generation) this.artworkMemory.clear();
+        if (this.artworkGrant !== undefined && this.artworkGrant !== generation)
+            this.artworkMemory.clear();
         this.artworkGrant = generation;
     }
     private matches(
@@ -139,7 +140,7 @@ export class ProfileResumePrefetch {
         );
     }
     accept(selected?: VerifiedResumeSelection) {
-        if (!selected) {
+        if (!selected || !this.controller) {
             resumePrefetchTrace('selection-no-receipt');
             this.discard();
             return;
@@ -186,14 +187,12 @@ export class ProfileResumePrefetch {
                 resumePrefetchTrace('claim-miss');
                 return;
             }
-            this.pages.delete(selected.id);
-            let continuation: Awaited<ReturnType<PrefetchHandle['take']>> =
-                undefined;
+            // Keep the handle reachable by discard() throughout the request,
+            // including the fresh source check and any selected artwork work.
+            let value: Awaited<ReturnType<PrefetchHandle['take']>> = undefined;
             try {
-                const value = (continuation = await page.handle.take(
-                    current,
-                    signal
-                ));
+                value = await page.handle.take(current, signal);
+                if (controller !== this.controller || signal.aborted) return;
                 if (value)
                     resumePrefetchTrace(
                         'claim-page',
@@ -203,10 +202,13 @@ export class ProfileResumePrefetch {
                 else resumePrefetchTrace('claim-miss');
                 return value;
             } finally {
-                if (continuation?.artworkContinuation) {
-                    this.claimedArtwork = page.handle;
-                    // Keep final poster metadata until selected subscription or view retirement.
-                } else page.handle.discard();
+                if (
+                    !value?.artworkContinuation &&
+                    this.pages.get(selected.id) === page
+                ) {
+                    this.pages.delete(selected.id);
+                    page.handle.discard();
+                }
             }
         } finally {
             signal.removeEventListener('abort', cancel);
@@ -214,72 +216,37 @@ export class ProfileResumePrefetch {
     }
 }
 
-const STARTUP_MAX_MS = 5000;
+/** Only the authenticated list may start work. Neither picker nor Home waits
+ * for a page. An in-flight read can follow its exact verified selection. */
 export function useProfileResumePrefetch(options: {
     storage: UserDataStorage;
     list?: ServerProfileList;
     current: () => UserData;
-    startup: boolean;
     pickerOpen: boolean;
     ready: boolean;
 }) {
     const pool = useRef(new ProfileResumePrefetch());
     const latest = useRef(options);
     latest.current = options;
-    const mounted = useRef(Date.now());
-    const [settled, setSettled] = useState<ServerProfileList>();
     const list = options.list;
     const data = options.current();
     const grant = validResumePrefetchGrant(data.library);
     const source = warmableResumeSource(data);
     const sourceKey = activitySourceSetKey(source ? [source] : []);
-    pool.current.checkArtworkGrant(grant?.generation);
-    const canPrepare = !!(
-        tvLibraryReadOptimizations() &&
-        list &&
-        options.pickerOpen &&
-        options.ready &&
-        grant &&
-        source
-    );
-    const preparing = !!(
-        canPrepare &&
-        list !== settled &&
-        options.startup &&
-        Date.now() - mounted.current < STARTUP_MAX_MS
-    );
-    useEffect(() => () => pool.current.discard(), []);
-    useLayoutEffect(() => {
-        if (!list || !grant || !source || !options.ready) {
-            pool.current.discard();
-            return;
-        }
-        if (!canPrepare) return;
+    useEffect(() => {
         const owner = pool.current;
-        let cancelled = false;
-        const finish = () => {
-            if (!cancelled) setSettled(list);
-        };
-        const timer = setTimeout(
-            finish,
-            Math.max(0, STARTUP_MAX_MS - (Date.now() - mounted.current))
+        owner.checkArtworkGrant(grant?.generation);
+        if (!list || !options.ready || !options.pickerOpen || !grant || !source)
+            return;
+        void owner.prepare(
+            options.storage,
+            list,
+            () => latest.current.current(),
+            () => latest.current.list === list
         );
-        void owner
-            .prepare(
-                options.storage,
-                list,
-                () => latest.current.current(),
-                () => latest.current.list === list
-            )
-            .finally(() => {
-                clearTimeout(timer);
-                finish();
-            });
-        return () => {
-            cancelled = true;
-            clearTimeout(timer);
-            // Picker closure after verified selection cannot retire its in-flight claim.
-        };
-    }, [list, options.ready, options.pickerOpen, grant?.generation, sourceKey]);
-    return { pool: pool.current, preparing };
+        // Opening triggers a fresh list. Closing without a verified selection
+        // explicitly discards in pickerActions. Selection itself keeps its page.
+        return () => owner.discard();
+    }, [list, options.ready, grant?.generation, sourceKey]);
+    return pool.current;
 }

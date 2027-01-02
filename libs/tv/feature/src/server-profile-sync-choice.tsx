@@ -11,7 +11,7 @@ export function ServerProfileSyncChoice({
     choice,
     change,
 }: {
-    choice: ProfileSyncChoice;
+    choice?: ProfileSyncChoice;
     change: (choice: ProfileSyncChoice) => void;
 }) {
     if (!serverProfileSyncEnabled()) return null;
@@ -21,22 +21,21 @@ export function ServerProfileSyncChoice({
             <p class="muted">
                 Sync favorites, viewing progress and history in both directions
                 for each authorized profile when you choose it. Each profile
-                keeps its own data; locked profiles still require their PIN. New
-                all-profile connections also prepare Continue Watching before
-                choosing an eligible adult profile without a PIN. This can be
-                turned off in Library settings. Existing TV-only data is not
-                uploaded unless you explicitly choose to upload it.
+                keeps its own data; locked profiles still require their PIN.
+                Existing TV-only data is not uploaded unless you explicitly
+                choose to upload it.
             </p>
             <TvSelect
                 label="Profile synchronization"
                 focusKey="library:personal-sync"
-                value={choice}
+                value={choice ?? ''}
+                placeholder="Keep current profile settings"
                 options={[
-                    { value: 'all', label: 'Sync all authorized profiles' },
                     {
                         value: 'local',
                         label: 'Keep viewing data on this TV only',
                     },
+                    { value: 'all', label: 'Sync all authorized profiles' },
                 ]}
                 onChange={(value) => change(value === 'all' ? 'all' : 'local')}
             />

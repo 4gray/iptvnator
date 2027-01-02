@@ -32,8 +32,7 @@ import {
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
 import { resumePrefetchTrace } from './resume-prefetch-trace';
 import { catalogueArtworkEnabled } from './catalogue-artwork';
-
-const RESUME_PREFETCH_CAPABILITY = 'activity-resume-prefetch-v1';
+import { supportsResumePrefetch } from './prefetch-profile-list';
 
 export interface ResumePrefetchContext {
     readonly eligibility: ResumePrefetchEligibility;
@@ -94,11 +93,11 @@ function equalContext(
 
 class ResumePrefetchLibrary extends ActivityResumeLibrary {
     async supportsPrefetch(signal: AbortSignal) {
-        return (
-            this.canUseNativeTransport() ||
-            ((await this.supports(RESUME_PREFETCH_CAPABILITY, signal)) &&
-                (await this.supports('profiles-v1', signal)))
-        );
+        if (this.canUseNativeTransport()) return true;
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        return supportsResumePrefetch(info.capabilities);
     }
 
     async prefetch(
@@ -144,13 +143,13 @@ export class ResumePrefetch {
     private claimed = false;
     private finished = false;
     private artworkComplete = false;
-    private metadataComplete = false;
+    private ownsArtwork = () => this.owns();
     private artworkListener?: () => void;
     constructor(
         private readonly started: ResumePrefetchContext,
         private readonly current: () => ResumePrefetchContext | undefined,
         limit: number,
-        client: PrefetchClient = new ResumePrefetchLibrary(
+        private readonly client: PrefetchClient = new ResumePrefetchLibrary(
             started.library.url,
             started.library.token,
             started.library.instanceId,
@@ -170,9 +169,9 @@ export class ResumePrefetch {
                 return page;
             });
         this.artworkReady = this.pending.then(async (page) => {
-            await this.warmArtwork(page, client);
-            this.finishMetadata();
+            await this.warmArtwork(page);
             this.artworkComplete = true;
+            this.artworkListener?.();
             if (page && this.owns())
                 resumePrefetchTrace(
                     'artwork-ready',
@@ -186,13 +185,11 @@ export class ResumePrefetch {
         this.posters.clear();
         this.artworkListener = undefined;
     }
-    private async warmArtwork(
-        page: ResumePreviewPage | undefined,
-        client: PrefetchClient
-    ) {
+    private async warmArtwork(page: ResumePreviewPage | undefined) {
+        const { client } = this;
         if (
             !page ||
-            !this.owns() ||
+            !this.ownsArtwork() ||
             !catalogueArtworkEnabled() ||
             !client.supportsWarmArtwork ||
             !client.catalogue
@@ -202,7 +199,7 @@ export class ResumePrefetch {
             this.artworkKey(page),
             page,
             this.started.source,
-            () => this.owns()
+            () => this.ownsArtwork()
         );
         if (cached) this.addPosters(cached);
         await warmResumePrefetchArtwork(
@@ -213,7 +210,7 @@ export class ResumePrefetch {
                 catalogue: client.catalogue.bind(client),
             },
             this.controller.signal,
-            () => this.owns(),
+            () => this.ownsArtwork(),
             (posters) => {
                 this.addPosters(posters);
                 this.artworkMemory?.rememberReferences(
@@ -221,29 +218,22 @@ export class ResumePrefetch {
                     page,
                     this.started.source,
                     this.posters,
-                    () => this.owns()
+                    () => this.ownsArtwork()
                 );
             },
-            undefined,
-            cached,
-            () => this.finishMetadata()
+            cached
         );
     }
     private addPosters(posters: ReadonlyMap<string, string>) {
-        if (!this.owns()) return;
+        if (!this.ownsArtwork()) return;
         for (const [id, url] of posters) this.posters.set(id, url);
         this.artworkListener?.();
     }
-    private finishMetadata() {
-        if (this.metadataComplete) return;
-        this.metadataComplete = true;
-        this.artworkListener?.();
-    }
     private continuation(
-        page: ResumePreviewPage,
-        owns: () => boolean
+        page: ResumePreviewPage
     ): ResumeArtworkContinuation | undefined {
         if (this.artworkComplete) return;
+        const key = this.artworkKey(page);
         const ids = page.entries.map(({ address: { content } }) =>
             content.kind === 'episode'
                 ? identity(this.started.source, 'series', content.seriesId)
@@ -253,14 +243,12 @@ export class ResumePrefetch {
             done: this.artworkReady,
             subscribe: (publish) => {
                 const emit = () => {
-                    if (!owns() || !catalogueArtworkEnabled()) return;
+                    if (!this.ownsArtwork() || !catalogueArtworkEnabled())
+                        return;
                     const posters = new Map(this.posters);
-                    this.artworkMemory?.remember(
-                        this.artworkKey(page),
-                        posters
-                    );
+                    this.artworkMemory?.remember(key, posters);
                     const pending = new Set(
-                        this.metadataComplete
+                        this.artworkComplete
                             ? []
                             : ids.filter((id) => !posters.has(id))
                     );
@@ -353,11 +341,11 @@ export class ResumePrefetch {
     ): Promise<ResumePreviewPage | undefined> {
         if (this.claimed) return;
         this.claimed = true;
+        const { source, eligibility: e, library } = this.started;
         const initial = selected();
         const owner = initial && userDataOwner(initial);
         const owns = () => {
             const data = selected();
-            const e = this.started.eligibility;
             return (
                 !!data &&
                 !!owner &&
@@ -369,35 +357,45 @@ export class ResumePrefetch {
                 validContext({ ...this.started, library: data.library }) &&
                 userDataScope(data) === e.scope &&
                 data.activityReadConsent?.generation === e.consentGeneration &&
-                sameVerifiedSyncConnection(
-                    data.library,
-                    this.started.library
-                ) &&
-                sameActivitySource(data, this.started.source)
+                sameVerifiedSyncConnection(data.library, library) &&
+                sameActivitySource(data, source)
             );
         };
         if (!owns()) {
             this.discard();
             return;
         }
+        this.ownsArtwork = () =>
+            owns() &&
+            selected()?.sources.find((s) => s.id === source.id)
+                ?.searchBrowsing === 'server';
         const cancel = () => this.discard();
         signal.addEventListener('abort', cancel);
         try {
             const page = await this.pending;
-            if (!owns() || !page) return;
-            if (
-                !catalogueArtworkEnabled() ||
-                selected()?.sources.find(
-                    (source) => source.id === this.started.source.id
-                )?.searchBrowsing !== 'server'
-            )
-                return page;
+            if (!page || !owns()) return;
+            // The account can change on the server while the picker is open.
+            // A request from before selection cannot prove the source is current.
+            const etag = await readResumeSourceEtag(
+                this.client,
+                source,
+                this.controller.signal,
+                false
+            );
+            if (!owns() || page.etag !== etag) {
+                this.discard();
+                return;
+            }
+            if (!catalogueArtworkEnabled() || !this.ownsArtwork()) return page;
             this.artworkMemory?.remember(this.artworkKey(page), this.posters);
             return {
                 ...page,
                 artwork: new Map(this.posters),
-                artworkContinuation: this.continuation(page, owns),
+                artworkContinuation: this.continuation(page),
             };
+        } catch {
+            this.discard();
+            return undefined;
         } finally {
             if (this.artworkComplete || !owns())
                 signal.removeEventListener('abort', cancel);

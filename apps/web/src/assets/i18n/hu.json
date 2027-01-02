@@ -1401,6 +1401,13 @@
             "TITLE": "A böngészős lejátszó nem tudta dekódolni ezt az adatfolyamot",
             "DESCRIPTION": "A lejátszás elindult, de a dekódolási folyamat hibába ütközött. Elképzelhető, hogy egy külső lejátszó megfelelően kezeli az adatfolyamot."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Az adatfolyam egy részét nem sikerült betölteni. Válasszon másik forrást, vagy próbálja újra később.",
+        "HTTP_NOT_FOUND": "A szerver nem találta ezt az adatfolyamot. Válasszon másik forrást, vagy próbálja újra később.",
+        "HTTP_DENIED": "A szerver megtagadta a hozzáférést ehhez az adatfolyamhoz. Érdeklődjön a szolgáltatójánál a hozzáférésről.",
+        "HTTP_NETWORK_AUTH": "Lehet, hogy be kell jelentkezni a hálózatba. Ellenőrizze a kapcsolatot, vagy forduljon a szolgáltatójához.",
+        "HTTP_RATE_LIMIT": "Túl sok kérés. Várjon egy kicsit, majd próbálja újra.",
+        "HTTP_SERVER": "Hiba történt a közvetítést kiszolgáló szerveren. Próbálja újra később.",
+        "HTTP_REJECTED": "A szerver elutasította a lejátszási kérelmet. Forduljon a szolgáltatójához.",
         "NETWORK_ERROR": {
             "TITLE": "Nem sikerült betölteni az adatfolyamot",
             "DESCRIPTION": "A lejátszó hálózati vagy szolgáltatói betöltési hibát jelzett. Ellenőrizze az adatfolyam URL-címét, a fejléceket, illetve a szolgáltató elérhetőségét."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Újbóli ellenőrzés",
+        "XTREAM_ACCOUNT_ACTIVE": "A fiók aktív. Az adatfolyamok elérhetőségét külön ellenőrizzük.",
+        "PLAYBACK_FAILED": "Sikertelen lejátszás",
+        "PLAYING": "A lejátszás elindult",
         "M3U_SCOPE": "A lejátszási lista URL-címe, nem az egyes csatornák",
         "REASON": {
             "available": "Elérhető",

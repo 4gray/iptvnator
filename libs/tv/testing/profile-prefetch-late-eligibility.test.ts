@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/tv/feature';
 import {
     chooseProfileSync,
+    chooseResumePrefetch,
     validResumePrefetchGrant,
     type ResumePrefetchEligibility,
     type UserDataStorage,
@@ -16,7 +17,7 @@ import { initialData, type Source, type UserData } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 import { browser } from './dom';
 
-const library = chooseProfileSync(
+const sync = chooseProfileSync(
     {
         url: 'https://fixture.test/api',
         token: 'fixture',
@@ -27,6 +28,7 @@ const library = chooseProfileSync(
     'all',
     true
 );
+const library = chooseResumePrefetch(sync, true);
 const source: Source = {
     id: 'fixture-local',
     libraryId: 'fixture-server',
@@ -77,10 +79,8 @@ const fixturePage = {
     artwork: new Map<string, string>(),
 };
 
-test('late authenticated list, grant, and active source still start background prefetch after intro deadline without hiding picker', async (t) => {
+test('a late authenticated list, explicit grant and active source start background prefetch on the same picker', async (t) => {
     browser(t);
-    let now = 100;
-    t.mock.method(Date, 'now', () => now);
     let calls = 0;
     const storage = {
         readResumePrefetchEligibility: async () => {
@@ -88,7 +88,6 @@ test('late authenticated list, grant, and active source still start background p
             return [];
         },
     } as unknown as UserDataStorage;
-    let result!: ReturnType<typeof useProfileResumePrefetch>;
     let current: UserData = { ...data, library: undefined, sources: [] };
     const root = document.createElement('div');
     function View({
@@ -98,11 +97,10 @@ test('late authenticated list, grant, and active source still start background p
         opened: boolean;
         discovered: boolean;
     }) {
-        result = useProfileResumePrefetch({
+        useProfileResumePrefetch({
             storage,
             list: discovered ? list : undefined,
             current: () => current,
-            startup: true,
             pickerOpen: opened,
             ready: true,
         });
@@ -112,24 +110,32 @@ test('late authenticated list, grant, and active source still start background p
     await act(() =>
         render(h(View, { opened: false, discovered: false }), root)
     );
-    now += 6000;
     await act(() => render(h(View, { opened: true, discovered: true }), root));
     assert.equal(calls, 0);
     current = { ...data, sources: [] };
     await act(() => render(h(View, { opened: true, discovered: true }), root));
     assert.equal(calls, 0);
+    current = { ...data, library: sync };
+    await act(() => render(h(View, { opened: true, discovered: true }), root));
+    assert.equal(calls, 0, 'all-profile sync alone is insufficient');
     current = data;
     await act(() => render(h(View, { opened: true, discovered: true }), root));
-    assert.equal(result.preparing, false, 'expired intro stays dismissed');
     assert.equal(
         calls,
         1,
-        'same list becoming eligible starts prefetch despite expired deadline'
+        'same list becoming eligible starts background prefetch'
     );
 });
 
-for (const cancelled of [false, true])
-    test(`rapid selected claim ${cancelled ? 'retires on abort' : 'waits for exact in-flight eligibility without restarting'}`, async () => {
+for (const scenario of [
+    'verified',
+    'aborted',
+    'route changed',
+    'no receipt',
+    'revision changed',
+])
+    test(`rapid selection while eligibility is pending: ${scenario}`, async () => {
+        let currentData = data;
         let release!: (entries: readonly ResumePrefetchEligibility[]) => void;
         let created = 0,
             takes = 0;
@@ -137,7 +143,6 @@ for (const cancelled of [false, true])
             created++;
             return {
                 ready: async () => undefined,
-                settled: () => true,
                 discard: () => undefined,
                 take: async () => {
                     takes++;
@@ -153,17 +158,59 @@ for (const cancelled of [false, true])
                     }),
             },
             list,
-            () => data,
+            () => currentData,
             () => true
         );
-        pool.accept({ id: 'default', revision: 1 });
+        pool.accept(
+            scenario === 'no receipt'
+                ? undefined
+                : {
+                      id: 'default',
+                      revision: scenario === 'revision changed' ? 2 : 1,
+                  }
+        );
         const signal = new AbortController();
-        const result = pool.take(source, () => data, signal.signal);
+        const result = pool.take(source, () => currentData, signal.signal);
         assert.equal(created, 0);
-        if (cancelled) signal.abort();
+        if (scenario === 'aborted') signal.abort();
+        if (scenario === 'route changed')
+            currentData = {
+                ...data,
+                sources: [{ ...source, searchBrowsing: 'tv' }],
+            };
         release([entry]);
         await preparing;
-        assert.deepEqual(await result, cancelled ? undefined : fixturePage);
-        assert.equal(created, cancelled ? 0 : 1);
-        assert.equal(takes, cancelled ? 0 : 1);
+        const verified = scenario === 'verified';
+        assert.deepEqual(await result, verified ? fixturePage : undefined);
+        assert.equal(created, verified ? 1 : 0);
+        assert.equal(takes, verified ? 1 : 0);
     });
+
+test('a retired picker aborts a pending claim before the transport completes', async () => {
+    let release!: () => void;
+    let discarded = false;
+    const pool = new ProfileResumePrefetch(() => ({
+        ready: async () => undefined,
+        discard: () => {
+            discarded = true;
+        },
+        take: async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return fixturePage;
+        },
+    }));
+    await pool.prepare(
+        { readResumePrefetchEligibility: async () => [entry] },
+        list,
+        () => data,
+        () => true
+    );
+    pool.accept({ id: 'default', revision: 1 });
+    const result = pool.take(source, () => data, new AbortController().signal);
+    pool.discard();
+    assert.equal(discarded, true);
+    release();
+    assert.equal(await result, undefined);
+});

@@ -40,6 +40,24 @@ test('prefetch page is one-use and only normally selected matching owner can cla
     );
 });
 
+test('a replaced source during profile selection cannot reuse a prepared page or a pending source check', async () => {
+    const selected = selection();
+    const checks: boolean[] = [];
+    const handle = new ResumePrefetch(context, () => context, 12, {
+        ...client(),
+        catalogueSource: async (_id, _signal, coalesce) => {
+            checks.push(!!coalesce);
+            return { source, etag: coalesce ? etag : '"replaced"' };
+        },
+    });
+    await handle.ready();
+    assert.equal(
+        await handle.take(() => selected, new AbortController().signal),
+        undefined
+    );
+    assert.deepEqual(checks, [true, false]);
+});
+
 test('no opt-in, stale profile, source or local consent do not allow a payload', async () => {
     let calls = 0;
     const observed = {

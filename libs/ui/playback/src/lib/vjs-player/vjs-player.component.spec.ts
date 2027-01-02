@@ -235,6 +235,65 @@ describe('VjsPlayerComponent', () => {
         );
     });
 
+    it('uses only the current initial playlist response for an opaque VHS error', () => {
+        const src = 'https://media.example/live.m3u8';
+        const issues: Array<PlaybackDiagnostic | null> = [];
+        component.playbackIssue.subscribe((issue) => issues.push(issue));
+        const loader = {
+            src,
+            state: 'HAVE_NOTHING',
+            error: { status: 511, responseText: 'Synthetic response body' },
+        };
+        vi.spyOn(harness.player, 'tech').mockReturnValue({
+            el: () => harness.currentVideo,
+            vhs: { playlists: loader },
+        });
+        render({ sources: [{ src, type: 'application/x-mpegURL' }] });
+        harness.currentError = { code: 4 };
+        harness.emit('error');
+        expect(issues.at(-1)).toMatchObject({
+            code: 'network-error',
+            httpStatus: 511,
+        });
+        expect(JSON.stringify(issues)).not.toContain('Synthetic response body');
+
+        loader.state = 'HAVE_METADATA';
+        harness.emit('error');
+        expect(issues.at(-1)?.httpStatus).toBeUndefined();
+        loader.state = 'HAVE_NOTHING';
+        loader.src = 'https://media.example/old.m3u8';
+        harness.emit('error');
+        expect(issues.at(-1)?.httpStatus).toBeUndefined();
+    });
+
+    it('falls back safely if the playlist loader was disposed during an error', () => {
+        const issues: Array<PlaybackDiagnostic | null> = [];
+        component.playbackIssue.subscribe((issue) => issues.push(issue));
+        render({ sources: [{ src: 'https://media.example/live.m3u8' }] });
+        vi.spyOn(harness.player, 'tech').mockReturnValue({
+            el: () => harness.currentVideo,
+            vhs: {
+                get playlists(): never {
+                    throw new Error('Loader disposed');
+                },
+            },
+        });
+        harness.currentError = { code: 4 };
+        harness.emit('error');
+        expect(issues.at(-1)?.source).toBe('vhs');
+        expect(issues.at(-1)?.httpStatus).toBeUndefined();
+
+        harness.currentError = null;
+        Object.defineProperty(harness.currentVideo, 'error', {
+            value: { code: 2 },
+        });
+        harness.emit('error');
+        expect(issues.at(-1)).toMatchObject({
+            source: 'native',
+            code: 'network-error',
+        });
+    });
+
     it('preserves Video.js HTTP error context in a playback diagnostic', () => {
         const issues: Array<PlaybackDiagnostic | null> = [];
         component.playbackIssue.subscribe((issue) => issues.push(issue));

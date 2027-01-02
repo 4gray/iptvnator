@@ -177,13 +177,14 @@ export interface ResumeSourceReader {
 export async function readResumeSourceEtag(
     client: ResumeSourceReader,
     source: Source,
-    signal: AbortSignal
+    signal: AbortSignal,
+    coalesceRead = true
 ) {
     if (signal.aborted) throw new Error('Resume preview cancelled.');
     const remote = await client.catalogueSource(
         source.libraryId!,
         signal,
-        true
+        coalesceRead
     );
     if (
         signal.aborted ||

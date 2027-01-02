@@ -73,6 +73,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         };
         for (const [target, key] of [
             [window, 'AbortController'],
+            [window, 'BigInt'],
             [Promise.prototype, 'finally'],
             [Object, 'entries'],
             [Object, 'values'],
@@ -105,6 +106,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
                 .catch((e) => e.message);
             return {
                 events,
+                bigInt: typeof window.BigInt,
                 legacyFetch:
                     (window as unknown as Record<string, unknown>)
                         .__IPTVNATOR_LEGACY_FETCH__ === true,
@@ -127,6 +129,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         })
     ).toEqual({
         events: 1,
+        bigInt: 'undefined',
         legacyFetch: true,
         aborted: true,
         value: 42,

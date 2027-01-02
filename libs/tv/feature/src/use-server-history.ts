@@ -292,6 +292,8 @@ function useHistoryConsent(
         const owns = () =>
             user.ownsView() &&
             consentLane.current.owns(job) &&
+            current().library?.profileSync?.generation ===
+                started.library?.profileSync?.generation &&
             sameHistoryOwner(current(), started);
         setSetting(true);
         setError('');

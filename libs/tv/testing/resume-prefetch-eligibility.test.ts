@@ -81,9 +81,10 @@ function read(
     );
 }
 
-test('startup preference defaults on only within verified all-profile sync, and explicit opt-out fences it', () => {
+test('a verified all-profile grant alone never enables startup prefetch', () => {
     const verified = chooseProfileSync(base, 'all', true);
-    assert.ok(validResumePrefetchGrant(verified));
+    assert.equal(validResumePrefetchGrant(verified), undefined);
+    assert.ok(validResumePrefetchGrant(chooseResumePrefetch(verified, true)));
     assert.throws(() => chooseResumePrefetch(base, true));
     assert.throws(() =>
         chooseResumePrefetch(chooseProfileSync(base, 'all'), true)
@@ -217,7 +218,7 @@ test('one readonly projection emits only valid consent metadata and never fetche
     assert.deepEqual(keys, ['user']);
 });
 
-test('malformed or stale individual records are not reconstructed; older verified data uses its grant without mutating records', async (t) => {
+test('malformed, stale and legacy grants cannot authorize a pre-selection read', async (t) => {
     const db = fakeIndexedDb(t);
     const store = new UserDataStorage();
     await store.write({ ...initialData(), library: enabled });
@@ -267,11 +268,10 @@ test('malformed or stale individual records are not reconstructed; older verifie
         rolledBack.library?.profileSync?.generation,
         grant.grantGeneration
     );
-    assert.ok(validResumePrefetchGrant(rolledBack.library));
-    assert.deepEqual(
-        (await read(store, legacy)).map((entry) => entry.profileId),
-        [main.id]
-    );
+    assert.equal(validResumePrefetchGrant(rolledBack.library), undefined);
+    const transactions = db.transactions.length;
+    assert.deepEqual(await read(store, legacy), []);
+    assert.equal(db.transactions.length, transactions);
 });
 
 test('unregistered, mismatched and consumed discovery lists cannot authorize a partition projection', async (t) => {
@@ -312,15 +312,26 @@ test('unregistered, mismatched and consumed discovery lists cannot authorize a p
     assert.deepEqual(await attempt(), []);
 });
 
-test('default follows existing verified same-device consent; explicit off survives refresh and grant changes', () => {
+test('explicit off survives refresh and grant changes while a new owner never inherits a prefetch grant', () => {
     const pending = chooseProfileSync(base, 'all');
     assert.equal(validResumePrefetchGrant(pending), undefined);
     const confirmed = chooseProfileSync(pending, 'all', true);
-    assert.equal(
-        validResumePrefetchGrant(confirmed)?.generation,
-        confirmed.profileSync?.generation
+    assert.equal(validResumePrefetchGrant(confirmed), undefined);
+    const optedIn = chooseResumePrefetch(confirmed, true);
+    const refresh = (token: string) =>
+        mergeServerProfileLibrary(
+            { ...initialData(), library: optedIn },
+            { settings: { ...base, token }, sources: [] },
+            true,
+            'all',
+            true
+        ).library;
+    assert.deepEqual(
+        validResumePrefetchGrant(refresh(base.token)),
+        optedIn.resumePrefetch
     );
-    const disabled = chooseResumePrefetch(confirmed, false);
+    assert.equal(validResumePrefetchGrant(refresh('replacement')), undefined);
+    const disabled = chooseResumePrefetch(optedIn, false);
     assert.equal(validResumePrefetchGrant(disabled), undefined);
     const refreshed = mergeServerProfileLibrary(
         { ...initialData(), library: disabled },

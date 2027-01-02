@@ -1,24 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-    ResumePrefetch,
-    type ResumePrefetchContext,
-} from '@iptvnator/tv/data-access';
-import { chooseProfileSync } from '@iptvnator/tv/data-access';
-import { markUserDataOwner } from '@iptvnator/tv/data-access';
-import {
-    initialData,
-    identity,
-    type Source,
-    type UserData,
-} from '@iptvnator/tv/util';
-import type { ActivityResumePreviewResponse } from '@iptvnator/shared/interfaces/activity-sync';
-
-import { source, base, grant, library, context, etag, reply, selection, client } from './resume-prefetch-transport-fixture';
-
-import { ResumeArtworkMemory } from '@iptvnator/tv/data-access';
+import { ResumePrefetch, ResumeArtworkMemory } from '@iptvnator/tv/data-access';
+import { identity } from '@iptvnator/tv/util';
 import type { XtreamCatalogueQuery } from '@iptvnator/shared/interfaces';
 import { browser } from './dom';
+import {
+    source,
+    context,
+    etag,
+    reply,
+    selection,
+} from './resume-prefetch-transport-fixture';
 
 test('12-title selected page has 2 initial artwork requests and 0 repeat requests after fresh verification', async (t) => {
     browser(t);
@@ -140,8 +132,13 @@ test('measured rapid claim: page12/art0 keeps one in-flight exact lookup later p
             updatedAt: '2026-01-01T00:00:00.000Z',
         },
     }));
-    for (const stale of [false, 'owner', 'source'] as const) {
+    for (const stale of [false, 'owner', 'source', 'tv', 'opt-out'] as const) {
         let requests = 0;
+        let writes = 0;
+        const memory = new ResumeArtworkMemory();
+        memory.rememberReferences = () => {
+            writes++;
+        };
         let release!: () => void;
         const transport = {
             supportsPrefetch: async () => true,
@@ -171,7 +168,13 @@ test('measured rapid claim: page12/art0 keeps one in-flight exact lookup later p
         };
         let selected = selection();
         let live = context;
-        const handle = new ResumePrefetch(context, () => live, 12, transport);
+        const handle = new ResumePrefetch(
+            context,
+            () => live,
+            12,
+            transport,
+            memory
+        );
         const page = await handle.take(
             () => selected,
             new AbortController().signal
@@ -188,6 +191,13 @@ test('measured rapid claim: page12/art0 keeps one in-flight exact lookup later p
             await new Promise((resolve) => setImmediate(resolve));
         assert.equal(requests, 1);
         if (stale === 'owner') selected = selection();
+        if (stale === 'tv')
+            selected.sources = [{ ...source, searchBrowsing: 'tv' }];
+        if (stale === 'opt-out')
+            selected.library = {
+                ...context.library,
+                resumePrefetch: undefined,
+            };
         if (stale === 'source')
             live = {
                 ...context,
@@ -196,6 +206,7 @@ test('measured rapid claim: page12/art0 keeps one in-flight exact lookup later p
         release();
         await page.artworkContinuation.done;
         assert.equal(requests, 1);
+        assert.equal(writes, stale ? 0 : 1);
         if (stale) assert.deepEqual(updates, [[0, 12]]);
         else assert.deepEqual(updates.at(-1), [12, 0]);
         handle.discard();

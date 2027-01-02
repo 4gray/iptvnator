@@ -281,6 +281,40 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         });
     });
 
+    it('uncovers the HTTP error and Retry, then restores the native view', () => {
+        const sync = vi.spyOn(controller, 'triggerBoundsSync');
+        controller.session.update(
+            (session) =>
+                session && { ...session, status: 'error', error: 'HTTP 404' }
+        );
+        fixture.detectChanges();
+        expect(sync).toHaveBeenCalled();
+        expect(boundsProvider()(HOST_STUB)).toEqual(HIDDEN_BOUNDS);
+        expect(query('[role="alert"]').nativeElement.textContent).toContain(
+            'HTTP 404'
+        );
+
+        sync.mockClear();
+        query('.embedded-mpv-player__retry').nativeElement.click();
+        fixture.detectChanges();
+        expect(sync).toHaveBeenCalled();
+        expect(query('[role="alert"]')).toBeNull();
+        expect(boundsProvider()(HOST_STUB)).toEqual(FULL_BOUNDS);
+    });
+
+    it('keeps the frame-copy canvas at full size behind the recovery overlay', () => {
+        controller.support.update(
+            (support) => support && { ...support, engine: 'frame-copy' }
+        );
+        controller.session.update(
+            (session) =>
+                session && { ...session, status: 'error', error: 'HTTP 404' }
+        );
+        fixture.detectChanges();
+        expect(query('.embedded-mpv-player__retry')).not.toBeNull();
+        expect(boundsProvider()(HOST_STUB)).toEqual(FULL_BOUNDS);
+    });
+
     it('still hides the native view while a modal overlay is active', () => {
         overlayActive.set(true);
         expect(boundsProvider()(HOST_STUB)).toEqual(HIDDEN_BOUNDS);

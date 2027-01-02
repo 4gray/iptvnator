@@ -12,16 +12,7 @@ export function validResumePrefetchGrant(library?: LibrarySettings) {
         library?.resumePrefetchDisabled !== undefined
     )
         return undefined;
-    // Startup is only an earlier read within this exact existing scope grant.
-    // No new scope, activity consent, or profile authorization is created.
-    if (grant === undefined)
-        return {
-            url: sync.url,
-            instanceId: sync.instanceId,
-            ownerBinding: sync.ownerBinding,
-            grantGeneration: sync.generation,
-            generation: sync.generation,
-        };
+    // Sharing after selection is separate from preparing a page before selection.
     if (!grant) return undefined;
     try {
         assertActivityToken(grant.generation);

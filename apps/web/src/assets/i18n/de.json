@@ -1401,6 +1401,13 @@
             "TITLE": "Der Browser-Player konnte diesen Stream nicht dekodieren",
             "DESCRIPTION": "Die Wiedergabe wurde gestartet, aber die Medien-Pipeline ist beim Dekodieren fehlgeschlagen. Ein externer Player kann diesen Stream möglicherweise besser verarbeiten."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Ein Teil des Streams konnte nicht geladen werden. Wähle eine andere Quelle oder versuche es später erneut.",
+        "HTTP_NOT_FOUND": "Der Server hat diesen Stream nicht gefunden. Wähle eine andere Quelle oder versuche es später erneut.",
+        "HTTP_DENIED": "Der Server hat den Zugriff auf diesen Stream verweigert. Prüfe mit deinem Anbieter, ob du Zugriff hast.",
+        "HTTP_NETWORK_AUTH": "Möglicherweise musst du dich im Netzwerk anmelden. Prüfe deine Verbindung oder wende dich an deinen Anbieter.",
+        "HTTP_RATE_LIMIT": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
+        "HTTP_SERVER": "Beim Streaming-Server ist ein Fehler aufgetreten. Versuche es später erneut.",
+        "HTTP_REJECTED": "Der Server hat die Stream-Anfrage abgelehnt. Wende dich an deinen Anbieter.",
         "NETWORK_ERROR": {
             "TITLE": "Der Stream konnte nicht geladen werden",
             "DESCRIPTION": "Der Player hat einen Netzwerk- oder Anbieter-Ladefehler gemeldet. Prüfe die Stream-URL, Header oder die Verfügbarkeit des Anbieters."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Erneut prüfen",
+        "XTREAM_ACCOUNT_ACTIVE": "Konto aktiv. Die Verfügbarkeit der Streams wird separat geprüft.",
+        "PLAYBACK_FAILED": "Wiedergabe fehlgeschlagen",
+        "PLAYING": "Wiedergabe gestartet",
         "M3U_SCOPE": "Playlist-URL, nicht einzelne Sender",
         "REASON": {
             "available": "Verfügbar",

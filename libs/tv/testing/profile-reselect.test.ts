@@ -6,7 +6,7 @@ import { useProfileSession } from '@iptvnator/tv/feature';
 import { ProfilePicker } from '@iptvnator/tv/feature/profile-picker';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
-import { bId, server, setup, signal } from './profile-runtime-fixture';
+import { aId, bId, server, setup, signal } from './profile-runtime-fixture';
 
 test('fresh already-active adult card dismisses immediately without reactivation, network, checkpoint or owner retirement', async (t) => {
     let cleanup: () => void = () => undefined;
@@ -20,13 +20,15 @@ test('fresh already-active adult card dismisses immediately without reactivation
     globalThis.requestAnimationFrame = (callback) => frames.push(callback);
     let requests = 0,
         protect = false,
-        omit = false;
+        omit = false,
+        refused = false;
     let waitForList: Promise<void> | undefined;
     globalThis.fetch = async (input, init) => {
         requests++;
         const response = await original(input, init);
         if (!new URL(String(input)).pathname.endsWith('/profiles'))
             return response;
+        if (refused) return new Response(null, { status: 403 });
         await waitForList;
         const list = await response.json();
         return Response.json({
@@ -66,6 +68,7 @@ test('fresh already-active adult card dismisses immediately without reactivation
     };
     await act(() => render(h(Session, {}), root));
     await wait(() => !!result.profiles && !result.listing);
+    assert.equal(result.reselectCurrent('default'), false);
     await act(async () => result.select(bId, '', signal()));
     assert.equal(result.repo.current!.activeProfile?.id, bId);
     const originalView = result.view;
@@ -138,4 +141,25 @@ test('fresh already-active adult card dismisses immediately without reactivation
     await act(() => result.closePicker());
     assert.equal(result.view, originalView);
     assert.equal(dom.window.document.querySelector('.profile-picker'), null);
+    omit = false;
+    refused = true;
+    await act(() => result.openPicker());
+    await wait(() => result.listFailed && !result.listing);
+    assert.equal(result.reselectCurrent(bId), false);
+    await act(async () => {
+        await assert.rejects(result.select(bId, '', signal()));
+    });
+    assert.equal(result.pickerOpen, true);
+    assert.equal(result.view, originalView);
+    refused = false;
+    await act(() => result.refreshProfiles());
+    await wait(() => !!result.profiles && !result.listing);
+    await act(async () => result.select(aId, '1234', signal()));
+    assert.equal(result.repo.current!.activeProfile?.id, aId);
+    await open();
+    assert.equal(result.reselectCurrent(aId), false);
+    await act(async () => {
+        await assert.rejects(result.select(aId, '', signal()));
+    });
+    assert.equal(result.pickerOpen, true);
 });

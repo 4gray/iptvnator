@@ -3,4 +3,4 @@ type: perf
 area: tv
 ---
 
-Allow a bounded, revision-fenced Continue Watching prefetch for a current unprotected adult profile on a paired server.
+The paired server checks that an adult profile still has no PIN before preparing its first Continue Watching page.

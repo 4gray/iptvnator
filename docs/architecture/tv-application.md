@@ -27,6 +27,12 @@ does not add a new server API or certify codecs, device authorization, or
 the native provider service on older webOS; older service runtimes may need
 a separate home-server setup.
 
+Chromium 53 has no `BigInt`. The TV build replaces only the pinned
+`@noble/hashes/sha2.js` initialization block with its precomputed 32-bit
+words. If an upgrade changes that block, review it before updating the pin.
+The TV tests compare all six SHA-2 variants with Node, and the legacy
+browser test starts the built app with `BigInt` unavailable.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
@@ -765,16 +771,22 @@ and a narrowly configured gateway to an existing PWA library without touching it
 service or database. The existing server remains authoritative; the gateway does not
 create a second shared database. Electron still does not activate server storage.
 
-The separate Server Client package offers a device-level, explicit choice to
-synchronize personal viewing data for all authorized profiles, or keep it on
-the TV. A pending choice does not authorize personal data: the existing
-paired owner, exact server instance, and favorites/activity/history capabilities
-must first be verified. Each profile initializes its own consent generation
-only after normal verified selection (including the existing PIN check).
-Local favorites, progress and history are not uploaded automatically. Per-profile
-local-only or read-only overrides survive subsequent selection and matching
-owner refresh. Revocation or identity/capability change retires the old
-projection before new state can be published; no inactive partition is initialized.
+The separate Server Client package keeps viewing data local on a new
+connection unless the viewer explicitly chooses to sync authorized profiles.
+Changing the server address or token clears any pending choice. Connecting
+to the same verified owner without a new choice preserves existing settings.
+The paired owner, exact server instance and support for favorites, progress
+and history must be verified before an automatic grant takes effect.
+Each profile gets its own consent generation only after verified selection,
+including any required PIN. Existing local items are never uploaded automatically.
+Local-only and read-only preferences survive refresh and profile switches.
+
+The viewer can turn off automatic sync without a connection. A new consent
+generation invalidates pending mode changes and old profile projections.
+Before Default is verified, unrelated settings saves preserve its hidden
+outbox. After offline startup, a successful catalogue refresh retries failed
+profile discovery before restoring automatic sharing. Selecting a profile
+never initializes other profiles' storage.
 
 ## Shared profile discovery (transport foundation)
 
@@ -1077,6 +1089,19 @@ For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
+
+Concurrent native reads can also share outstanding (never completed) public
+instance and exact linked-source preflights when callers opt in. The in-flight
+key includes the typed backend, instance, credentials and timeout. Each waiter
+retains its own cancellation; no result is reused after completion, and
+authenticated personal reads, writes or postconditions never join this lane.
+Personal activity/history source proofs are explicitly fresh after reading the
+context: a pending catalogue document from the old account cannot authorize a
+replacement account incarnation.
+Native profile selection relies on the native service's existing fresh identity
+and profile-capability check rather than a duplicate public GET. Browser and
+rollback paths retain their original explicit verification. Every protected
+operation retains the same owner/source/scope fences.
 
 The compact Continue Watching lane is an optional display-only selected-profile
 read. It verifies the identity/capability, exact scope, linked source and strong

@@ -1,6 +1,7 @@
 import { CloudflarePairingDialog } from './cloudflare-pairing-dialog';
 import { BrowsingSettings } from './browsing-settings';
 import { asName, TvSelect } from '@iptvnator/tv/ui';
+import { validProfileSyncGrant } from '@iptvnator/tv/data-access';
 import { phonePairingAvailable } from '@iptvnator/tv/util';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
@@ -24,7 +25,6 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                     Return to the Default profile before changing the server
                     library connection or copying sources.
                 </p>
-                <ResumePrefetchSettings tv={tv} />
                 <LibrarySharingSettings tv={tv} />
             </section>
         );
@@ -32,22 +32,33 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
 }
 function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
-    const [url, setUrl] = useState(saved?.url ?? '');
-    const [token, setToken] = useState(saved?.token ?? '');
+    const { url: savedUrl, token: savedToken } = saved ?? {
+        url: '',
+        token: '',
+    };
+    const [url, setUrl] = useState(savedUrl);
+    const [token, setToken] = useState(savedToken);
     const [pairing, setPairing] = useState<{
         url: string;
         choice?: ProfileSyncChoice;
     }>();
     const serverMode = serverProfileSyncEnabled();
-    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>(
-        saved?.profileSync?.choice ?? 'all'
-    );
+    // Only an explicit change can authorize a new server or pairing.
+    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>();
+    const same = saved && url === savedUrl && token === savedToken;
+    const currentChoice = same ? validProfileSyncGrant(saved)?.choice : 'local';
     const [sourceId, setSourceId] = useState('');
     useLayoutEffect(() => {
-        setUrl(saved?.url ?? '');
-        setToken(saved?.token ?? '');
-        setSyncChoice(saved?.profileSync?.choice ?? 'all');
-    }, [saved?.url, saved?.token, saved?.profileSync?.choice]);
+        setUrl(savedUrl);
+        setToken(savedToken);
+        setSyncChoice(undefined);
+    }, [
+        savedUrl,
+        savedToken,
+        saved?.instanceId,
+        saved?.access?.deviceKey,
+        saved?.profileSync?.choice,
+    ]);
     return (
         <section class="source-form" aria-label="Server library">
             <h2>Server library</h2>
@@ -59,6 +70,12 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
+                    if (serverMode && same) {
+                        if (syncChoice)
+                            void tv.library.setPersonalSync(syncChoice);
+                        else void tv.library.refresh();
+                        return;
+                    }
                     void tv.library.connect(
                         url,
                         token,
@@ -77,6 +94,7 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                         onInput={(event) => {
                             setUrl(event.currentTarget.value);
                             setToken('');
+                            setSyncChoice(undefined);
                         }}
                     />
                 </label>
@@ -87,12 +105,16 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                         data-focus="library:token"
                         autoComplete="off"
                         value={token}
-                        onInput={(event) => setToken(event.currentTarget.value)}
+                        onInput={(event) => {
+                            setToken(event.currentTarget.value);
+                            setSyncChoice(undefined);
+                        }}
                     />
                 </label>
                 <ConnectionPairingControls
                     tv={tv}
                     url={url}
+                    currentChoice={currentChoice}
                     syncChoice={syncChoice}
                     setSyncChoice={setSyncChoice}
                     serverMode={serverMode}
@@ -112,7 +134,6 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                 <p role="status">{tv.library.status}</p>
             ) : null}
             {tv.library.error ? <p role="alert">{tv.library.error}</p> : null}
-            {saved && <ResumePrefetchSettings tv={tv} />}
             {saved && (
                 <SavedLibraryControls
                     tv={tv}
@@ -120,7 +141,9 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                     sourceId={sourceId}
                     setSourceId={setSourceId}
                     serverMode={serverMode}
-                    syncChoice={syncChoice}
+                    syncChoice={
+                        same ? (syncChoice ?? currentChoice) : undefined
+                    }
                 />
             )}
         </section>
@@ -130,6 +153,7 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
 function ConnectionPairingControls({
     tv,
     url,
+    currentChoice,
     syncChoice,
     setSyncChoice,
     serverMode,
@@ -137,16 +161,16 @@ function ConnectionPairingControls({
 }: {
     tv: TvModel;
     url: string;
-    syncChoice: ProfileSyncChoice;
+    currentChoice?: ProfileSyncChoice;
+    syncChoice?: ProfileSyncChoice;
     setSyncChoice: (choice: ProfileSyncChoice) => void;
     serverMode: boolean;
     setPairing: (pairing: { url: string; choice?: ProfileSyncChoice }) => void;
 }) {
     return (
         <>
-            {' '}
             <ServerProfileSyncChoice
-                choice={syncChoice}
+                choice={syncChoice ?? currentChoice}
                 change={setSyncChoice}
             />
             <button
@@ -194,7 +218,7 @@ function SavedLibraryControls({
     sourceId: string;
     setSourceId: (id: string) => void;
     serverMode: boolean;
-    syncChoice: ProfileSyncChoice;
+    syncChoice?: ProfileSyncChoice;
 }) {
     return (
         <>
@@ -231,16 +255,23 @@ function SavedLibraryControls({
                 sourceId={sourceId}
                 setSourceId={setSourceId}
             />
-            {serverMode && (
+            {serverMode && syncChoice && (
                 <button
                     type="button"
-                    disabled={tv.library.busy || !!tv.playing}
+                    data-focus="library:personal-apply"
+                    disabled={
+                        syncChoice === 'all' &&
+                        (tv.library.busy || !!tv.playing)
+                    }
                     onClick={() => void tv.library.setPersonalSync(syncChoice)}
                 >
                     {syncChoice === 'all'
                         ? 'Apply synchronization to all authorized profiles'
                         : 'Keep personal data on this TV'}
                 </button>
+            )}
+            {serverMode && syncChoice === 'all' && (
+                <ResumePrefetchSettings tv={tv} />
             )}
             <LibrarySharingSettings tv={tv} />
             <BrowsingSettings tv={tv} />
@@ -255,11 +286,11 @@ function CloudflarePairingControl({
 }: {
     tv: TvModel;
     url: string;
-    syncChoice: ProfileSyncChoice;
+    syncChoice?: ProfileSyncChoice;
 }) {
     const [cloudflare, setCloudflare] = useState<{
         url: string;
-        choice: ProfileSyncChoice;
+        choice?: ProfileSyncChoice;
     }>();
     if (
         typeof __TV_SERVER_CLIENT_ENABLED__ === 'undefined' ||

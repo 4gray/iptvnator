@@ -6,7 +6,7 @@ import {
     activityReadEnabled,
     activitySourceSetKey,
     libraryCredentialKey,
-    validProfileSyncGrant,
+    validResumePrefetchGrant,
 } from '@iptvnator/tv/data-access';
 import type { UserData } from '@iptvnator/tv/util';
 
@@ -22,7 +22,7 @@ export function useResumeSourceWarmup(
     const initialDiscovery = useRef(discovering);
     initialDiscovery.current = discovering;
     const source = warmableResumeSource(data);
-    const grant = validProfileSyncGrant(data.library);
+    const grant = validResumePrefetchGrant(data.library);
     useEffect(() => {
         if (
             !storageReady ||

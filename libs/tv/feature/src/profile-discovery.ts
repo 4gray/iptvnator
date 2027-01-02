@@ -25,7 +25,7 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
             library.instanceId,
             library.access
         );
-        return await Promise.race([
+        const list = await Promise.race([
             client.listProfiles(abort.signal),
             new Promise<never>((_resolve, reject) => {
                 timer = setTimeout(
@@ -37,6 +37,11 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
                 );
             }),
         ]);
+        return {
+            list,
+            personalSync:
+                !!list && client.supportsPersonalSync(library.instanceId),
+        };
     } finally {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
@@ -107,7 +112,11 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
             connection.current = binding;
             setKnownEnabled(false);
         }
-        const finish = async (list?: ServerProfileList, failed = false) => {
+        const finish = async (
+            list?: ServerProfileList,
+            failed = false,
+            personalSync = false
+        ) => {
             if (abort.signal.aborted) return;
             listedConnection.current = list?.enabled ? binding : undefined;
             setProfiles(list?.enabled ? list : undefined);
@@ -137,8 +146,7 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
                     }))
                 )
                     return;
-            }
-            if (
+            } else if (
                 library &&
                 defaultSyncAuthorized(
                     repo.current,
@@ -152,7 +160,8 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
                 try {
                     await repo.current?.confirmDefaultSync(
                         library,
-                        abort.signal
+                        abort.signal,
+                        personalSync
                     );
                 } catch {
                     if (abort.signal.aborted) return;
@@ -172,7 +181,7 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         // Selection always performs its independent current authorization.
         if (listedConnection.current !== binding) setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
-            (list) => finish(list),
+            ({ list, personalSync }) => finish(list, false, personalSync),
             (error: unknown) => {
                 if (abort.signal.aborted) return;
                 if (error instanceof CloudflareRenewalError) {
@@ -303,10 +312,11 @@ async function returnToDefaultOnDisabled(options: {
             if (
                 abort.signal.aborted ||
                 binding !== bindingOf(repo.current?.data.library) ||
-                !confirmed ||
-                confirmed.enabled
+                !confirmed.list ||
+                confirmed.list.enabled
             )
                 throw new Error('Server profile policy changed.');
+            return confirmed.personalSync;
         }, abort.signal);
         if (abort.signal.aborted || sequence.current !== attempt) return false;
         setPickerOpen(false);

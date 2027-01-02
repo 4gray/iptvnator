@@ -24,31 +24,45 @@ const source: Source = {
     password: 'synthetic',
 };
 const etag = '"revision"';
-for (const scenario of [
+const scenarios = [
     'enabled',
+    'legacy grant',
+    'missing capability',
+    'standalone',
     'explicit off',
     'global rollback',
     'revision changed',
-] as const) {
+    'source changed',
+    'immediate selection',
+    'prefetch removed at selection',
+] as const;
+for (const scenario of scenarios) {
     test(`cold picker ${scenario}: exact eligible page prepared before choice, no unauthorized read`, async (t) => {
-        const { library, requests, permits, bumpRevision } = await prepare(
-            t,
-            scenario
-        );
+        const {
+            library,
+            requests,
+            permits,
+            bumpRevision,
+            changeSource,
+            personalReads,
+            capabilities,
+        } = await prepare(t, scenario);
         let result!: ReturnType<typeof useProfileSession>;
         const root = document.createElement('div');
         function Session() {
-            result = useProfileSession();
+            result = useProfileSession(
+                scenario === 'standalone'
+                    ? undefined
+                    : 'synthetic-server-client'
+            );
             return h(
                 'div',
                 null,
-                result.prefetchPreparing
-                    ? 'startup'
-                    : result.pickerOpen
-                      ? 'picker'
-                      : result.renderView
-                        ? 'home'
-                        : 'boot'
+                result.pickerOpen
+                    ? 'picker'
+                    : result.renderView
+                      ? 'home'
+                      : 'boot'
             );
         }
         t.after(() => render(null, root));
@@ -60,11 +74,23 @@ for (const scenario of [
             assert.ok(check());
         };
         await act(() => render(h(Session, {}), root));
-        if (scenario !== 'explicit off' && scenario !== 'global rollback') {
+        await wait(() => root.textContent === 'picker');
+        const prepares = [
+            'enabled',
+            'revision changed',
+            'source changed',
+            'immediate selection',
+            'prefetch removed at selection',
+        ].includes(scenario);
+        if (prepares) {
             await wait(() => requests.length === 2);
-            assert.equal(root.textContent, 'startup');
+            assert.equal(root.textContent, 'picker');
             assert.deepEqual([...requests].sort(), ['default', bId].sort());
             assert.equal(result.renderView, false);
+        } else {
+            assert.deepEqual(personalReads, []);
+        }
+        if (prepares && scenario !== 'immediate selection') {
             await act(async () => {
                 permits.forEach((resolve) => resolve());
                 await settle();
@@ -72,17 +98,27 @@ for (const scenario of [
         }
         await wait(() => root.textContent === 'picker');
         if (scenario === 'revision changed') bumpRevision();
+        if (scenario === 'source changed') changeSource();
+        if (scenario === 'prefetch removed at selection')
+            capabilities.splice(
+                capabilities.indexOf('activity-resume-prefetch-v1'),
+                1
+            );
         await act(async () => {
             await result.select(bId, '', signal());
         });
         assert.equal(root.textContent, 'home');
-        assert.equal(result.prefetchPreparing, false);
-        const page = await result.resumePrefetch.take(
+        const pending = result.resumePrefetch.take(
             source,
             () => result.repo.current!.data,
             signal()
         );
-        if (scenario === 'enabled') {
+        if (scenario === 'immediate selection') {
+            assert.equal(root.textContent, 'home');
+            permits.forEach((resolve) => resolve());
+        }
+        const page = await pending;
+        if (scenario === 'enabled' || scenario === 'immediate selection') {
             assert.equal(page?.entries[0].address.scope, b.scope);
             assert.equal(page?.entries[0].state.resume?.positionSeconds, 42);
         } else assert.equal(page, undefined);
@@ -98,7 +134,6 @@ for (const scenario of [
             await act(async () => result.openPicker());
             assert.equal(root.textContent, 'picker');
             assert.ok(result.profiles?.profiles.length);
-            assert.equal(result.prefetchPreparing, false);
             await wait(() => requests.length === 4);
             assert.equal(root.textContent, 'picker');
             await act(async () => {
@@ -107,7 +142,6 @@ for (const scenario of [
             });
             await act(async () => result.select('default', '', signal()));
             assert.equal(root.textContent, 'home');
-            assert.equal(result.prefetchPreparing, false);
             const next = await result.resumePrefetch.take(
                 source,
                 () => result.repo.current!.data,
@@ -116,8 +150,7 @@ for (const scenario of [
             assert.equal(next?.entries[0].address.scope, 'shared');
         }
         assert.equal(requests.includes(a.id), false);
-        if (scenario === 'explicit off' || scenario === 'global rollback')
-            assert.deepEqual(requests, []);
+        if (!prepares) assert.deepEqual(requests, []);
         else
             assert.equal(
                 validResumePrefetchGrant(library)?.generation,
@@ -126,11 +159,7 @@ for (const scenario of [
     });
 }
 
-async function prepare(
-    t: TestContext,
-    scenario:
-        'enabled' | 'explicit off' | 'global rollback' | 'revision changed'
-) {
+async function prepare(t: TestContext, scenario: (typeof scenarios)[number]) {
     const dom = browser(t);
     if (scenario === 'global rollback')
         Object.defineProperty(dom.window, 'localStorage', {
@@ -142,11 +171,20 @@ async function prepare(
                         : null,
             },
         });
-    server(t);
-    const { storage, library: base } = await setup(t);
+    const capabilities = [
+        'profiles-v1',
+        'activity-resume-prefetch-v1',
+        'favorites-v1',
+        'activity-v1',
+        ...(scenario === 'missing capability' ? [] : ['history-v1']),
+    ];
+    server(t, undefined, capabilities);
+    const { storage, library: base, db } = await setup(t);
     const sync = chooseProfileSync(base, 'all', true);
     const library =
-        scenario === 'explicit off' ? chooseResumePrefetch(sync, false) : sync;
+        scenario === 'legacy grant'
+            ? sync
+            : chooseResumePrefetch(sync, scenario !== 'explicit off');
     const prefs = {
         appliedGeneration: sync.profileSync!.generation,
         activity: 'server' as const,
@@ -171,11 +209,18 @@ async function prepare(
             profileSyncPreferences: prefs,
             activityReadConsent: consent(profile.scope),
         }));
+    const personalReads: string[] = [];
+    db.holdRequest = (operation, key) => {
+        if (operation === 'get' && typeof key === 'string' && key.includes(bId))
+            personalReads.push(key);
+        return false;
+    };
+    let currentEtag = etag;
     const prevSource = ActivityResumeLibrary.prototype.catalogueSource;
     Object.defineProperty(ActivityResumeLibrary.prototype, 'catalogueSource', {
         configurable: true,
         writable: true,
-        value: async () => ({ source, etag }),
+        value: async () => ({ source, etag: currentEtag }),
     });
     const original = globalThis.fetch;
     const requests: string[] = [];
@@ -230,11 +275,6 @@ async function prepare(
             });
         }
         const response = await original(input, init);
-        if (url.pathname.endsWith('/instance'))
-            return Response.json({
-                ...(await response.json()),
-                capabilities: ['profiles-v1', 'activity-resume-prefetch-v1'],
-            });
         if (url.pathname.endsWith('/profiles'))
             return Response.json({ ...(await response.json()), revision });
         return response;
@@ -249,5 +289,15 @@ async function prepare(
         );
         storage.close();
     });
-    return { library, requests, permits, bumpRevision: () => revision++ };
+    return {
+        library,
+        requests,
+        permits,
+        bumpRevision: () => revision++,
+        changeSource: () => {
+            currentEtag = '"replacement"';
+        },
+        personalReads,
+        capabilities,
+    };
 }

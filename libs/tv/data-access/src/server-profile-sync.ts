@@ -63,10 +63,11 @@ export function validProfileSyncGrant(
 export function chooseProfileSync(
     library: LibrarySettings,
     choice: 'all' | 'local',
-    verified = false
+    verified = false,
+    forceNewGeneration = false
 ): LibrarySettings {
     const prior = validProfileSyncGrant(library);
-    if (prior?.choice === choice) {
+    if (!forceNewGeneration && prior?.choice === choice) {
         if (choice === 'all' && prior.verified !== verified)
             return {
                 ...library,
@@ -215,17 +216,24 @@ export function applyProfileSync(
     ids?: ReturnType<typeof newProfileSyncGenerations>
 ): UserData {
     const grant = validProfileSyncGrant(data.library);
-    const preferences = data.profileSyncPreferences;
-    if (!validPreferences(preferences)) return resetProfileSyncConnection(data);
+    const saved = data.profileSyncPreferences;
+    if (!validPreferences(saved)) return resetProfileSyncConnection(data);
     if (!grant)
-        return preferences?.appliedGeneration
+        return saved?.appliedGeneration
             ? resetProfileSyncConnection(data)
             : data;
     if (grant.choice === 'all' && !grant.verified)
-        return preferences?.appliedGeneration
+        return saved?.appliedGeneration
             ? resetProfileSyncConnection(data)
             : data;
-    if (preferences?.appliedGeneration === grant.generation) return data;
+    if (saved?.appliedGeneration === grant.generation) return data;
+    // Older profiles store a deliberate read-only choice on the consent
+    // itself. Preserve it when applying the first device-wide choice.
+    const preferences: ProfileSyncPreferences = { ...saved };
+    if (data.activityReadConsent && !data.activityReadConsent.mode)
+        preferences.activity ??= 'server';
+    if (data.historyReadConsent && !data.historyReadConsent.mode)
+        preferences.history ??= 'server';
     const { favorites, activity, history } = desiredSyncModes(
         data,
         grant,
@@ -257,9 +265,8 @@ export function retainPersonalSyncOverrides(
 ): UserData {
     const grant = validProfileSyncGrant(before.library);
     if (
-        !grant ||
         !sameVerifiedSyncConnection(before.library, next.library) ||
-        grant.generation !== validProfileSyncGrant(next.library)?.generation ||
+        grant?.generation !== validProfileSyncGrant(next.library)?.generation ||
         before.profileSyncPreferences?.appliedGeneration !==
             next.profileSyncPreferences?.appliedGeneration
     )
@@ -300,7 +307,7 @@ export function fenceProfileSyncProjection(data: UserData): UserData {
 import { mergeLibrary, disconnectLibrary } from './library-sources';
 
 /** Retain preferences only for the already verified exact owner. */
-function retainedOwnerSettings(
+export function retainedSyncPreferences(
     library?: LibrarySettings
 ): Partial<LibrarySettings> {
     if (!library) return {};
@@ -312,7 +319,6 @@ function retainedOwnerSettings(
         ...(library.resumePrefetchDisabled !== undefined
             ? { resumePrefetchDisabled: library.resumePrefetchDisabled }
             : {}),
-        ...(library.access ? { access: library.access } : {}),
     };
 }
 
@@ -334,7 +340,10 @@ export function mergeServerProfileLibrary(
     );
     const settings = {
         ...result.settings,
-        ...retainedOwnerSettings(sameOwner ? current.library : undefined),
+        ...retainedSyncPreferences(sameOwner ? current.library : undefined),
+        ...(sameOwner && current.library?.access
+            ? { access: current.library.access }
+            : {}),
         originals: same ? (current.library?.originals ?? {}) : {},
     };
     const retained = same ? current : disconnectLibrary(current);
