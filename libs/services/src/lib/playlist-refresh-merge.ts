@@ -32,10 +32,11 @@ function carryChannelVisibility(current: Playlist, updated: Playlist) {
 /** Favorites and history follow a channel whose address the provider changed. */
 function carryChannelActivity(current: Playlist, updated: Playlist) {
     const { favorites, recentlyViewed } = current;
-    const before = current.playlist?.items;
     const after = updated.playlist?.items;
-    if (!before?.length || !after?.length) return { favorites, recentlyViewed };
-    const carry = m3uAddressCarrier(before, after);
+    if (!after?.length) return { favorites, recentlyViewed };
+    // History entries carry their own title and group, so they can move
+    // even when the saved channel list is empty.
+    const carry = m3uAddressCarrier(current.playlist?.items ?? [], after);
     return {
         favorites: carryM3uFavorites(favorites, carry),
         recentlyViewed: carryM3uHistory(recentlyViewed, carry),

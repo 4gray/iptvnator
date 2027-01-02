@@ -79,6 +79,17 @@ it('moves favorites and history to the refreshed address of their channel', () =
     expect(merged.recentlyViewed).toEqual([
         expect.objectContaining({ id: item('new').url, url: item('new').url }),
     ]);
+
+    // Without a saved channel list history still moves by its own title.
+    const emptied = {
+        ...before,
+        playlist: { items: [] },
+    } as unknown as Playlist;
+    const recovered = mergeRefreshedPlaylist(emptied, refreshed, 'm3u');
+    expect(recovered.favorites).toEqual(before.favorites);
+    expect(recovered.recentlyViewed).toEqual([
+        expect.objectContaining({ url: item('new').url }),
+    ]);
 });
 
 it('preserves EPG opt-out across refreshed headers while retaining manual sources', () => {
