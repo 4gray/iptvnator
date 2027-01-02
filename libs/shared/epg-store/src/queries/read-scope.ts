@@ -12,8 +12,8 @@ export function normalizeSourceUrls(sourceUrls?: string[]): string[] {
 }
 
 /**
- * The instant "currently airing" is evaluated at, as the UTC ISO string
- * `isAiringAt` expects. The renderer passes its wall clock shifted into
+ * The UTC ISO timestamp for the current programme lookup.
+ * The renderer passes its wall clock shifted into
  * the provider's EPG clock (the display offset setting) so the row it
  * receives is the one it will also render as "now"; without a usable
  * value the main process clock applies. Bounded to the range `Date` can

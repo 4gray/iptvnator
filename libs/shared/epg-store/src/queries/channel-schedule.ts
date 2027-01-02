@@ -146,32 +146,43 @@ async function selectChannelScheduleWindow(
     now: string,
     options: { archiveDays: number; legacyOnly?: boolean }
 ): Promise<EpgProgramSelectRow[]> {
-    const { channelId: channel, start, stop, title } = schema.epgPrograms;
-    // SQLite's single MAX picks the source row with the latest valid
-    // stop. A slot on both sides of now therefore belongs to one half.
+    const { channelId: channel, start, stop, sourceUrl } = schema.epgPrograms;
     const startTime = epgSlotInstant(start);
     const stopTime = epgSlotInstant(stop);
-    const ended = sql`max(${stopTime}) < julianday(${now})`;
+    // Compare distinct starts within each guide before merging identical slots.
+    const nextStart = (partition: SQL) => sql`min(${startTime}) OVER (
+        PARTITION BY ${partition} ORDER BY ${startTime}
+        GROUPS BETWEEN 1 FOLLOWING AND 1 FOLLOWING)`;
+    const next = nextStart(sql`${sourceUrl}`);
+    const sameEnd = nextStart(sql`${sourceUrl}, ${stopTime}`);
+    const slots = db
+        .select({
+            ...getTableColumns(schema.epgPrograms),
+            start: epgSlotUtc(startTime).as('starts_at'),
+            stop: epgSlotUtc(
+                sql`CASE WHEN ${next} = ${sameEnd} THEN ${next} ELSE ${stopTime} END`
+            ).as('ends_at'),
+        })
+        .from(schema.epgPrograms)
+        .where(
+            withProgramSourceScope(
+                sql`${eq(channel, channelId)} AND ${stopTime} > ${startTime}`,
+                sourceUrls,
+                options
+            )
+        )
+        .as('slots');
+    // SQLite's single MAX picks the source row with the latest valid
+    // stop. A slot on both sides of now therefore belongs to one half.
+    const ended = sql`max(${slots.stop}) < ${now}`;
     const select = (when: SQL, order: SQL) =>
         db
-            .select({
-                ...getTableColumns(schema.epgPrograms),
-                start: epgSlotUtc(startTime),
-                stop: epgSlotUtc(stopTime),
-            })
-            .from(schema.epgPrograms)
-            .where(
-                withProgramSourceScope(
-                    sql`${eq(channel, channelId)}
-                        AND ${stopTime} > ${startTime}`,
-                    sourceUrls,
-                    options
-                )
-            )
-            .groupBy(channel, startTime, title)
+            .select()
+            .from(slots)
+            .groupBy(slots.channelId, sql`${slots.start}`, slots.title)
             .having(when)
             .orderBy(order);
-    const upcoming = await select(sql`NOT (${ended})`, asc(startTime)).limit(
+    const upcoming = await select(sql`NOT (${ended})`, asc(slots.start)).limit(
         CHANNEL_SCHEDULE_LIMIT
     );
     const pastLimit =
@@ -184,14 +195,14 @@ async function selectChannelScheduleWindow(
     const archive =
         Number.isFinite(archiveDays) && archiveDays > 0
             ? await select(
-                  sql`${ended} AND ${startTime} >= julianday(${now}) - ${archiveDays}`,
-                  desc(startTime)
+                  sql`${ended} AND julianday(${slots.start}) >= julianday(${now}) - ${archiveDays}`,
+                  desc(slots.start)
               )
             : [];
     const past =
         archive.length >= pastLimit
             ? archive
-            : await select(ended, desc(startTime)).limit(pastLimit);
+            : await select(ended, desc(slots.start)).limit(pastLimit);
     // An advertised archive can add past rows, keeping the ordinary
     // window available for the airing and upcoming programmes.
     const upcomingSlots =

@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import type { SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { QueryBuilder, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { EpgQueryService } from './epg-query.service';
@@ -103,7 +103,7 @@ function createProgramChain(rows: unknown): { from: jest.Mock } {
     chain.having = jest.fn(() => chain);
     chain.orderBy = jest.fn(() => chain);
     return {
-        from: jest.fn(() => ({ where: jest.fn(() => chain) })),
+        from: jest.fn(() => chain),
     };
 }
 
@@ -861,6 +861,9 @@ describe('EpgQueryService', () => {
             // getMapping Xtream fallback — single join across content /
             // categories / mappings, no arbitrary candidate cap.
             .mockReturnValueOnce({ from: jest.fn(() => joinChain) })
+            .mockImplementationOnce((fields) =>
+                new QueryBuilder().select(fields)
+            )
             // selectChannelPrograms for the mapped id: upcoming, then past.
             .mockReturnValueOnce(createProgramChain([programRow]))
             .mockReturnValueOnce(createProgramChain([]));
@@ -905,6 +908,9 @@ describe('EpgQueryService', () => {
                     })),
                 })),
             })
+            .mockImplementationOnce((fields) =>
+                new QueryBuilder().select(fields)
+            )
             // selectChannelPrograms — two sources, same channel/start/title.
             // The SQL GROUP BY would collapse these; the mock returns both to
             // prove the JS safety-net dedup also holds.

@@ -1916,12 +1916,16 @@ These URLs are playlist-scoped by default:
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
   32,766-variable limit, so playlists with tens of thousands of channels still
   resolve. The "airing now" window compares normalized UTC instants in SQLite
-  (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
-  returned timestamps are UTC, including for previously stored zone-less rows.
+  at the same precision as the schedule. It returns UTC timestamps even for
+  previously stored zone-less rows.
   The query filters on widened raw bounds before normalizing cached timestamps.
-  For unscoped reads in the separate guide, the time-index query ranks
-  matching slots by start and title per channel. For the same slot it takes
-  the row with the latest end, then source URL and row ID to break ties.
+  Scoped and unscoped reads rank matching slots by start and title per channel.
+  For the same slot they take the row with the latest corrected end, using
+  source URL and row ID to break ties.
+  For consecutive listings in the same guide with different starts and the
+  same end, both the current programme and single-channel schedule end
+  the earlier listing at the next start. This happens before merging
+  identical slots across guides. The stored XMLTV times stay unchanged.
   After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),
@@ -2409,7 +2413,11 @@ chronological order regardless of the offset in the stored time.
   the display offset, a channel mapping or the guide setting changes. Selecting
   a channel reloads only when the last load is more than a minute old, and a
   played row that only moves to the top of Recently viewed does not reload a
-  fresh map. New signals read by a selection must stay out of the load effect.
+  fresh map. The 30 s progress tick batches only M3U rows whose programme
+  has ended on the provider clock or whose last lookup found a gap.
+  After ten minutes, rows that have never returned a programme are
+  checked every five minutes instead.
+  New signals read by a selection must stay out of the load effect.
   `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` reloads on every
   selection again (remove by 0.29.0).
 - Catch-up activation is never silent: if the replay URL cannot be resolved

@@ -6,7 +6,9 @@ import { epgPrograms } from '@iptvnator/shared/database/schema';
 
 const timeRangeReaders = new WeakMap<Database, boolean>();
 // A legacy fraction such as ".12 Z" must reach the exact time comparison.
-const utcMilliseconds = sql.raw("'????-??-??T??:??:??.[0-9][0-9][0-9]Z'");
+export const utcMilliseconds = sql.raw(
+    "'????-??-??T??:??:??.[0-9][0-9][0-9]Z'"
+);
 
 // A freshly moved guide lacks planner statistics. The deduplication index
 // omits stop, forcing a table lookup for every historical candidate.
@@ -38,27 +40,43 @@ export function useCurrentTimeIndex(
 
 /** Pick one airing per channel before limiting the batch. Rank equivalent
  * slots by their normalized end so all fields come from the same listing. */
-export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
+export function rankedCurrentPrograms(
+    where: SQLWrapper,
+    now: string,
+    indexed: boolean,
+    handoff?: SQLWrapper
+) {
     // Canonical UTC strings sort by instant. Keep all other spellings for
     // the exact comparison, including a stop at 24:00 on the preceding day.
-    return sql`${epgPrograms.id} IN (
-        WITH candidates AS (
-            SELECT id, channel_id, title, source_url,
-                   ${epgSlotInstant(epgPrograms.start)} AS starts_at,
-                   ${epgSlotInstant(epgPrograms.stop)} AS ends_at
-            FROM ${epgPrograms} INDEXED BY idx_epg_programs_time_range
-            WHERE ${where}
+    const index = indexed
+        ? sql`INDEXED BY idx_epg_programs_time_range`
+        : sql.empty();
+    const bounds = indexed
+        ? sql`
               AND (start <= ${now} OR start NOT GLOB ${utcMilliseconds})
               AND (stop >= ${now} OR stop NOT GLOB ${utcMilliseconds}
-                   OR substr(stop, 12, 2) = '24')
+                   OR substr(stop, 12, 2) = '24')`
+        : sql.empty();
+    const beforeHandoff = handoff
+        ? sql`AND coalesce(next_start > julianday(${now}), 1)`
+        : sql.empty();
+    return sql`rowid IN (
+        WITH candidates AS (
+            SELECT rowid AS id, channel_id, title, source_url,
+                   ${epgSlotInstant(epgPrograms.start)} AS starts_at,
+                   ${epgSlotInstant(epgPrograms.stop)} AS ends_at,
+                   ${handoff ?? sql`NULL`} AS next_start
+            FROM ${epgPrograms} ${index}
+            WHERE ${where} ${bounds}
         )
         SELECT id FROM (
             SELECT id, row_number() OVER (
                 PARTITION BY channel_id
-                ORDER BY starts_at, title, ends_at DESC, source_url, id
+                ORDER BY starts_at, title, coalesce(next_start, ends_at) DESC, source_url, id
             ) AS position
             FROM candidates
             WHERE julianday(${now}) BETWEEN starts_at AND ends_at AND ends_at > starts_at
+              ${beforeHandoff}
         ) WHERE position = 1
     )`;
 }
