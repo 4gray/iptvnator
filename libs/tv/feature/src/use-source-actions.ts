@@ -183,7 +183,7 @@ export function useSourceActions(
         setPending(job);
         if (item.sourceId === current.data.activeId && !sourceSave.current) {
             job.activated = true;
-            current.retryConnection();
+            current.retryConnection(false);
         } else {
             const save = { done: false };
             sourceSave.current = save;

@@ -35,37 +35,25 @@
 .profile-picker-busy .tv-dialog-header button {
     z-index: 2;
 }
+/* The selected control remains visible and focusable while verification runs. */
 .profile-picker .profile-opening {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: var(--tv-bg);
+    margin: 12px 0 0;
     color: var(--tv-muted);
-    font-size: var(--tv-type-body);
     text-align: center;
 }
-.profile-picker .profile-opening-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 128px;
-    height: 128px;
-    border-radius: 16px;
-    font-size: 48px;
-    color: var(--tv-text);
-    margin-bottom: 14px;
+.profile-picker.profile-picker-busy .profile-card {
+    transition: opacity 220ms ease-out;
 }
-.profile-picker .profile-opening strong {
-    max-width: 90%;
-    overflow-wrap: break-word;
-    color: var(--tv-text);
+.profile-picker.profile-picker-busy .profile-card:not(.profile-card-pending) {
+    opacity: 0.18;
+}
+.profile-picker.profile-picker-busy .profile-card-pending {
+    opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .profile-picker.profile-picker-busy .profile-card {
+        transition: none;
+    }
 }
 .profile-picker .profile-cards {
     display: flex;
@@ -80,6 +68,7 @@
     padding: var(--tv-focus-reach);
 }
 .profile-picker .profile-card {
+    transition: none;
     display: flex;
     flex: 0 0 224px;
     flex-direction: column;
