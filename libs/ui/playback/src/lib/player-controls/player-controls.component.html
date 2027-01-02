@@ -601,6 +601,42 @@
                     </button>
                 }
 
+                @if (
+                    fillWindow.available() &&
+                    !(settings.isOpen() && layout.roomy())
+                ) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button player-controls__fill-window"
+                        [class.player-controls__fill-window--active]="
+                            fillWindow.active()
+                        "
+                        data-test-id="player-fill-window"
+                        aria-keyshortcuts="T"
+                        (click)="fillWindow.toggle()"
+                        [attr.aria-label]="
+                            (fillWindow.active()
+                                ? 'EMBEDDED_MPV.PLAYER.EXIT_FILL_WINDOW'
+                                : 'EMBEDDED_MPV.PLAYER.FILL_WINDOW'
+                            ) | translate
+                        "
+                        [matTooltip]="
+                            (fillWindow.active()
+                                ? 'EMBEDDED_MPV.PLAYER.EXIT_FILL_WINDOW'
+                                : 'EMBEDDED_MPV.PLAYER.FILL_WINDOW'
+                            ) | translate
+                        "
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>{{
+                            fillWindow.active()
+                                ? 'fullscreen_exit'
+                                : 'fit_screen'
+                        }}</mat-icon>
+                    </button>
+                }
+
                 @if (capabilities().fullscreen) {
                     <button
                         mat-icon-button

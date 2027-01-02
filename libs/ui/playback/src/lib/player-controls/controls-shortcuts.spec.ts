@@ -1,4 +1,5 @@
 import type { Mock } from 'vitest';
+import { FILL_WINDOW_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { ControlsShortcuts } from './controls-shortcuts';
 
 describe('ControlsShortcuts', () => {
@@ -113,6 +114,54 @@ describe('ControlsShortcuts', () => {
         expect(handlers.adjustVolume).toHaveBeenCalledWith(-0.05);
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+    });
+
+    it('toggles fill window with T and closes it after everything else', () => {
+        const fillWindow = {
+            active: () => false,
+            toggle: vi.fn(() => true),
+            exit: vi.fn(() => true),
+        };
+        shortcuts.attach({ ...handlers, fillWindow });
+
+        expect(dispatchKey('t')).toBe(true);
+        expect(dispatchKey('T')).toBe(true);
+        expect(fillWindow.toggle).toHaveBeenCalledTimes(2);
+
+        handlers.onEscape.mockReturnValueOnce(true);
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(fillWindow.exit).not.toHaveBeenCalled();
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(fillWindow.exit).toHaveBeenCalledTimes(1);
+    });
+
+    it('toggles fill window on request from the View menu until detached', () => {
+        const fillWindow = {
+            active: () => false,
+            toggle: vi.fn(() => true),
+            exit: vi.fn(() => true),
+        };
+        const request = () =>
+            document.dispatchEvent(new CustomEvent(FILL_WINDOW_REQUEST_EVENT));
+        shortcuts.attach({ ...handlers, fillWindow });
+        request();
+        expect(fillWindow.toggle).toHaveBeenCalledTimes(1);
+
+        shortcuts.detach();
+        request();
+        expect(fillWindow.toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves T and Escape alone when the window cannot be filled', () => {
+        const fillWindow = {
+            active: () => false,
+            toggle: vi.fn(() => false),
+            exit: vi.fn(() => false),
+        };
+        shortcuts.attach({ ...handlers, fillWindow });
+
+        expect(dispatchKey('t')).toBe(false);
+        expect(dispatchKey('Escape')).toBe(false);
     });
 
     it('claims S and Escape only when the skip offer took them', () => {

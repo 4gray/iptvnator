@@ -1,4 +1,5 @@
 import {
+    FILL_WINDOW_REQUEST_EVENT,
     SEEK_REQUEST_EVENT,
     type SeekRequestEvent,
 } from '@iptvnator/shared/interfaces';
@@ -46,6 +47,17 @@ export interface ControlsShortcutHandlers {
      * has none, so the key keeps scrolling the page.
      */
     stepScene?: (direction: 1 | -1) => boolean;
+    /**
+     * `T` fills the app window with the player; Escape leaves it once nothing
+     * else had to close. Both report false when there was nothing to do.
+     */
+    fillWindow?: ControlsFillWindowAction;
+}
+
+interface ControlsFillWindowAction {
+    active(): boolean;
+    toggle(): boolean;
+    exit(): boolean;
 }
 
 interface ControlsSkipOffer {
@@ -119,8 +131,12 @@ export class ControlsShortcuts {
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
     private readonly seekListener = (event: Event) =>
         this.handleSeekRequest(event as SeekRequestEvent);
+    private readonly fillWindowListener = () => {
+        if (this.takesRequests()) this.handlers?.fillWindow?.toggle();
+    };
 
-    // The inline detail shell sees a bubbling Escape before document listeners.
+    // The inline detail shell sees a bubbling Escape before document listeners,
+    // and so does a tooltip, which would keep the player filling the window.
     private readonly inlineEscapeListener = (event: KeyboardEvent) => {
         if (
             event.key !== 'Escape' ||
@@ -136,7 +152,8 @@ export class ControlsShortcuts {
             return;
         const host = this.handlers.hostElement?.();
         if (
-            !host?.closest('app-portal-detail-shell') ||
+            !host ||
+            !this.takesEscapeFirst(host) ||
             ControlsShortcuts.resolvePlaybackOwner() !== this
         )
             return;
@@ -166,6 +183,13 @@ export class ControlsShortcuts {
         this.handle(event);
     };
 
+    private takesEscapeFirst(host: HTMLElement): boolean {
+        return (
+            host.closest('app-portal-detail-shell') !== null ||
+            this.handlers?.fillWindow?.active() === true
+        );
+    }
+
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
         // Being suspended acts like Escape for the popovers: the surface
@@ -186,6 +210,10 @@ export class ControlsShortcuts {
             );
             document.addEventListener('keydown', this.listener);
             document.addEventListener(SEEK_REQUEST_EVENT, this.seekListener);
+            document.addEventListener(
+                FILL_WINDOW_REQUEST_EVENT,
+                this.fillWindowListener
+            );
         }
     }
 
@@ -206,6 +234,10 @@ export class ControlsShortcuts {
             );
             document.removeEventListener('keydown', this.listener);
             document.removeEventListener(SEEK_REQUEST_EVENT, this.seekListener);
+            document.removeEventListener(
+                FILL_WINDOW_REQUEST_EVENT,
+                this.fillWindowListener
+            );
         }
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
@@ -303,7 +335,18 @@ export class ControlsShortcuts {
                 return;
             default:
                 this.handleSceneKey(event, handlers);
+                this.handleFillWindowKey(event, handlers);
         }
+    }
+
+    /** Requests without a key go to the player that would get the key. */
+    private takesRequests(): boolean {
+        return (
+            !this.handlers
+                ?.hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) &&
+            ControlsShortcuts.resolvePlaybackOwner() === this
+        );
     }
 
     /** A jump asked for without a key goes to whoever owns the arrows. */
@@ -312,10 +355,7 @@ export class ControlsShortcuts {
         if (
             !handlers ||
             event.defaultPrevented ||
-            handlers
-                .hostElement?.()
-                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) ||
-            ControlsShortcuts.resolvePlaybackOwner() !== this ||
+            !this.takesRequests() ||
             !handlers.canSeek()
         ) {
             return;
@@ -345,11 +385,25 @@ export class ControlsShortcuts {
         }
     }
 
-    /** Popovers and the Up next card first, then the skip offer. */
+    private handleFillWindowKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        if (
+            event.key.toLowerCase() === 't' &&
+            !event.repeat &&
+            handlers.fillWindow?.toggle()
+        ) {
+            event.preventDefault();
+        }
+    }
+
+    /** Popovers and the Up next card, the skip offer, then fill window. */
     private handleEscape(handlers: ControlsShortcutHandlers): boolean {
         return (
             handlers.onEscape() === true ||
-            handlers.skipOffer?.()?.dismiss() === true
+            handlers.skipOffer?.()?.dismiss() === true ||
+            handlers.fillWindow?.exit() === true
         );
     }
 

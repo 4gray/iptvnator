@@ -9,6 +9,7 @@ export function createAppMenuListener(ipc: Pick<Electron.IpcRenderer, 'on'>) {
         if (
             action !== 'settings' &&
             action !== 'check-for-updates' &&
+            action !== 'toggle-fill-window' &&
             action !== 'proxy-unreadable'
         )
             return;

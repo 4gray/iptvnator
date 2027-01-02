@@ -21,6 +21,7 @@ import type {
 export type ElectronBridgeAppMenuAction =
     | 'settings'
     | 'check-for-updates'
+    | 'toggle-fill-window'
     // Not a menu item: sent after a load while `proxy.json` cannot be read.
     | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';

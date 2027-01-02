@@ -79,7 +79,8 @@ default browser unless the app window is deliberately meant to host that URL.
 ## Desktop Maintenance Commands
 
 Native application menu commands use the push-only `APP:MENU_ACTION` channel.
-The preload accepts only `settings` and `check-for-updates`, retains the latest
+The preload accepts only known commands (`settings`, `check-for-updates`,
+`toggle-fill-window` and the internal `proxy-unreadable`), retains the latest
 command until Angular subscribes, and exposes an unsubscribe function. The
 renderer chooses the settings route through Angular's router and retains its
 unsaved-changes guards; the native menu never supplies an arbitrary URL. Menu

@@ -173,6 +173,16 @@ describe('VideoPlayerComponent — guide gating', () => {
             .forEach((element) => element.remove());
     });
 
+    it('stays closed while the player fills the window', () => {
+        document.documentElement.classList.add('player-fills-window');
+        pressGuideKey();
+        expect(component.guideOpen()).toBe(false);
+
+        document.documentElement.classList.remove('player-fills-window');
+        pressGuideKey();
+        expect(component.guideOpen()).toBe(true);
+    });
+
     it('leaves the guide closed while the live player owns fullscreen', () => {
         expect(component.canOpenGuide()).toBe(true);
         setFullscreenElement(mountPlayerView());

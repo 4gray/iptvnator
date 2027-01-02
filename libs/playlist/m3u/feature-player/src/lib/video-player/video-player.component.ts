@@ -1368,14 +1368,16 @@ export class VideoPlayerComponent
      * The guide mounts in the page flow, so anything painting over the page
      * would hide it while it still swallowed the keyboard: a fullscreen
      * element (the live player's own, which has the fullscreen channel panel
-     * instead — see {@link onFullscreenChange} — or any other) and an open
-     * CDK dialog. Gated here rather than in the key handler alone so the
+     * instead — see {@link onFullscreenChange} — or any other), a player
+     * filling the window and an open CDK dialog. Gated here rather than in the key handler alone so the
      * header action and the command palette are covered too.
      */
     private isGuideBlocked(): boolean {
         return (
             !!document.fullscreenElement ||
-            !!document.querySelector('.cdk-overlay-container [role="dialog"]')
+            !!document.querySelector(
+                '.cdk-overlay-container [role="dialog"], .player-fills-window'
+            )
         );
     }
 

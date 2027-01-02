@@ -210,7 +210,7 @@ export class XtreamLiveGuideService {
             !!document.fullscreenElement ||
             !!this.element.nativeElement.closest('[inert]') ||
             !!document.querySelector(
-                '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"]'
+                '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], .player-fills-window'
             )
         );
     }

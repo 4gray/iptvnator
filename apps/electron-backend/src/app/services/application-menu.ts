@@ -18,6 +18,7 @@ import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 interface MenuLabels {
     settings: string;
     updates: string;
+    fillWindow: string;
 }
 
 export function readMenuLabels(directory: string, locale: string): MenuLabels {
@@ -37,17 +38,23 @@ export function readMenuLabels(directory: string, locale: string): MenuLabels {
         );
         if (
             typeof strings.SETTINGS?.TITLE === 'string' &&
-            typeof strings.STARTUP?.CHECK_UPDATES === 'string'
+            typeof strings.STARTUP?.CHECK_UPDATES === 'string' &&
+            typeof strings.EMBEDDED_MPV?.PLAYER?.FILL_WINDOW === 'string'
         ) {
             return {
                 settings: `${strings.SETTINGS.TITLE}…`,
                 updates: `${strings.STARTUP.CHECK_UPDATES}…`,
+                fillWindow: strings.EMBEDDED_MPV.PLAYER.FILL_WINDOW,
             };
         }
     } catch {
         /* The native menu must remain usable if language assets are missing. */
     }
-    return { settings: 'Settings…', updates: 'Check for Updates…' };
+    return {
+        settings: 'Settings…',
+        updates: 'Check for Updates…',
+        fillWindow: 'Fill window',
+    };
 }
 
 export function applicationMenuTemplate(
@@ -119,6 +126,16 @@ export function applicationMenuTemplate(
                 { role: 'zoomIn' },
                 { role: 'zoomOut' },
                 { type: 'separator' },
+                {
+                    id: 'app-fill-window',
+                    label: labels.fillWindow,
+                    // Only a hint: the player handles T itself. macOS always
+                    // registers accelerators, which would take T from text
+                    // fields, so it shows none.
+                    accelerator: mac ? undefined : 'T',
+                    registerAccelerator: false,
+                    click: () => dispatch('toggle-fill-window'),
+                },
                 { role: 'togglefullscreen', registerAccelerator: mac },
             ],
         },

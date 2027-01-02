@@ -432,12 +432,9 @@ export default class App {
     }
 
     private static attachWindowStateEvents(win: Electron.BrowserWindow): void {
-        // Only Windows/Linux render custom window controls that subscribe
-        // to these pushes; macOS keeps the native traffic lights, so
-        // sending state updates there would be dead IPC traffic.
-        if (process.platform === 'darwin') {
-            return;
-        }
+        // Every platform: Windows/Linux draw their window controls from
+        // these pushes, and the player's Fill window follows fullscreen on
+        // macOS as well.
 
         // Window state is never re-read at event time: on Windows both
         // isFullScreen() and isMaximized() can still report the

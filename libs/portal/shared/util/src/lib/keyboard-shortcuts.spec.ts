@@ -36,6 +36,7 @@ describe('keyboard shortcuts registry', () => {
         // attach them through the legacy shortcut wiring in the PWA too.
         expect(ids).toContain('play-pause');
         expect(ids).toContain('toggle-fullscreen');
+        expect(ids).toContain('toggle-fill-window');
         expect(ids).toContain('seek');
         expect(ids).toContain('adjust-volume');
         expect(ids).toContain('mute-audio');

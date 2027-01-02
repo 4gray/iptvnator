@@ -20,7 +20,11 @@ jest.mock('electron', () => ({
 }));
 
 describe('application menu', () => {
-    const labels = { settings: 'Settings…', updates: 'Check for Updates…' };
+    const labels = {
+        settings: 'Settings…',
+        updates: 'Check for Updates…',
+        fillWindow: 'Fill window',
+    };
     it.each(['darwin', 'win32', 'linux'] as const)(
         'offers maintenance and standard roles on %s',
         (platform) => {
@@ -99,10 +103,37 @@ describe('application menu', () => {
         }
     );
 
+    it.each(['darwin', 'win32', 'linux'] as const)(
+        'offers Fill window above fullscreen without claiming T on %s',
+        (platform) => {
+            const dispatch = jest.fn();
+            const items = applicationMenuTemplate(
+                platform,
+                dispatch,
+                labels
+            ).find((item) => item.role === 'viewMenu')
+                ?.submenu as MenuItemConstructorOptions[];
+            const index = items.findIndex(
+                (item) => item.id === 'app-fill-window'
+            );
+            expect(items[index + 1].role).toBe('togglefullscreen');
+            // A registered plain T would be taken from every text field.
+            expect(items[index].accelerator).toBe(
+                platform === 'darwin' ? undefined : 'T'
+            );
+            expect(items[index].registerAccelerator).toBe(false);
+            (items[index].click as () => void)();
+            expect(dispatch).toHaveBeenCalledWith('toggle-fill-window');
+        }
+    );
+
     it('loads translated labels and safely falls back when assets are missing', () => {
         const directory = resolve('apps/web/src/assets/i18n');
         expect(readMenuLabels(directory, 'de-DE').settings).toBe(
             'Einstellungen…'
+        );
+        expect(readMenuLabels(directory, 'de-DE').fillWindow).toBe(
+            'Fenster ausfüllen'
         );
         expect(readMenuLabels(directory, 'be-BY').settings).toBe('Налады…');
         expect(readMenuLabels(directory, 'ru').settings).toBe('Настройки…');

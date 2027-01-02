@@ -24,6 +24,7 @@ import {
 import { injectMiniPlayerAction } from '../mini-player/mini-player-action';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { ControlsFeedback } from './controls-feedback';
+import { injectControlsFillWindow } from './controls-fill-window';
 import { ControlsFullscreen } from './controls-fullscreen';
 import { ControlsLayout } from './controls-layout';
 import { injectControlsMenuSelection } from './controls-menu-selection';
@@ -231,10 +232,14 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly displayVolume = this.volume.value;
     readonly isFullscreen = this.fullscreen.isFullscreen;
     protected readonly miniPlayer = injectMiniPlayerAction();
+    protected readonly fillWindow = injectControlsFillWindow({
+        isFullscreen: this.isFullscreen,
+        reveal: () => this.reveal(),
+    });
 
     private readonly topChrome = createTopChrome({
         showControls: this.showControls,
-        isFullscreen: this.isFullscreen,
+        isFullscreen: this.fillWindow.coversPage,
         mediaTitle: this.mediaTitle,
         capabilities: this.capabilities,
     });
@@ -245,7 +250,7 @@ export class PlayerControlsComponent implements OnDestroy {
         state: this.state,
         capabilities: this.capabilities,
         volume: this.volume.value,
-        isFullscreen: this.isFullscreen,
+        isFullscreen: this.fillWindow.coversPage,
         canFullscreenNative: () => this.fullscreen.canFullscreen(),
         showControls: this.showControls,
         autoHideVisible: this.visibility.visible,
@@ -284,6 +289,7 @@ export class PlayerControlsComponent implements OnDestroy {
             toggleMute: () => this.volumeInteractions.toggleMute(),
             skipOffer: this.skip,
             stepScene: (direction) => this.scenes.step(direction),
+            fillWindow: this.fillWindow,
         });
         effect(() => {
             if (this.canOpenMultiview()) untracked(() => this.settings.close());
@@ -404,6 +410,8 @@ export class PlayerControlsComponent implements OnDestroy {
     async toggleFullscreen(): Promise<void> {
         this.reveal();
         if (!this.vm.canFullscreen()) return;
+        // The browser refuses fullscreen for an open popover.
+        this.fillWindow.exit();
         await this.fullscreen.toggle();
     }
     private closePopovers(): boolean {

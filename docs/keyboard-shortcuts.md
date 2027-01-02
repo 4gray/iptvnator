@@ -17,6 +17,7 @@ Press `?` or `Shift+/` in the workspace to open the in-app shortcuts list.
 | Navigation        | `Page Up` / `Page Down`     | Previous / next channel in M3U, Xtream and Stalker live TV |
 | Playback          | `Space` / `K`               | Play or pause playback                                     |
 | Playback          | `F`                         | Toggle player fullscreen                                   |
+| Playback          | `T`                         | Fill the app window with the player, or return             |
 | Playback          | `ArrowLeft` / `ArrowRight`  | Seek VOD playback by 5 seconds                             |
 | Playback          | `ArrowUp` / `ArrowDown`     | Adjust volume by 5%                                        |
 | Playback          | `M`                         | Mute audio                                                 |
