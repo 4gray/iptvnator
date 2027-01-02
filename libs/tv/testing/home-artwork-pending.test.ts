@@ -4,23 +4,27 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { browser } from './dom';
 import { fixture, library, source } from './server-catalog-fixture';
-import { identity, initialData, type Media } from '@iptvnator/tv/util';
 import {
-    activityResumePreviews,
-    createActivityReadConsent,
-    type ActivityEntry,
-} from '@iptvnator/tv/data-access';
-import { Hero } from '@iptvnator/tv/ui';
-import {
-    useArtworkPresentation,
-    useHomeArtwork,
-} from '@iptvnator/tv/feature/use-home-artwork';
+    identity,
+    tvStorageKey,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
+import { useHomeArtwork } from '@iptvnator/tv/feature/use-home-artwork';
 import { createCatalogueArtworkCache } from '@iptvnator/tv/feature';
 import type { TvModel } from '@iptvnator/tv/feature';
 import type { HomeFeature } from '@iptvnator/tv/feature/use-home-feature';
 
 test('visible first-page artwork waits for its existing pending exact lookup, then displays map without duplicate catalogue requests', async (t) => {
-    browser(t);
+    const dom = browser(t);
+    let disabled = false;
+    const key = tvStorageKey('iptvnator.tv.disableCatalogueArtwork');
+    Object.defineProperty(dom.window, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: (name: string) => (name === key && disabled ? '1' : null),
+        },
+    });
     const { requests } = fixture(t);
     const item: Media = {
         id: identity(source, 'movie', '1'),
@@ -35,11 +39,12 @@ test('visible first-page artwork waits for its existing pending exact lookup, th
     const root = document.createElement('div');
     const cache = createCatalogueArtworkCache();
     let resolve!: ReturnType<typeof useHomeArtwork>;
+    let current: Source = source;
     function View({ pending }: { pending: boolean }) {
         const tv = {
             data: {
                 library,
-                sources: [source],
+                sources: [current],
                 history: [progress],
                 activeId: source.id,
             },
@@ -76,6 +81,13 @@ test('visible first-page artwork waits for its existing pending exact lookup, th
     );
     await act(() => render(h(View, { pending: false }), root));
     assert.equal(resolve(item), 'https://art.test/1.jpg');
+    current = { ...source, searchBrowsing: 'tv' };
+    await act(() => render(h(View, { pending: false }), root));
+    assert.equal(resolve(item), undefined);
+    current = source;
+    disabled = true;
+    await act(() => render(h(View, { pending: false }), root));
+    assert.equal(resolve(item), undefined);
     assert.equal(
         requests.filter((r) => r.url.pathname.endsWith('/catalog')).length,
         0

@@ -11,12 +11,14 @@ import {
     resolveActivityEpisodes,
     loggedProviderGateway,
     sameActivityView,
-    sameActivitySource,
     type ActivitySnapshot,
 } from '@iptvnator/tv/data-access';
 import type { Media, UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
-import { useSelectedResumeArtwork } from './use-selected-resume-artwork';
+import {
+    currentResumeArtwork,
+    useSelectedResumeArtwork,
+} from './use-selected-resume-artwork';
 
 /** Volatile presentation and explicitly requested exact episode resolution. */
 export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
@@ -190,9 +192,13 @@ export function selectedArtwork(
 ) {
     const posters = new Map<string, string>();
     for (const candidate of [preview, snapshot]) {
-        if (!candidate || !sameActivityView(data, candidate.started)) continue;
+        if (!candidate) continue;
         for (const row of candidate.sources) {
-            if (!sameActivitySource(data, row.source)) continue;
+            if (
+                !row.artwork?.size ||
+                !currentResumeArtwork(data, candidate.started, row.source)
+            )
+                continue;
             const currentRow = snapshot?.sources.find(
                 (source) => source.source.id === row.source.id
             );
@@ -207,7 +213,7 @@ export function selectedArtwork(
                 )
             )
                 continue;
-            for (const [id, url] of row.artwork ?? []) posters.set(id, url);
+            for (const [id, url] of row.artwork) posters.set(id, url);
         }
     }
     return posters;

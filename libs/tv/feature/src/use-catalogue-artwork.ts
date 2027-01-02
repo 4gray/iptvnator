@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-    libraryCredentialKey, catalogueArtwork,
+    libraryCredentialKey,
+    catalogueArtwork,
     catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
@@ -12,7 +13,8 @@ const MAX_POSTERS = 512;
 const HIT_MS = 10 * 60_000;
 const MISS_MS = 60_000;
 const COLD_CONTINUATION_MS = 10_000;
-const artworkKey = (item: Media) => JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
+const artworkKey = (item: Media) =>
+    JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
 
 type CacheEntry = { poster?: string; retryAt: number };
 export type CatalogueArtworkCache = {
@@ -38,6 +40,9 @@ function artworkScope(tv: TvModel, sources: Source[]) {
             data.library?.url,
             libraryCredentialKey(data.library),
             data.library?.instanceId,
+            data.library?.profileSync,
+            data.library?.resumePrefetch,
+            data.library?.resumePrefetchDisabled,
         ],
         data.favoritesMode,
         data.favoritesConsent,
@@ -205,8 +210,10 @@ export function useCatalogueArtwork(
                         );
                     } catch {
                         // Back off transport failures without storing unverified item misses.
-                        if (owns())
-                            markArtworkFailure(cache, source.id, repaint);
+                        if (owns()) {
+                            failedUntil.set(source.id, Date.now() + MISS_MS);
+                            repaint((n) => n + 1);
+                        }
                     } finally {
                         if (owns() && finishRejected(cache, batch, attempted))
                             repaint((n) => n + 1);
@@ -236,15 +243,6 @@ export function useCatalogueArtwork(
         tv.ownsView() &&
         latest.current === key;
     return artworkResolver(cache, supported, owns, () => repaint((n) => n + 1));
-}
-
-function markArtworkFailure(
-    cache: CatalogueArtworkCache,
-    sourceId: string,
-    repaint: (update: (n: number) => number) => void
-) {
-    cache.failedUntil.set(sourceId, Date.now() + MISS_MS);
-    repaint((n) => n + 1);
 }
 
 function ensureArtworkScope(

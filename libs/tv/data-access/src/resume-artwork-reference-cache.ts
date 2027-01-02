@@ -1,6 +1,9 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { tvStorageKey, type Source } from '@iptvnator/tv/util';
-import { safeCataloguePoster } from './catalogue-artwork';
+import {
+    catalogueArtworkEnabled,
+    safeCataloguePoster,
+} from './catalogue-artwork';
 
 const SLOTS = 48;
 const FALLBACK_SLOTS = 32;
@@ -100,10 +103,32 @@ function write(
     }
 }
 function validUrl(url: unknown, source: Source) {
+    if (
+        typeof url !== 'string' ||
+        url.length > 1024 ||
+        safeCataloguePoster(url, source) !== url
+    )
+        return false;
+    // Signed queries, fragments and embedded credentials must never be
+    // persisted, even when the image is safe for the current display.
+    try {
+        const decoded = decodeURIComponent(url);
+        return (
+            !/[?#]/.test(decoded) &&
+            ![source.username, source.password, source.token].some(
+                (value) => !!value && decoded.includes(value)
+            )
+        );
+    } catch {
+        return false;
+    }
+}
+function canCache(source: Source) {
     return (
-        typeof url === 'string' &&
-        url.length <= 1024 &&
-        safeCataloguePoster(url, source) === url
+        source.provider === 'xtream' &&
+        !!source.libraryId &&
+        source.searchBrowsing === 'server' &&
+        catalogueArtworkEnabled()
     );
 }
 function decode(
@@ -200,7 +225,12 @@ export class ResumeArtworkReferenceCache {
         owns: () => boolean
     ) {
         const result = new Map<string, string>();
-        if (!owns() || !canonical.length || canonical.length > MAX_REFS)
+        if (
+            !owns() ||
+            !canonical.length ||
+            canonical.length > MAX_REFS ||
+            !canCache(source)
+        )
             return result;
         this.probe();
         try {
@@ -231,6 +261,7 @@ export class ResumeArtworkReferenceCache {
     ) {
         if (
             !owns() ||
+            !canCache(source) ||
             !this.limit ||
             !canonical.length ||
             canonical.length > MAX_REFS

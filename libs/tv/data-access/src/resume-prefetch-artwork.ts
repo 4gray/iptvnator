@@ -42,6 +42,7 @@ function warmImage(url: string, signal: AbortSignal): Promise<void> {
 
 function eligibleArtworkPage(page: ResumePreviewPage, source: Source): boolean {
     return (
+        catalogueArtworkEnabled() &&
         source.provider === 'xtream' &&
         source.searchBrowsing === 'server' &&
         !!source.libraryId &&
@@ -224,6 +225,18 @@ export class ResumeArtworkMemory {
             owns
         );
     }
+    forPage(
+        key: string,
+        page: ResumePreviewPage,
+        source: Source,
+        owns: () => boolean
+    ) {
+        if (!owns()) return new Map<string, string>();
+        const posters = this.read(key, page, source);
+        for (const [id, url] of this.readReferences(key, page, source, owns))
+            if (!posters.has(id)) posters.set(id, url);
+        return owns() ? posters : new Map<string, string>();
+    }
     rememberReferences(
         key: string,
         page: ResumePreviewPage,
@@ -246,6 +259,7 @@ export class ResumeArtworkMemory {
     >();
     clear() {
         this.entries.clear();
+        this.persistent.clear();
     }
     read(key: string, page: ResumePreviewPage, source: Source) {
         const result = new Map<string, string>();
@@ -270,7 +284,11 @@ export class ResumeArtworkMemory {
         return result;
     }
     remember(key: string, posters: ReadonlyMap<string, string>) {
-        if (!posters.size || posters.size > ACTIVITY_RESUME_PREVIEW_MAX_LIMIT)
+        if (
+            !catalogueArtworkEnabled() ||
+            !posters.size ||
+            posters.size > ACTIVITY_RESUME_PREVIEW_MAX_LIMIT
+        )
             return;
         this.entries.delete(key);
         this.entries.set(key, {

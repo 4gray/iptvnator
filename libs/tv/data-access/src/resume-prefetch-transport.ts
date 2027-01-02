@@ -31,6 +31,7 @@ import {
 } from './resume-prefetch-artwork';
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
 import { resumePrefetchTrace } from './resume-prefetch-trace';
+import { catalogueArtworkEnabled } from './catalogue-artwork';
 
 const RESUME_PREFETCH_CAPABILITY = 'activity-resume-prefetch-v1';
 
@@ -85,6 +86,7 @@ function equalContext(
         x.prefetchGeneration === y.prefetchGeneration &&
         x.libraryUrl === y.libraryUrl &&
         x.ownerBinding === y.ownerBinding &&
+        a.source.searchBrowsing === b.source.searchBrowsing &&
         sameVerifiedSyncConnection(a.library, b.library) &&
         sameActivitySource({ sources: [b.source] } as UserData, a.source)
     );
@@ -191,22 +193,17 @@ export class ResumePrefetch {
         if (
             !page ||
             !this.owns() ||
+            !catalogueArtworkEnabled() ||
             !client.supportsWarmArtwork ||
             !client.catalogue
         )
             return;
-        const cached = this.artworkMemory?.read(
-            this.artworkKey(page),
-            page,
-            this.started.source
-        );
-        const refs = this.artworkMemory?.readReferences(
+        const cached = this.artworkMemory?.forPage(
             this.artworkKey(page),
             page,
             this.started.source,
             () => this.owns()
         );
-        if (refs) for (const [id, url] of refs) cached?.set(id, url);
         if (cached) this.addPosters(cached);
         await warmResumePrefetchArtwork(
             page,
@@ -256,7 +253,7 @@ export class ResumePrefetch {
             done: this.artworkReady,
             subscribe: (publish) => {
                 const emit = () => {
-                    if (!owns()) return;
+                    if (!owns() || !catalogueArtworkEnabled()) return;
                     const posters = new Map(this.posters);
                     this.artworkMemory?.remember(
                         this.artworkKey(page),
@@ -388,6 +385,13 @@ export class ResumePrefetch {
         try {
             const page = await this.pending;
             if (!owns() || !page) return;
+            if (
+                !catalogueArtworkEnabled() ||
+                selected()?.sources.find(
+                    (source) => source.id === this.started.source.id
+                )?.searchBrowsing !== 'server'
+            )
+                return page;
             this.artworkMemory?.remember(this.artworkKey(page), this.posters);
             return {
                 ...page,

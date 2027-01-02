@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+    catalogueArtworkEnabled,
     sameActivityView,
     sameActivitySource,
+    validResumePrefetchGrant,
     type ActivitySnapshot,
     type ResumePreviewPage,
 } from '@iptvnator/tv/data-access';
@@ -15,6 +17,28 @@ type Row = {
     posters: ReadonlyMap<string, string>;
     pending: ReadonlySet<string>;
 };
+
+export function currentResumeArtwork(
+    data: UserData,
+    started: UserData,
+    source: Source
+) {
+    if (
+        !catalogueArtworkEnabled() ||
+        source.searchBrowsing !== 'server' ||
+        data.sources.find((s) => s.id === source.id)?.searchBrowsing !==
+            'server' ||
+        !sameActivityView(data, started) ||
+        !sameActivitySource(data, source)
+    )
+        return false;
+    const grant = validResumePrefetchGrant(data.library);
+    return (
+        !!grant &&
+        grant.generation ===
+            validResumePrefetchGrant(started.library)?.generation
+    );
+}
 
 /** Artwork outlives the compact activity lane, but never the verified selected owner. */
 export function useSelectedResumeArtwork(
@@ -39,8 +63,11 @@ export function useSelectedResumeArtwork(
         const owns = () =>
             !user.viewSignal.aborted &&
             latest.current.ownsView() &&
-            sameActivityView(latest.current.repo.current!.data, started) &&
-            sameActivitySource(latest.current.repo.current!.data, source);
+            currentResumeArtwork(
+                latest.current.repo.current!.data,
+                started,
+                source
+            );
         if (!owns()) return;
         listeners.current.get(source.id)?.();
         const publish = (
@@ -80,8 +107,7 @@ export function useSelectedResumeArtwork(
     for (const row of rows.values()) {
         if (
             !user.ownsView() ||
-            !sameActivityView(user.data, row.started) ||
-            !sameActivitySource(user.data, row.source)
+            !currentResumeArtwork(user.data, row.started, row.source)
         )
             continue;
         const current = snapshot?.sources.find(

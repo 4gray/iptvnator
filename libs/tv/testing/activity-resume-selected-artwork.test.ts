@@ -3,12 +3,37 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { JSDOM } from 'jsdom';
-import { useResumePreview, selectedArtwork, useActivitySnapshot, useInitialResumeGate, type useUserData } from '@iptvnator/tv/feature';
-import { activityReadEnabled, ActivityResumeLibrary, verifyResumePage, type ActivitySnapshot } from '@iptvnator/tv/data-access';
+import {
+    useResumePreview,
+    selectedArtwork,
+    useActivitySnapshot,
+    useInitialResumeGate,
+    type useUserData,
+} from '@iptvnator/tv/feature';
+import {
+    activityReadEnabled,
+    ActivityResumeLibrary,
+    verifyResumePage,
+    type ActivitySnapshot,
+} from '@iptvnator/tv/data-access';
 import type { ActivityResumePreviewResponse } from '@iptvnator/shared/interfaces/activity-sync';
 import { identity, type UserData } from '@iptvnator/tv/util';
-import { source, data, etag, entry, response, initial } from './activity-resume-fixture';
-const verified = (value: unknown, previous?: ReturnType<typeof verifyResumePage>) => verifyResumePage(value, source, 'instance', 'shared', etag, 12, previous);
+import {
+    source,
+    data,
+    etag,
+    entry,
+    response,
+    initial,
+} from './activity-resume-fixture';
+import {
+    library as paired,
+    source as linked,
+} from './resume-prefetch-transport-fixture';
+const verified = (
+    value: unknown,
+    previous?: ReturnType<typeof verifyResumePage>
+) => verifyResumePage(value, source, 'instance', 'shared', etag, 12, previous);
 
 test('selected Home is exposed only with its first displayed compact snapshot, no consent is immediate and stale view cannot publish', async (t) => {
     const dom = new JSDOM('<div id="mount"></div>');
@@ -142,6 +167,7 @@ test('selected Home is exposed only with its first displayed compact snapshot, n
 });
 
 test('first visible artwork survives cursor and authoritative activity replacement but not source/consent change', () => {
+    const selected = { ...data, library: paired, sources: [linked] };
     const url = 'https://art.test/12.jpg';
     const posters = new Map([[identity(source, 'series', '12'), url]]);
     const first = { ...verified(response()), artwork: posters };
@@ -151,10 +177,10 @@ test('first visible artwork survives cursor and authoritative activity replaceme
     );
     assert.deepEqual(second.artwork, posters);
     const preview: ActivitySnapshot = {
-        started: data,
+        started: selected,
         sources: [
             {
-                source,
+                source: linked,
                 entries: [],
                 artwork: posters,
                 artworkIncarnation: 'incarnation',
@@ -162,13 +188,32 @@ test('first visible artwork survives cursor and authoritative activity replaceme
         ],
     };
     const full: ActivitySnapshot = {
-        started: data,
-        sources: [{ source, entries: [entry()] }],
+        started: selected,
+        sources: [{ source: linked, entries: [entry()] }],
     };
-    assert.deepEqual(selectedArtwork(data, preview, full), posters);
+    assert.deepEqual(selectedArtwork(selected, preview, full), posters);
     assert.equal(
         selectedArtwork(
-            { ...data, activityReadConsent: undefined },
+            { ...selected, sources: [{ ...linked, searchBrowsing: 'tv' }] },
+            preview,
+            full
+        ).size,
+        0
+    );
+    assert.equal(
+        selectedArtwork(
+            {
+                ...selected,
+                library: { ...paired, resumePrefetchDisabled: true },
+            },
+            preview,
+            full
+        ).size,
+        0
+    );
+    assert.equal(
+        selectedArtwork(
+            { ...selected, activityReadConsent: undefined },
             preview,
             full
         ).size,
@@ -179,9 +224,9 @@ test('first visible artwork survives cursor and authoritative activity replaceme
         address: { ...entry().address, sourceIncarnation: 'different' },
     };
     assert.equal(
-        selectedArtwork(data, preview, {
-            started: data,
-            sources: [{ source, entries: [changed] }],
+        selectedArtwork(selected, preview, {
+            started: selected,
+            sources: [{ source: linked, entries: [changed] }],
         }).size,
         0
     );

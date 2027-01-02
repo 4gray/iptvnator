@@ -18,6 +18,7 @@ import {
 import type { TvModel } from './use-tv';
 import {
     storedMediaPoster,
+    catalogueArtworkEnabled,
     activityReadEnabled,
     tvLibraryReadOptimizations,
     resumePrefetchTrace,
@@ -133,7 +134,16 @@ export function useHomeArtwork(
             previewSeriesArtworkTarget(tv, item) ??
             item;
         const warmed = tv.activitySync?.prefetchedArtwork?.get(value.id);
-        return warmed && !value.poster ? { ...value, poster: warmed } : value;
+        return warmed &&
+            !value.poster &&
+            enabled &&
+            tv.ownsView() &&
+            catalogueArtworkEnabled() &&
+            tv.data.sources.some(
+                (s) => s.id === value.sourceId && s.searchBrowsing === 'server'
+            )
+            ? { ...value, poster: warmed }
+            : value;
     };
     const detailItem = tv.selected ?? tv.route.item;
     const items =

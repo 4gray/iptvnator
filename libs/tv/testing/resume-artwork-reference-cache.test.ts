@@ -6,7 +6,9 @@ import {
     warmResumePrefetchArtwork,
 } from '@iptvnator/tv/data-access';
 import type { ResumePreviewPage } from '@iptvnator/tv/data-access';
-import { identity, type Source } from '@iptvnator/tv/util';
+import { identity, tvStorageKey, type Source } from '@iptvnator/tv/util';
+import { ProfileResumePrefetch } from '@iptvnator/tv/feature';
+import { browser } from './dom';
 
 const source: Source = {
     id: 'local',
@@ -169,7 +171,9 @@ test('compact reference record validates URL, malformed and oversized storage', 
         binding: unpacked[1],
         refs: unpacked[2].map(([id, url]) => ({ id, url })),
     });
-    t.diagnostic(`12 ref UTF16 plain ${plain.length * 2}, compact ${compact.length * 2}`);
+    t.diagnostic(
+        `12 ref UTF16 plain ${plain.length * 2}, compact ${compact.length * 2}`
+    );
     assert.ok(compact.length < plain.length);
     for (const invalid of [
         '{',
@@ -179,10 +183,98 @@ test('compact reference record validates URL, malformed and oversized storage', 
             unpacked[1],
             [[unpacked[2][0][0], 'https://poster.test/?token=secret']],
         ]),
+        compact.replace(url, url + '?signature=temporary'),
+        compact.replace(url, url + '#temporary'),
+        compact.replace(url, 'https://poster.test/private%2Dpassword.jpg'),
     ]) {
         values.set(slot, invalid);
         assert.equal(cache.read(binding, ids, source, () => true).size, 0);
     }
+});
+
+test('signed links and embedded credentials never enter the persistent cache', () => {
+    const { store, values } = fixture();
+    const cache = new ResumeArtworkReferenceCache(store);
+    for (const unsafe of [
+        url + '?signature=temporary',
+        url + '#temporary',
+        url + '%3Fsignature=temporary',
+        'https://private-user:private-password@poster.test/cover.png',
+        'https://poster.test/private%2Dpassword.jpg',
+        'https://poster.test/private-user/cover.jpg',
+        'https://poster.test/synthetic-token/cover.jpg',
+    ]) {
+        cache.remember(
+            binding,
+            [id],
+            { ...source, token: 'synthetic-token' },
+            new Map([[id, unsafe]]),
+            () => true
+        );
+        assert.equal(values.size, 0);
+    }
+});
+
+test('cold cache survives the first grant and is purged on withdrawal or replacement', (t) => {
+    const dom = browser(t);
+    const { store, values } = fixture();
+    Object.defineProperty(dom.window, 'localStorage', {
+        configurable: true,
+        value: store,
+    });
+    store.setItem('unrelated', 'preserved');
+    const cache = new ResumeArtworkReferenceCache(store);
+    for (const next of [undefined, 'replacement']) {
+        cache.remember(binding, [id], source, new Map([[id, url]]), () => true);
+        const pool = new ProfileResumePrefetch();
+        pool.checkArtworkGrant(undefined);
+        pool.checkArtworkGrant('original');
+        pool.checkArtworkGrant('original');
+        assert.equal(
+            cache.read(binding, [id], source, () => true).get(id),
+            url
+        );
+        pool.checkArtworkGrant(next);
+        assert.deepEqual([...values], [['unrelated', 'preserved']]);
+    }
+});
+
+test('artwork switch and local browsing block both memory and persistent reuse', (t) => {
+    const dom = browser(t);
+    const { store, values } = fixture();
+    Object.defineProperty(dom.window, 'localStorage', {
+        configurable: true,
+        value: store,
+    });
+    const memory = new ResumeArtworkMemory(
+        new ResumeArtworkReferenceCache(store)
+    );
+    const posters = new Map([[id, url]]);
+    memory.rememberReferences(binding, page, source, posters, () => true);
+    memory.remember(binding, posters);
+    assert.deepEqual(
+        memory.forPage(binding, page, source, () => true),
+        posters
+    );
+    assert.equal(memory.forPage(binding, page, source, () => false).size, 0);
+    const disabled = tvStorageKey('iptvnator.tv.disableCatalogueArtwork');
+    for (const local of [false, true]) {
+        if (local) store.removeItem(disabled);
+        else store.setItem(disabled, '1');
+        const selected: Source = local
+            ? { ...source, searchBrowsing: 'tv' }
+            : source;
+        const before = [...values];
+        assert.equal(
+            memory.forPage(binding, page, selected, () => true).size,
+            0
+        );
+        memory.rememberReferences('other', page, selected, posters, () => true);
+        assert.deepEqual([...values], before);
+    }
+    memory.clear();
+    assert.equal(memory.forPage(binding, page, source, () => true).size, 0);
+    assert.equal(values.size, 0);
 });
 
 test('legacy fallback bounded LRU and modern quota probe once, without affecting noncache keys', async () => {
