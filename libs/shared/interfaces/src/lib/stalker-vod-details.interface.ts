@@ -58,6 +58,8 @@ export interface StalkerVodInfo {
     tmdb_status?: TmdbSeriesStatus;
     /** TMDB backdrop URL — Stalker portals never provide one themselves */
     tmdb_backdrop?: string;
+    /** TMDB title logo (wordmark) URL */
+    tmdb_logo?: string;
     /** YouTube trailer key from TMDB — Stalker portals provide no trailers */
     tmdb_trailer?: string;
     /** Populated by TMDB enrichment */

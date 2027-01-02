@@ -124,6 +124,32 @@ describe('ContentHeroComponent cinematic layout', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
+    it('shows the title logo above the text title and drops a logo that fails', () => {
+        fixture.componentRef.setInput('title', 'Northstar Harbor');
+        fixture.componentRef.setInput('logoUrl', 'logo.png');
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const logo = host.querySelector<HTMLImageElement>('.details__logo');
+        const title = host.querySelector('h1.details__title');
+
+        // The name stays as the heading: the logo is decoration.
+        expect(logo?.getAttribute('src')).toBe('logo.png');
+        expect(logo?.getAttribute('alt')).toBe('');
+        expect(title?.textContent).toContain('Northstar Harbor');
+        expect(title?.classList).toContain('details__title--with-logo');
+        expect(
+            logo?.compareDocumentPosition(title as Node) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+
+        logo?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(host.querySelector('.details__logo')).toBeNull();
+        expect(
+            host.querySelector('h1.details__title')?.classList
+        ).not.toContain('details__title--with-logo');
+    });
+
     it('renders the kind label above the title and the resume bar', () => {
         fixture.componentRef.setInput('title', 'The Bellora Job');
         fixture.componentRef.setInput('kindLabel', 'Movie · Demo');

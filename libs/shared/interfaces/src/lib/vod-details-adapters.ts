@@ -37,6 +37,7 @@ export function normalizeXtreamVod(item: XtreamVodDetails): NormalizedVodMeta {
         description: firstProviderText(info?.description, info?.plot),
         posterUrl: firstProviderText(info?.movie_image, info?.cover_big),
         backdropUrl: readProviderText(info?.backdrop_path?.[0]),
+        logoUrl: info?.tmdb_logo,
         year: extractYear(readProviderText(info?.releasedate)),
         genre: readProviderText(info?.genre),
         duration:
@@ -75,6 +76,7 @@ export function normalizeStalkerVod(
         posterUrl: readProviderText(info?.movie_image),
         // Stalker portals never provide a backdrop; TMDB enrichment can
         backdropUrl: info?.tmdb_backdrop,
+        logoUrl: info?.tmdb_logo,
         year: extractYear(readProviderText(info?.releasedate)),
         genre: readProviderText(info?.genre),
         duration: undefined, // Stalker doesn't provide duration

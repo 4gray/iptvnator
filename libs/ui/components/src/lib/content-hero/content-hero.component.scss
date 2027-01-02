@@ -41,6 +41,19 @@
 
 :host-context(.dark-theme) {
     --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+
+    .details__logo {
+        display: block;
+    }
+
+    // Under a logo the text title is the caption, not the headline.
+    .details__title--with-logo {
+        font-size: var(--app-text-xl);
+        font-weight: 600;
+        letter-spacing: 0;
+        line-height: 1.25;
+        -webkit-line-clamp: 2;
+    }
 }
 
 // ============================================================================
@@ -270,6 +283,17 @@
         line-height: 1;
         text-transform: uppercase;
         color: var(--text-secondary);
+    }
+
+    // Title logos are drawn for dark artwork: light lettering, no plate.
+    // The light theme keeps the text title alone.
+    &__logo {
+        display: none;
+        max-width: min(100%, 320px);
+        max-height: 96px;
+        object-fit: contain;
+        object-position: left bottom;
+        filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.45));
     }
 
     &__title {

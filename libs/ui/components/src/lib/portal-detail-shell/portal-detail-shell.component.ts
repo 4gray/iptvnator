@@ -71,6 +71,8 @@ export class PortalDetailShellComponent {
     readonly description = input<string>();
     readonly posterUrl = input<string>();
     readonly backdropUrl = input<string>();
+    /** TMDB title logo; the hero shows it above the text title. */
+    readonly logoUrl = input<string>();
     /** 0–100 watched share shown as the hero's resume bar. */
     readonly progress = input<number | null>(null);
     /** Trailer embed to play muted behind the hero, when the setting is on. */
