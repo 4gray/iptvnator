@@ -1102,6 +1102,32 @@ label. The Xtream and Stalker series detail views pass the series name via
 `seriesTitle`; movie and live hosts need no extra wiring because
 `playback.title` already names the content.
 
+### Fill window
+
+"Fill window" covers the app window with the player while the OS taskbar and
+other windows stay reachable. `PlayerFillWindow`
+(`player-controls/player-fill-window.ts`) is provided by
+`WebPlayerViewComponent` and injected optionally by the shared controls, so
+players with vendor chrome and the native-view MPV dock do not offer it. The
+mini player and browsers without the popover API do not either.
+
+- The view's host element opens as a manual popover. The top layer ignores the
+  page's transforms, clipping and stacking contexts, nothing moves in the DOM,
+  and the mode survives engine remounts like fullscreen does. Overlays and
+  `app-window-controls` opened or re-asserted later stay above it. A floating
+  multiview window that was already open is covered until the mode ends.
+- The dock button (`data-test-id="player-fill-window"`), `T` and the desktop
+  app's View menu (`FILL_WINDOW_REQUEST_EVENT`) toggle it.
+  Escape leaves it after popovers, the Up next card and the skip offer. Entering
+  fullscreen leaves it first, because browsers refuse fullscreen for an open
+  popover. A playback error panel and the player's teardown end it too.
+- The media title shows and the cursor auto-hides, as in fullscreen. The
+  fullscreen channel and episode panels stay fullscreen-only, and the programme
+  guide does not open underneath (`player-fills-window` on the root element).
+- In the desktop app `--player-top-inset` (32px) keeps the title, Stream info
+  and settings panel below the window buttons. A strip of that height moves the
+  window.
+
 ### Media keys and the system's now-playing card
 
 `PlayerMediaSessionComponent` (`app-player-media-session`, rendered by the
@@ -1416,7 +1442,7 @@ be.
 
 ### Keyboard ownership
 
-Unmodified Space/K, F, arrow keys, and M are playback shortcuts. `S` skips
+Unmodified Space/K, F, T, arrow keys, and M are playback shortcuts. `S` skips
 the intro or recap on offer (or undoes the last skip) and is left alone when
 there is neither. Page Up and Page Down step through the file's chapters (see
 Timeline segments) and are left alone when it has none. Playback keys
@@ -2319,6 +2345,8 @@ libs/ui/playback/src/lib/player-controls/
 ├── player-settings-panel.component.scss
 ├── settings-radio-group.directive.ts
 ├── controls-fullscreen.ts
+├── controls-fill-window.ts
+├── player-fill-window.ts
 ├── controls-menu-selection.ts
 ├── controls-track-language.ts
 ├── controls-menu-state.ts

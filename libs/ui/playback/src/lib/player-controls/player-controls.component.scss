@@ -182,7 +182,8 @@
     flex-direction: column;
     gap: var(--app-space-1);
     // Bottom padding keeps the text inside the top scrim's opaque half.
-    padding: var(--app-space-5) 28px var(--app-space-10);
+    padding: calc(var(--app-space-5) + var(--player-top-inset, 0px)) 28px
+        var(--app-space-10);
     opacity: 0;
     // Purely informative: never intercept clicks meant for the video surface.
     pointer-events: none;
@@ -236,7 +237,8 @@
 // button opts back into pointer events on its own.
 .player-controls__corner {
     position: absolute;
-    top: 16px;
+    // Filling a desktop window, the title bar buttons lie above this corner.
+    top: calc(16px + var(--player-top-inset, 0px));
     right: 20px;
     z-index: 3;
     display: flex;
@@ -766,5 +768,13 @@
         width: 20px;
         height: 20px;
         font-size: 20px;
+    }
+}
+
+// A phone-wide player already spans the window and its dock has no room for
+// one more button. `T` still works, and the way back is never hidden.
+@container player-controls (max-width: 479px) {
+    .player-controls__fill-window:not(.player-controls__fill-window--active) {
+        display: none;
     }
 }

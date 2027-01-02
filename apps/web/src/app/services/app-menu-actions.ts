@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injector } from '@angular/core';
 import { Router } from '@angular/router';
+import { FILL_WINDOW_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { NotificationService } from '@iptvnator/services/notifications';
 
 /** Attach immediately; update handling is only loaded when requested. */
@@ -11,6 +12,8 @@ export function startAppMenuActions(): void {
         if (lifetime.destroyed) return;
         if (action === 'settings') {
             await router.navigateByUrl('/workspace/settings');
+        } else if (action === 'toggle-fill-window') {
+            document.dispatchEvent(new Event(FILL_WINDOW_REQUEST_EVENT));
         } else if (action === 'proxy-unreadable') {
             injector
                 .get(NotificationService)

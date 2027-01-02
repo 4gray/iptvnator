@@ -25,6 +25,8 @@ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
+import { PlayerFillWindow } from '../player-controls/player-fill-window';
+import { stubPopover } from '../player-controls/player-fill-window.spec-helpers';
 import {
     StubArtPlayerComponent,
     StubChannelFramePosterComponent,
@@ -54,6 +56,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
+    let popover: ReturnType<typeof stubPopover>;
 
     beforeAll(async () => {
         ({ WebPlayerViewComponent } =
@@ -63,6 +66,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
     beforeEach(async () => {
         webPlayerSharedControls.set(false);
         showCaptionsSetting.set(false);
+        popover = stubPopover();
 
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -120,6 +124,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
     afterEach(() => {
         fixture.destroy();
+        popover.restore();
     });
 
     describe('fullscreen channel panel staging', () => {
@@ -358,6 +363,19 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
         expect(component.playbackInteractionEnabled()).toBe(false);
         expect(htmlPlayer.interactionEnabled()).toBe(false);
+    });
+
+    it('stops filling the window when a diagnostic takes over', async () => {
+        await renderHtmlPlayer();
+        const fillWindow = fixture.debugElement.injector.get(PlayerFillWindow);
+        fillWindow.enter();
+        expect(popover.isOpen(component.fullscreenSurface)).toBe(true);
+
+        emitPlaybackIssue(createNetworkDiagnostic());
+        fixture.detectChanges();
+
+        expect(fillWindow.active()).toBe(false);
+        expect(popover.isOpen(component.fullscreenSurface)).toBe(false);
     });
 
     it('re-enables HTML5 interaction after retrying or clearing the issue', async () => {

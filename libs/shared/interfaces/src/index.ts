@@ -8,6 +8,7 @@ export * from './lib/content-metadata.interface';
 export * from './lib/couch-channel';
 export * from './lib/couch-mode';
 export * from './lib/seek-request';
+export * from './lib/fill-window-request';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
 export * from './lib/embedded-mpv-session.interface';

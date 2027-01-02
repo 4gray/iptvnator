@@ -4,7 +4,7 @@
 // the bottom edge as a sheet.
 :host {
     position: absolute;
-    top: 16px;
+    top: calc(16px + var(--player-top-inset, 0px));
     right: 16px;
     bottom: 16px;
     z-index: 4;

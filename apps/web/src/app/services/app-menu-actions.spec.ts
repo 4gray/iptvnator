@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { NotificationService } from '@iptvnator/services/notifications';
-import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
+import {
+    type ElectronBridgeAppMenuAction,
+    FILL_WINDOW_REQUEST_EVENT,
+} from '@iptvnator/shared/interfaces';
 import { startAppMenuActions } from './app-menu-actions';
 
 describe('desktop menu actions', () => {
@@ -72,6 +75,18 @@ describe('desktop menu actions', () => {
         expect(navigate).not.toHaveBeenCalled();
         error.mock.calls[0][2].action.run();
         expect(navigate).toHaveBeenCalledWith('/workspace/settings/proxy');
+    });
+
+    it('hands Fill window to the player without leaving the page', async () => {
+        const requested = jest.fn();
+        document.addEventListener(FILL_WINDOW_REQUEST_EVENT, requested);
+        TestBed.runInInjectionContext(startAppMenuActions);
+        await action('toggle-fill-window');
+        document.removeEventListener(FILL_WINDOW_REQUEST_EVENT, requested);
+
+        expect(requested).toHaveBeenCalledTimes(1);
+        expect(navigate).not.toHaveBeenCalled();
+        expect(window.electron.checkForAppUpdate).not.toHaveBeenCalled();
     });
 
     it('ignores a command still loading when its owner is destroyed', async () => {

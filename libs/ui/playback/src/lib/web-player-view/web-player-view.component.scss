@@ -16,6 +16,33 @@
     background: #000;
 }
 
+// "Fill window" (`PlayerFillWindow`): the host is an open popover in the top
+// layer. Undo the UA popover box and cover the window. The page header's drag
+// region is underneath, so the picture opts out of it and a strip as high as
+// the title bar takes over moving the window.
+.web-player-view.web-player-view--fill-window {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: #000;
+    app-region: no-drag;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 1;
+        height: var(--player-top-inset, 0px);
+        app-region: drag;
+    }
+}
+
 app-art-player,
 app-embedded-mpv-player,
 app-vjs-player,

@@ -30,6 +30,7 @@
     "os-color-scheme.e2e.ts",
     "parental-lock-external-player.e2e.ts",
     "picture-in-picture.e2e.ts",
+    "player-fill-window.e2e.ts",
     "quit-write-durability.e2e.ts",
     "remote-control.e2e.ts",
     "renderer-reload.e2e.ts",

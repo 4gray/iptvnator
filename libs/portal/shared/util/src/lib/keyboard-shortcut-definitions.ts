@@ -157,6 +157,13 @@ export const APP_KEYBOARD_SHORTCUTS: readonly KeyboardShortcutDefinition[] = [
         order: 20,
     },
     {
+        id: 'toggle-fill-window',
+        group: 'playback',
+        labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.TOGGLE_FILL_WINDOW',
+        keys: ['T'],
+        order: 25,
+    },
+    {
         id: 'seek',
         group: 'playback',
         labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.SEEK',

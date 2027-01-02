@@ -5,6 +5,7 @@ import {
     ANDROID_PLAYBACK_ACTIONS,
     type AndroidPlaybackActions,
 } from '../player-controls/android-playback-actions';
+import { PlayerFillWindow } from '../player-controls/player-fill-window';
 import { providePlayerSeriesKey } from '../player-controls/series-track-choice';
 import { PlaybackRecoverySession } from './playback-recovery-session';
 import {
@@ -43,6 +44,7 @@ export function provideWebPlayerView(
             useFactory: resolveWebPlayerSharedControls,
         },
         PlaybackRecoverySession,
+        PlayerFillWindow,
         providePlayerSeriesKey(() => {
             const view = host();
             return () => view.resolvedPlayback();

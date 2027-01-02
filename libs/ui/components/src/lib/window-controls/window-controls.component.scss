@@ -28,6 +28,12 @@
     display: none;
 }
 
+// The player fills the window (`PlayerFillWindow`): the buttons lie on the
+// picture, which is dark in either theme.
+:host-context(.player-fills-window) .window-control {
+    color: #fff;
+}
+
 .window-control {
     display: flex;
     align-items: center;

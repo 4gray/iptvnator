@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import type { Channel, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { startChannelFrameCapture } from '../channel-frame-capture/channel-frame-capture';
+import { PlayerFillWindow } from '../player-controls/player-fill-window';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import type { PlaybackRecoverySession } from './playback-recovery-session';
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
@@ -33,6 +34,10 @@ export function bindWebPlayerApplication(options: {
         host: inject(ElementRef<HTMLElement>).nativeElement,
         playback: application.playback,
     });
+    // The error panel's actions may lead away from the player: show the page.
+    inject(PlayerFillWindow).exitWhen(
+        () => recovery.visiblePlaybackDiagnostic() !== null
+    );
     effect(() => {
         // Session sync can clear a temporary override before we track intent.
         recovery.syncSession();
