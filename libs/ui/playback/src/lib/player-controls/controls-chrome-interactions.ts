@@ -6,6 +6,12 @@ export interface ControlsChromeInteractionsConfig {
     surface: ControlsSurface;
     visibility: ControlsVisibility;
     reveal: (options?: { scheduleHide?: boolean }) => void;
+    /**
+     * True on a no-hover remote (Android TV): focus rests on a control, so the
+     * keyboard pin below must not hold the controls open. Keyboard activity
+     * reveals and re-arms the idle hide instead, and focus never pins.
+     */
+    noHover?: boolean;
 }
 
 /**
@@ -29,9 +35,23 @@ export class ControlsChromeInteractions {
 
     constructor(private readonly config: ControlsChromeInteractionsConfig) {}
 
+    /**
+     * Read live, never cached at construction: an Android TV WebView can report
+     * a hover-capable pointer during early init and settle on `hover: none`
+     * only afterwards. A value cached in the constructor can stick false, and
+     * the keyboard focus pin would then never release on the remote.
+     */
+    private get noHover(): boolean {
+        return (
+            this.config.noHover ??
+            (typeof window !== 'undefined' &&
+                window.matchMedia?.('(hover: none)').matches === true)
+        );
+    }
+
     /** True while the controls must stay on screen for the user's sake. */
     get engaged(): boolean {
-        return this.hovered() || this.focused();
+        return this.hovered() || (this.focused() && !this.noHover);
     }
 
     onPointerEnter(event?: Event): void {
@@ -83,7 +103,21 @@ export class ControlsChromeInteractions {
      * without a pin, and the key press then produces no new focus event, so
      * this is the only place that hands ownership back to the keyboard.
      */
-    onKeyDown(): void {
+    onKeyDown(event?: KeyboardEvent): void {
+        if (this.noHover) {
+            // The controls rest focused on a no-hover remote, so a key reveals
+            // and re-arms the idle hide rather than pinning them open. Once they
+            // have hidden, the first press only brings them back: it must not
+            // also trigger the focused control.
+            if (!this.config.visibility.visible()) {
+                this.config.reveal();
+                event?.preventDefault();
+                event?.stopImmediatePropagation();
+                return;
+            }
+            this.config.reveal();
+            return;
+        }
         this.focused.set(true);
         this.config.reveal({ scheduleHide: false });
     }
@@ -116,6 +150,12 @@ export class ControlsChromeInteractions {
         // controls on screen until a click-to-pause on the viewport).
         if (this.config.surface.wasPointerInteraction(event)) {
             this.focused.set(false);
+            this.config.reveal();
+            return;
+        }
+        if (this.noHover) {
+            // Keyboard focus on a no-hover remote reveals and re-arms the idle
+            // hide; pinning here would stop the controls ever auto-hiding on TV.
             this.config.reveal();
             return;
         }

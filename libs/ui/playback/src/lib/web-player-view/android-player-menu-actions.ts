@@ -11,6 +11,7 @@ export class AndroidPlayerMenuActions implements AndroidPlaybackActions {
     readonly controlsVisible = signal(true);
     readonly menuOpen = signal(false);
     readonly engaged = signal(false);
+    readonly revealPulse = signal(0);
     readonly visible = computed(
         () =>
             this.options.native.isShell &&
