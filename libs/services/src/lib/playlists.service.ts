@@ -14,6 +14,7 @@ import {
 } from '../history-events';
 import {
     FAVORITES_PLAYLIST_BRIDGE,
+    M3U_FAVORITE_ADDRESS_MOVES,
     mutateFavoritePlaylist,
 } from '../favorites-events';
 import {
@@ -107,6 +108,7 @@ export function resolvePlaylistParser(parserModule: PlaylistParserModule) {
 export class PlaylistsService {
     private readonly historySync = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
+    private readonly favoriteAddressMoves = inject(M3U_FAVORITE_ADDRESS_MOVES);
     private readonly healthEvidence = inject(SourceHealthEvidenceService, {
         optional: true,
     });
@@ -804,6 +806,17 @@ export class PlaylistsService {
         );
     }
 
+    /** After the refresh is saved; a failure here never fails the refresh. */
+    private async reportFavoriteMoves(merged: Playlist): Promise<void> {
+        const { refreshedFavoriteMoves } =
+            await import('./playlist-refresh-merge');
+        const moves = refreshedFavoriteMoves(merged);
+        if (!moves.length) return;
+        await this.favoriteAddressMoves(merged._id, moves).catch(
+            () => undefined
+        );
+    }
+
     updatePlaylist(
         playlistId: string,
         updatedPlaylist: Playlist,
@@ -814,10 +827,12 @@ export class PlaylistsService {
                 await this.ensureIndexedDbPlaylistMigrations();
                 const { persistIndexedDbPlaylistRefresh } =
                     await import('./playlist-refresh-merge');
-                return persistIndexedDbPlaylistRefresh(
+                const saved = await persistIndexedDbPlaylistRefresh(
                     playlistId,
                     updatedPlaylist
                 );
+                await this.reportFavoriteMoves(saved);
+                return saved;
             }
 
             const currentPlaylist = await firstValueFrom(
@@ -830,10 +845,12 @@ export class PlaylistsService {
                 playlistId
             );
 
-            return (await this.persistPlaylistMutation(
+            const saved = (await this.persistPlaylistMutation(
                 mergedPlaylist,
                 operationId
             )) as Playlist;
+            await this.reportFavoriteMoves(mergedPlaylist);
+            return saved;
         });
     }
 
@@ -1339,6 +1356,7 @@ export class PlaylistsService {
 
                     const saved =
                         await this.persistPlaylistMutation(nextPlaylist);
+                    await this.reportFavoriteMoves(nextPlaylist);
                     return (
                         this.usesDocumentStore ? saved : nextPlaylist
                     ) as Playlist;

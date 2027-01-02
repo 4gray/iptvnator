@@ -29,6 +29,10 @@ const channel = {
     streamUrl: 'https://fixture.invalid/stream/18',
 } satisfies UnifiedCollectionItem;
 const otherSource = { ...channel, playlistId: 'source-two' };
+const movedChannel = {
+    ...channel,
+    streamUrl: 'https://fixture.invalid/stream/18?token=new',
+};
 const xtream: UnifiedCollectionItem = {
     ...channel,
     sourceType: 'xtream',
@@ -185,6 +189,49 @@ describe.each(['browser', 'electron'])(
             expect(service.hasAssignments(folder)).toBe(false);
             expect(service.folderOf(channel)).toBeNull();
             expect(documents.get(legacyKey)).toBe(legacyOrder);
+        });
+
+        it('follows M3U channels to their refreshed addresses', async () => {
+            const service = open();
+            await service.load();
+            await service.moveM3uChannels(channel.playlistId, [
+                { from: channel.streamUrl, to: movedChannel.streamUrl },
+            ]);
+            expect(documents.has(folderKey)).toBe(false);
+
+            const first = await service.create('First folder');
+            const second = await service.create('Second folder');
+            const third = {
+                ...channel,
+                streamUrl: 'https://fixture.invalid/stream/19',
+            };
+            const filedAlready = {
+                ...channel,
+                streamUrl: 'https://fixture.invalid/stream/20?token=new',
+            };
+            saved.push(third, filedAlready, otherSource);
+            await service.move([channel, otherSource, third], first);
+            await service.move([filedAlready], second);
+
+            await service.moveM3uChannels(channel.playlistId, [
+                { from: channel.streamUrl, to: movedChannel.streamUrl },
+                { from: third.streamUrl, to: filedAlready.streamUrl },
+                {
+                    from: 'https://fixture.invalid/unfiled',
+                    to: 'https://fixture.invalid/unfiled?token=new',
+                },
+                { from: ' ', to: movedChannel.streamUrl },
+            ]);
+
+            expect(service.folderOf(movedChannel)).toBe(first);
+            expect(service.folderOf(channel)).toBeNull();
+            expect(service.folderOf(otherSource)).toBe(first);
+            // A channel already filed under its new address keeps that folder.
+            expect(service.folderOf(filedAlready)).toBe(second);
+            expect(service.folderOf(third)).toBeNull();
+            expect([...documents.values()].join()).not.toContain(
+                'fixture.invalid'
+            );
         });
 
         it('keeps confirmed state on a failed write and supports retry', async () => {
@@ -629,6 +676,31 @@ describe.each(['browser', 'electron'])(
                     { id: household, name: 'Household folder' },
                 ]);
                 expect(service.folderOf(channel)).toBe(household);
+            });
+
+            it('moves a refreshed M3U address in the household document while a profile is active', async () => {
+                const service = open();
+                await service.load();
+                const household = await service.create('Household folder');
+                await service.move([channel], household);
+                setActivePersonalScope(scope);
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                await service.load();
+                const own = await service.create('Profile folder');
+                await service.move([channel], own);
+                const profileDocument = documents.get(scopedKey);
+
+                await service.moveM3uChannels(channel.playlistId, [
+                    { from: channel.streamUrl, to: movedChannel.streamUrl },
+                ]);
+
+                expect(documents.get(scopedKey)).toBe(profileDocument);
+                expect(service.folderOf(channel)).toBe(own);
+                setActivePersonalScope('shared');
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                await service.load();
+                expect(service.folderOf(movedChannel)).toBe(household);
+                expect(service.folderOf(channel)).toBeNull();
             });
 
             it('keeps a write begun under one profile out of the next profile', async () => {

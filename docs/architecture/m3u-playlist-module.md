@@ -984,9 +984,15 @@ lists a saved address, the merge moves the entry to the channel's new address
 name and group, then by guide id, and the entry moves only when exactly one
 refreshed address answers. A history entry without a saved channel uses its
 own title, group and guide id. An entry with no such match keeps its address
-and matches again if the provider restores it. The favorite reference used by
-sync and by favorite folders is a hash of the address and is not rewritten, so
-a moved favorite has no folder and counts as a new one for sync.
+and matches again if the provider restores it.
+
+The merge records each moved favorite (`refreshedFavoriteMoves`). After the
+refresh is saved, `PlaylistsService` hands the moves to
+`M3U_FAVORITE_ADDRESS_MOVES`; the app composition forwards them to
+`FavoriteChannelFoldersService.moveM3uChannels`, so the channel keeps its
+favorite folder. A failure there never fails the refresh. The optional shared
+favorites keep their contract: the reference is a hash of the exact address
+without name or guide-id inference, so a moved favorite is a new one for sync.
 
 Two paths re-download an M3U playlist from its original source:
 

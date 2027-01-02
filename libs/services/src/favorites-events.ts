@@ -58,6 +58,21 @@ export class FavoriteChannelMembershipEvents {
     }
 }
 
+/**
+ * A refresh moved household M3U favorites to the new addresses of their
+ * channels. App composition forwards the moves to the stores that key a
+ * favorite by its address; the default does nothing.
+ */
+export type M3uFavoriteAddressMoves = (
+    playlistId: string,
+    moves: readonly { from: string; to: string }[]
+) => Promise<void>;
+export const M3U_FAVORITE_ADDRESS_MOVES =
+    new InjectionToken<M3uFavoriteAddressMoves>('M3U favorite address moves', {
+        providedIn: 'root',
+        factory: () => async () => undefined,
+    });
+
 /** App composition supplies the optional domain; ordinary source/legacy writes never enqueue. */
 export interface FavoritesPlaylistBridge {
     active(): boolean;

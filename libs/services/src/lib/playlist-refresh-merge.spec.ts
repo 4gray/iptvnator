@@ -1,5 +1,8 @@
 import type { Playlist } from '@iptvnator/shared/interfaces';
-import { mergeRefreshedPlaylist } from './playlist-refresh-merge';
+import {
+    mergeRefreshedPlaylist,
+    refreshedFavoriteMoves,
+} from './playlist-refresh-merge';
 
 describe('canonical playlist refresh merge', () => {
     const current = {
@@ -76,6 +79,10 @@ it('moves favorites and history to the refreshed address of their channel', () =
     const merged = mergeRefreshedPlaylist(before, refreshed, 'm3u');
 
     expect(merged.favorites).toEqual([item('new').url]);
+    expect(refreshedFavoriteMoves(merged)).toEqual([
+        { from: item('old').url, to: item('new').url },
+    ]);
+    expect(refreshedFavoriteMoves(before)).toEqual([]);
     expect(merged.recentlyViewed).toEqual([
         expect.objectContaining({ id: item('new').url, url: item('new').url }),
     ]);

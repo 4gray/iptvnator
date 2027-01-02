@@ -29,17 +29,39 @@ function carryChannelVisibility(current: Playlist, updated: Playlist) {
         : channelVisibility;
 }
 
+export interface M3uFavoriteMove {
+    from: string;
+    to: string;
+}
+
+const favoriteMoves = new WeakMap<Playlist, M3uFavoriteMove[]>();
+
+/**
+ * The favorite addresses `mergeRefreshedPlaylist` moved while building
+ * `merged`, for the stores that key a favorite by its address (folders).
+ */
+export function refreshedFavoriteMoves(merged: Playlist): M3uFavoriteMove[] {
+    return favoriteMoves.get(merged) ?? [];
+}
+
 /** Favorites and history follow a channel whose address the provider changed. */
 function carryChannelActivity(current: Playlist, updated: Playlist) {
     const { favorites, recentlyViewed } = current;
     const after = updated.playlist?.items;
-    if (!after?.length) return { favorites, recentlyViewed };
+    const moves: M3uFavoriteMove[] = [];
+    if (!after?.length) return { favorites, recentlyViewed, moves };
     // History entries carry their own title and group, so they can move
     // even when the saved channel list is empty.
     const carry = m3uAddressCarrier(current.playlist?.items ?? [], after);
+    const follow = (from: string) => {
+        const to = carry(from);
+        if (to !== from) moves.push({ from, to });
+        return to;
+    };
     return {
-        favorites: carryM3uFavorites(favorites, carry),
+        favorites: carryM3uFavorites(favorites, follow),
         recentlyViewed: carryM3uHistory(recentlyViewed, carry),
+        moves,
     };
 }
 
@@ -68,6 +90,9 @@ export function mergeRefreshedPlaylist(
             updatedPlaylist.disabledEpgUrls ?? currentPlaylist?.disabledEpgUrls,
     });
 
+    const { moves, ...activity } = currentPlaylist
+        ? carryChannelActivity(currentPlaylist, updatedPlaylist)
+        : { moves: [] };
     const merged = {
         ...currentPlaylist,
         ...updatedPlaylist,
@@ -87,7 +112,7 @@ export function mergeRefreshedPlaylist(
                       currentPlaylist,
                       updatedPlaylist
                   ),
-                  ...carryChannelActivity(currentPlaylist, updatedPlaylist),
+                  ...activity,
                   position: currentPlaylist.position,
               }
             : {}),
@@ -106,7 +131,9 @@ export function mergeRefreshedPlaylist(
               sourceSyncRevision: currentPlaylist.sourceSyncRevision,
           })
         : merged;
-    return inheritSourceRowSnapshot(currentPlaylist, accepted);
+    const result = inheritSourceRowSnapshot(currentPlaylist, accepted);
+    if (moves.length) favoriteMoves.set(result, moves);
+    return result;
 }
 
 /** A standalone refresh resolves only after the IndexedDB commit. */
