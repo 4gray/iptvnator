@@ -11,6 +11,7 @@
             "inputs": [
                 "default",
                 "{workspaceRoot}/package.json",
+                "{workspaceRoot}/pnpm-lock.yaml",
                 "{workspaceRoot}/.nvmrc",
                 "{workspaceRoot}/docker/Dockerfile",
                 "{workspaceRoot}/docker/nginx.conf",

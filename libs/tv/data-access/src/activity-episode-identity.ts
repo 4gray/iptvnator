@@ -19,14 +19,18 @@ const REUSE_MS = 5 * 60_000;
 
 export function currentEpisodeMappings(
     entries: ActivityEntry[],
-    old?: ResolvedActivityEpisodes
+    old?: ResolvedActivityEpisodes,
+    retainVerifiedDisplay = false
 ): ResolvedActivityEpisodes {
     const now = Date.now();
     const current: ResolvedActivityEpisodes = new Map();
     for (const entry of entries) {
         const key = activityAddressKey(entry.address);
         const cached = old?.get(key);
-        if (cached && now - cached.checkedAt < REUSE_MS)
+        if (
+            cached &&
+            (retainVerifiedDisplay || now - cached.checkedAt < REUSE_MS)
+        )
             current.set(key, cached);
     }
     return current;
@@ -94,6 +98,50 @@ export function knownActivityEpisode(
         : undefined;
 }
 
+/** Match only real episode rows from a provider list that the user opened. No
+ * provider I/O is performed and ambiguous identities never become playable. */
+export function mapLoadedActivityEpisodes(
+    source: Source,
+    entries: ActivityEntry[],
+    episodes: Media[],
+    previous?: ResolvedActivityEpisodes
+) {
+    const resolved = new Map(previous);
+    const index = indexEpisodes(episodes);
+    const loadedParents = new Set(
+        episodes
+            .filter((episode) => episode.sourceId === source.id)
+            .map((episode) => episode.parentId)
+    );
+    let changed = false;
+    for (const entry of entries) {
+        const content = entry.address.content;
+        if (content.provider !== 'xtream' || content.kind !== 'episode')
+            continue;
+        const matches = episodeMatches(source, entry, index);
+        const key = activityAddressKey(entry.address);
+        if (matches.length === 1) {
+            if (resolved.get(key)?.item.id !== matches[0].id) {
+                resolved.set(key, {
+                    item: { ...matches[0], raw: {} },
+                    checkedAt: Date.now(),
+                });
+                changed = true;
+            }
+            continue;
+        }
+        if (
+            (matches.length > 1 ||
+                loadedParents.has(
+                    identity(source, 'series', content.seriesId)
+                )) &&
+            resolved.delete(key)
+        )
+            changed = true;
+    }
+    return changed ? resolved : previous;
+}
+
 function recency(entry: ActivityEntry) {
     const played = Date.parse(entry.state.positionMetadata?.playedAt ?? '');
     const updated = Date.parse(entry.state.updatedAt ?? '');
@@ -102,6 +150,15 @@ function recency(entry: ActivityEntry) {
         : Number.isFinite(updated)
           ? updated
           : 0;
+}
+
+/** The viewer's unfinished titles are useful immediately; completed/reset
+ * entries are still resolved within the same budget, after resume candidates. */
+function priority(entry: ActivityEntry) {
+    return !entry.state.watched &&
+        (entry.state.resume?.positionSeconds ?? 0) > 0
+        ? 1
+        : 0;
 }
 
 async function providerEpisodes(
@@ -141,9 +198,13 @@ export async function resolveActivityEpisodes(
     owns: () => boolean,
     budget: { remaining: number },
     previous?: ResolvedActivityEpisodes,
-    onProgress?: (value: ResolvedActivityEpisodes) => void
+    onProgress?: (value: ResolvedActivityEpisodes) => void,
+    retainVerifiedDisplay = false
 ) {
-    const resolved = currentEpisodeMappings(entries, previous);
+    const fresh = currentEpisodeMappings(entries, previous);
+    const resolved = retainVerifiedDisplay
+        ? currentEpisodeMappings(entries, previous, true)
+        : fresh;
     const known = knownActivityMedia(data);
     const groups = new Map<string, ActivityEntry[]>();
     const check = () => {
@@ -151,13 +212,15 @@ export async function resolveActivityEpisodes(
             throw new Error('Activity read cancelled.');
     };
     check();
-    for (const entry of [...entries].sort((a, b) => recency(b) - recency(a))) {
+    for (const entry of [...entries].sort(
+        (a, b) => priority(b) - priority(a) || recency(b) - recency(a)
+    )) {
         const content = entry.address.content;
         if (content.provider !== 'xtream' || content.kind !== 'episode')
             continue;
         if (knownActivityEpisode(source, entry, known)) continue;
         const key = activityAddressKey(entry.address);
-        if (resolved.has(key)) continue;
+        if (fresh.has(key)) continue;
         const group = groups.get(content.seriesId) ?? [];
         group.push(entry);
         groups.set(content.seriesId, group);
@@ -182,22 +245,27 @@ export async function resolveActivityEpisodes(
                 );
                 check();
                 const index = indexEpisodes(episodes);
-                const before = resolved.size;
+                let changed = false;
                 for (const entry of group) {
                     const matches = episodeMatches(source, entry, index);
                     if (matches.length !== 1) {
+                        changed =
+                            resolved.delete(
+                                activityAddressKey(entry.address)
+                            ) || changed;
                         failed = true;
                         continue;
                     }
                     // Keep only display/identity, never a potentially stale provider stream.
                     const item = { ...matches[0], raw: {} };
+                    changed = true;
                     resolved.set(activityAddressKey(entry.address), {
                         item,
                         checkedAt: Date.now(),
                     });
                 }
                 check();
-                if (resolved.size > before) onProgress?.(new Map(resolved));
+                if (changed) onProgress?.(new Map(resolved));
             } catch {
                 check();
                 failed = true;

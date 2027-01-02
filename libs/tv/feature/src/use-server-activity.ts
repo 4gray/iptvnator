@@ -1,16 +1,19 @@
 import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-    ACTIVITY_EPISODE_LOOKUP_LIMIT,
+    activitySourceSetKey,
     activityReadEnabled,
     serverActivityMode,
     createActivityReadConsent,
     currentEpisodeMappings,
-    favoritePersonalScope,
-    projectServerActivity,
+    tvLibraryReadOptimizations,
     resolveActivityEpisodes,
     loggedProviderGateway,
+    ACTIVITY_EPISODE_LOOKUP_LIMIT,
+    favoritePersonalScope,
+    projectServerActivity,
     readServerActivity,
+    receivePersonalState,
     sameActivitySource,
     sameActivityView,
     ServerLibrary,
@@ -20,6 +23,8 @@ import {
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useActivityWriter } from './use-activity-writer';
+import { useResumePreview } from './use-resume-preview';
+import { useActivitySnapshot } from './use-activity-snapshot';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 
 function client(data: UserData) {
@@ -57,8 +62,18 @@ export function useServerActivity(
     playing: boolean
 ) {
     const outgoing = useActivityWriter(user);
-    const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
-    const latestSnapshot = useRef<ActivitySnapshot>();
+    const {
+        snapshot,
+        latestSnapshot,
+        replace,
+        projection,
+        observeEpisodes,
+        resolvePreview,
+        previewResumes,
+        fullSettled,
+        clear,
+        replacePreview,
+    } = useActivitySnapshot(user);
     const [busy, setBusyState] = useState(false);
     const reading = useRef(false);
     const setBusy = (value: boolean) => {
@@ -71,12 +86,6 @@ export function useServerActivity(
     const latest = useRef({ playing, user });
     latest.current = { playing, user };
     const current = () => user.repo.current!.data;
-    const replace = (value?: ActivitySnapshot) => {
-        latestSnapshot.current = value;
-        setSnapshot(value);
-    };
-    const projection = (data: UserData) =>
-        projectServerActivity(data, latestSnapshot.current);
     async function refresh(automatic = false) {
         if (automatic && reading.current) return;
         const started = current();
@@ -103,16 +112,17 @@ export function useServerActivity(
                 owns,
                 job.signal,
                 outgoing.writer,
-                latestSnapshot.current,
-                (sources) => {
-                    if (owns()) replace({ started, sources });
-                }
+                latestSnapshot.current
             );
             if (!result || !owns()) return;
-            const { failed, results } = result;
+            const { failed, writeFailed, results } = result;
             replace({ started, sources: results });
             setStatus(activityStatus(failed, results.length));
-            if (failed)
+            if (writeFailed)
+                setError(
+                    'Server progress synchronization could not be saved on this TV. Local viewing progress is preserved.'
+                );
+            else if (failed)
                 setError(
                     'Some server progress could not be matched or read. Local viewing progress is preserved.'
                 );
@@ -131,7 +141,7 @@ export function useServerActivity(
     const { setting, setMode } = useActivityConsent(
         user,
         lane.current,
-        replace,
+        clear,
         setBusy,
         setStatus,
         setError
@@ -139,6 +149,13 @@ export function useServerActivity(
 
     const enabled = activityReadEnabled(user.data);
     useActivityRefresh(user, enabled, playing, lane.current, setBusy, refresh);
+    const moreResumes = useResumePreview(
+        user,
+        playing,
+        fullSettled,
+        outgoing.writer,
+        replacePreview
+    );
 
     return {
         data: useMemo(
@@ -146,6 +163,11 @@ export function useServerActivity(
             [user.data, snapshot]
         ),
         projection,
+        snapshot,
+        previewResumes,
+        moreResumes,
+        resolvePreview,
+        observeEpisodes,
         enabled,
         busy,
         setting,
@@ -165,49 +187,35 @@ async function receiveActivity(
     owns: () => boolean,
     signal: AbortSignal,
     writer: TvActivityWriter | undefined,
-    previous: ActivitySnapshot | undefined,
-    publish: (sources: ActivitySnapshot['sources']) => void
+    previous: ActivitySnapshot | undefined
 ) {
-    const received: ActivitySnapshot['sources'] = [];
-    const linked = started.sources.filter(
-        (s) => s.libraryId && s.provider === 'xtream'
+    const server = client(started);
+    const received = await receivePersonalState(
+        started,
+        current,
+        owns,
+        async (source) => ({
+            source,
+            entries: await readServerActivity(
+                server,
+                source,
+                started.library!.instanceId,
+                favoritePersonalScope(started),
+                signal
+            ),
+        }),
+        (row) => row.entries.length,
+        writer && (() => writer.refresh())
     );
-    let failed = false;
-    if (writer) {
-        received.push(...(await writer.refresh()));
-        failed = received.length !== linked.length;
-    } else {
-        const server = client(started);
-        for (const source of linked) {
-            if (!owns()) return;
-            try {
-                const entries = await readServerActivity(
-                    server,
-                    source,
-                    started.library!.instanceId,
-                    favoritePersonalScope(started),
-                    signal
-                );
-                received.push({ source, entries });
-            } catch {
-                failed = true;
-            }
-        }
-    }
-    if (!owns()) return;
+    if (!received || !owns()) return;
+    let failed = received.readFailed;
     const results: ActivitySnapshot['sources'] = [];
-    let count = 0;
-    for (const { source, entries } of received) {
+    for (const { source, entries } of received.rows) {
         // A durable writer may have finished after the source or account changed.
         if (
             !sameActivitySource(started, source) ||
             !sameActivitySource(current(), source)
         ) {
-            failed = true;
-            continue;
-        }
-        count += entries.length;
-        if (count > 10000) {
             failed = true;
             continue;
         }
@@ -229,39 +237,35 @@ async function receiveActivity(
             ),
         });
     }
-    // Show safe movies and locally known episodes without waiting on provider details.
-    publish(results.map((result) => ({ ...result })));
-    const budget = { remaining: ACTIVITY_EPISODE_LOOKUP_LIMIT };
-    for (const result of results) {
-        const source = result.source;
-        const ownsSource = () =>
-            owns() && sameActivitySource(current(), source);
-        if (!owns()) return;
-        if (!ownsSource()) continue;
-        try {
-            const episodes = await resolveActivityEpisodes(
-                source,
-                result.entries,
-                started,
-                loggedProviderGateway(started, source),
-                signal,
-                ownsSource,
-                budget,
-                result.resolvedEpisodes,
-                (resolvedEpisodes) => {
-                    if (!ownsSource()) return;
-                    result.resolvedEpisodes = resolvedEpisodes;
-                    publish(results.map((item) => ({ ...item })));
-                }
-            );
+    // Preserve the pre-optimization exact lookup path when disabled. Omitting
+    // partial publishing here ensures the same ownership fence as the final result.
+    if (!tvLibraryReadOptimizations()) {
+        const budget = { remaining: ACTIVITY_EPISODE_LOOKUP_LIMIT };
+        for (const row of results) {
+            const ownsSource = () =>
+                owns() && sameActivitySource(current(), row.source);
+            if (!owns()) return;
             if (!ownsSource()) continue;
-            result.resolvedEpisodes = episodes.resolved;
-            failed ||= episodes.failed;
-        } catch {
-            failed = true;
+            try {
+                const episodes = await resolveActivityEpisodes(
+                    row.source,
+                    row.entries,
+                    started,
+                    loggedProviderGateway(started, row.source),
+                    signal,
+                    ownsSource,
+                    budget,
+                    row.resolvedEpisodes
+                );
+                if (!ownsSource()) continue;
+                row.resolvedEpisodes = episodes.resolved;
+                failed ||= episodes.failed;
+            } catch {
+                failed = true;
+            }
         }
     }
-    return { results: [...results], failed };
+    return { results: [...results], failed, writeFailed: received.writeFailed };
 }
 
 function useActivityRefresh(
@@ -302,7 +306,7 @@ function useActivityRefresh(
         user.data.library?.url,
         user.data.library?.instanceId,
         libraryCredentialKey(user.data.library),
-        user.data.sources,
+        activitySourceSetKey(user.data.sources),
         playing,
     ]);
 }
@@ -329,6 +333,8 @@ function useActivityConsent(
         const owns = () =>
             user.ownsView() &&
             consentLane.current.owns(job) &&
+            current().library?.profileSync?.generation ===
+                started.library?.profileSync?.generation &&
             sameLibrary(current(), started);
         setSetting(true);
         setError('');

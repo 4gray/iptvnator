@@ -1,10 +1,20 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { ServerLibrary } from '@iptvnator/tv/data-access';
 import type { TvModel } from './use-tv';
+import {
+    ServerProfileSyncChoice,
+    serverProfileSyncEnabled,
+    type ProfileSyncChoice,
+} from './server-profile-sync-choice';
 
 /** Optional source-library capability of the already selected, trusted server. */
 export function HomeServer({ tv }: { tv: TvModel }) {
     const url = tv.data.backend;
+    const serverMode = serverProfileSyncEnabled();
+    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>();
+    useLayoutEffect(() => {
+        setSyncChoice(undefined);
+    }, [url, tv.data.backendToken, tv.data.library?.url]);
     const [capability, setCapability] = useState<{
         url: string;
         available: boolean;
@@ -38,21 +48,34 @@ export function HomeServer({ tv }: { tv: TvModel }) {
             </p>
             {capability.available ? (
                 <>
+                    {!linked && (
+                        <ServerProfileSyncChoice
+                            choice={syncChoice ?? 'local'}
+                            change={setSyncChoice}
+                        />
+                    )}
                     <button
                         type="button"
                         data-focus="home-server:connect"
                         disabled={tv.library.busy || !!tv.playing || linked}
                         onClick={() =>
-                            void tv.library.connect(url, tv.data.backendToken)
+                            void tv.library.connect(
+                                url,
+                                tv.data.backendToken,
+                                serverMode ? syncChoice : undefined
+                            )
                         }
                     >
                         {linked
                             ? 'Server sources connected'
-                            : 'Use this server’s sources'}
+                            : serverMode && syncChoice === 'all'
+                              ? 'Use this server’s sources and sync profiles'
+                              : 'Use this server’s sources'}
                     </button>
                     <p class="muted">
-                        Sources are shared; favorites and viewing progress stay
-                        on this TV.
+                        {serverMode
+                            ? 'Personal synchronization uses the selected server profile.'
+                            : 'Sources are shared; favorites and viewing progress stay on this TV.'}
                     </p>
                     {tv.library.status ? (
                         <p role="status">{tv.library.status}</p>

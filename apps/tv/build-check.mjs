@@ -26,7 +26,7 @@ export function verifyTvBundle(base) {
     );
     assert.doesNotMatch(
         code,
-        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+        /\bglobalThis\b|\bBigInt\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
     );
     // Vite inlines the stylesheet; the look-behind skips quoted JS colours.
     assert.doesNotMatch(
@@ -41,7 +41,7 @@ export function verifyTvBundle(base) {
     assert.doesNotMatch(engine, /\\p\{[A-Za-z]+\}/);
     assert.doesNotMatch(
         engine,
-        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+        /\bglobalThis\b|\bBigInt\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
     );
     assert.match(code, /\.\/engines\/mpegts\.js/);
     const hls = readFileSync(base + '/engines/hls.js', 'utf8');
@@ -49,7 +49,7 @@ export function verifyTvBundle(base) {
     assert.doesNotMatch(hls, /\\p\{[A-Za-z]+\}/);
     assert.doesNotMatch(
         hls,
-        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+        /\bglobalThis\b|\bBigInt\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
     );
     assert.match(code, /\.\/engines\/hls\.js/);
     return Buffer.byteLength(code);

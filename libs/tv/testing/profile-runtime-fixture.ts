@@ -48,12 +48,14 @@ export const signal = () => new AbortController().signal;
 
 export function server(
     t: Parameters<typeof fakeIndexedDb>[0],
-    unlock?: () => Promise<Response>
+    unlock?: () => Promise<Response>,
+    capabilities = info.capabilities
 ) {
     const original = globalThis.fetch;
     globalThis.fetch = async (input) => {
         const path = new URL(String(input)).pathname;
-        if (path.endsWith('/instance')) return Response.json(info);
+        if (path.endsWith('/instance'))
+            return Response.json({ ...info, capabilities });
         if (path.endsWith('/profiles')) return Response.json(list);
         if (path.endsWith('/unlock'))
             return unlock ? unlock() : Response.json({ unlocked: true });

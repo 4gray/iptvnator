@@ -60,6 +60,53 @@ describe('applyEdit', () => {
     });
 });
 
+describe('applyEdit of a bulk edit', () => {
+    const position = (id: number, positionSeconds: number) => ({
+        contentType: 'vod',
+        contentXtreamId: id,
+        positionSeconds,
+    });
+
+    it('changes the first of two server items with one key', () => {
+        expect(
+            applyEdit(
+                [position(1, 10), position(2, 10), position(1, 20)],
+                [],
+                [position(1, 30), position(3, 30)]
+            )
+        ).toEqual([
+            position(1, 30),
+            position(2, 10),
+            position(1, 20),
+            position(3, 30),
+        ]);
+    });
+
+    it('reads each item a fixed number of times, however long the list', () => {
+        let reads = 0;
+        const counted = (id: number, positionSeconds: number) => ({
+            get contentType() {
+                reads++;
+                return 'vod';
+            },
+            contentXtreamId: id,
+            positionSeconds,
+        });
+        const readsPerItem = (count: number) => {
+            const ids = Array.from({ length: count }, (_, id) => id);
+            const server = ids.map((id) => counted(id, 10));
+            const added = ids.map((id) => position(count + id, 20));
+            reads = 0;
+            const merged = applyEdit(server, [], added) as unknown[];
+            const readsPerItem = reads / count;
+            expect(merged).toHaveLength(2 * count);
+            return readsPerItem;
+        };
+
+        expect(readsPerItem(400)).toBe(readsPerItem(100));
+    });
+});
+
 describe('applyEdit of recently viewed items', () => {
     it('puts a replayed view ahead of older ones', () => {
         const view = (id: string, day: number) => ({

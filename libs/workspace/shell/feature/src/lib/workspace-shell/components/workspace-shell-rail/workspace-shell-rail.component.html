@@ -3,10 +3,12 @@
 <aside
     class="app-rail"
     [class.is-macos]="isMacOS()"
+    [class.app-rail--labelled]="labelled()"
     [attr.aria-label]="'WORKSPACE.SHELL.RAIL_LABEL' | translate"
 >
     <app-workspace-shell-rail-links
         [label]="'WORKSPACE.SHELL.RAIL_MAIN_NAVIGATION' | translate"
+        [labelled]="labelled()"
         [links]="workspaceLinks()"
     />
 
@@ -16,6 +18,7 @@
                 activeClass="is-active"
                 [selectedSection]="selectedSection()"
                 [label]="'WORKSPACE.SHELL.RAIL_SOURCE_SECTIONS' | translate"
+                [labelled]="labelled()"
                 [links]="primaryContextLinks()"
             />
 
@@ -25,6 +28,7 @@
                     activeClass="is-active"
                     [selectedSection]="selectedSection()"
                     [label]="'WORKSPACE.SHELL.RAIL_SOURCE_TOOLS' | translate"
+                    [labelled]="labelled()"
                     [links]="secondaryContextLinks()"
                 />
             }
@@ -168,11 +172,18 @@
             class="rail-shortcut nav-item"
             routerLink="/workspace/settings"
             [class.is-active]="isSettingsRoute()"
+            [class.rail-shortcut--labelled]="labelled()"
             [matTooltip]="'WORKSPACE.SHELL.RAIL_SETTINGS' | translate"
             [matTooltipPosition]="'right'"
+            [matTooltipDisabled]="labelled()"
             [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
         >
             <mat-icon aria-hidden="true">settings</mat-icon>
+            @if (labelled()) {
+                <span class="rail-link-label" aria-hidden="true">{{
+                    'WORKSPACE.SHELL.RAIL_SETTINGS' | translate
+                }}</span>
+            }
         </a>
     </div>
 </aside>

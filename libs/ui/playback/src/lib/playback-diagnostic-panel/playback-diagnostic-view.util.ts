@@ -3,7 +3,10 @@ import {
     PlaybackDiagnosticCode,
     getLikelyBrowserUnsupportedCodecLabels,
 } from '@iptvnator/playback/util';
-import { getDiagnosticSummaryKey } from './playback-diagnostic-summary.util';
+import {
+    getDiagnosticEvidence,
+    getDiagnosticSummaryKey,
+} from './playback-diagnostic-summary.util';
 import { getDiagnosticEvidenceDetails } from './playback-diagnostic-evidence-view.util';
 
 const UNTRANSFERABLE_EXTERNAL_RECOVERY_COPY_CODES: ReadonlySet<
@@ -61,8 +64,9 @@ export interface PlaybackDiagnosticFact {
 export function getDiagnosticFacts(
     issue: PlaybackDiagnostic
 ): readonly PlaybackDiagnosticFact[] {
-    if (issue.httpStatus !== undefined) {
-        return [{ value: `HTTP ${issue.httpStatus}` }];
+    const status = getDiagnosticEvidence(issue)?.httpStatus ?? issue.httpStatus;
+    if (status !== undefined) {
+        return [{ value: `HTTP ${status}` }];
     }
 
     const codecs = [

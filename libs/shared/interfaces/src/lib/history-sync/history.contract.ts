@@ -52,7 +52,13 @@ export interface HistoryRecord {
     local: HistoryOperation[];
 }
 export interface HistoryStore {
+    readonly requiresVerifiedSnapshot?: boolean;
     read(scope: HistoryScope): Promise<HistoryRecord | null>;
+    /** Optional transient mirror of a verified server read; commands and receipts stay durable. */
+    receive?(
+        scope: HistoryScope,
+        update: (value: HistoryRecord | null) => HistoryRecord
+    ): Promise<HistoryRecord>;
     mutate(
         scope: HistoryScope,
         update: (value: HistoryRecord | null) => HistoryRecord

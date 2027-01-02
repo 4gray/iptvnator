@@ -14,6 +14,7 @@
 #include <mpv/render_gl.h>
 
 #include "embedded_mpv_extra_options.h"
+#include "embedded_mpv_http_error.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1407,6 +1408,7 @@ double clampVolumePercent(double volume)
 
 void runEventLoop(const std::shared_ptr<Session>& session)
 {
+    iptvnator::MpvHttpOpenError httpError;
     while (session->running.load()) {
         mpv_event* event = mpv_wait_event(session->handle, 0.1);
         if (!event || event->event_id == MPV_EVENT_NONE) {
@@ -1694,27 +1696,9 @@ void runEventLoop(const std::shared_ptr<Session>& session)
             case MPV_EVENT_LOG_MESSAGE: {
                 const auto* logMessage =
                     static_cast<mpv_event_log_message*>(event->data);
-                if (!logMessage || !logMessage->level || !logMessage->text) {
-                    break;
-                }
-
-                const std::string level = logMessage->level;
-                const char* prefix =
-                    logMessage->prefix ? logMessage->prefix : "mpv";
-                if (level == "warn" || level == "error" || level == "fatal") {
-                    fprintf(
-                        stderr,
-                        "[embedded-mpv][%s][%s] %s: %s",
-                        session->id.c_str(),
-                        level.c_str(),
-                        prefix,
-                        logMessage->text
-                    );
-                }
-                if (level == "error" || level == "fatal") {
-                    session->snapshot.error = logMessage->text;
-                }
-                if (level == "fatal") {
+                // Even "Failed to open" includes the full credentialed URL.
+                if (logMessage && logMessage->log_level == MPV_LOG_LEVEL_FATAL) {
+                    session->snapshot.error = "Embedded MPV engine failed.";
                     session->snapshot.status = SessionStatus::Error;
                     session->snapshot.engineError = true;
                 }
@@ -1750,6 +1734,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
             default:
                 break;
         }
+        httpError.update(*event, session->snapshot.error);
     }
 }
 

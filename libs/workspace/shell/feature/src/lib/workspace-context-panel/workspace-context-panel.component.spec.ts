@@ -11,7 +11,9 @@ import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/ut
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+// One line on purpose: this spec sits at the file length limit.
+// prettier-ignore
+import { CatalogCategoriesFoldService, LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,
@@ -733,12 +735,17 @@ describe('WorkspaceContextPanelComponent', () => {
             }
         });
 
-        it('keeps VOD and series rails without the chevron', () => {
+        it('folds a VOD rail through the catalog fold, only beside a catalog title', () => {
+            const fold = TestBed.inject(CatalogCategoriesFoldService);
+            const hide = jest.spyOn(fold, 'hide').mockImplementation();
             fixture.componentRef.setInput('section', 'vod');
-            xtreamSelectedCategoryId.set(1);
             fixture.detectChanges();
-
+            // No catalog title on screen (a title's own page): no way back.
             expect(hideButton()).toBeNull();
+            fold.registerDropdownHost();
+            fixture.detectChanges();
+            hideButton()?.click();
+            expect(hide).toHaveBeenCalledTimes(1);
         });
 
         it('renders no chevron in the popover presentation, whose footer restores the rail instead', () => {

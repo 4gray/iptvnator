@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
@@ -223,14 +224,23 @@ describe('WebPlayerViewComponent live format integration', () => {
     });
 
     it('waits for embedded MPV to play again after a reconnect in the same session', async () => {
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/original.m3u8',
+            title: 'Live',
+            isLive: true,
+            catalogIdentity: { type: 'live', id: 1, playlistId: 'active' },
+        });
         fixture.componentRef.setInput(
             'playerOverride',
             VideoPlayer.EmbeddedMpv
         );
         await render();
-        const player = fixture.debugElement.query(
-            By.directive(StubEmbeddedMpvPlayerComponent)
-        ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const currentPlayer = () =>
+            fixture.debugElement.query(
+                By.directive(StubEmbeddedMpvPlayerComponent)
+            ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const player = currentPlayer();
         const session: EmbeddedMpvSession = {
             id: 'synthetic-native-session',
             title: 'Synthetic Live',
@@ -251,9 +261,14 @@ describe('WebPlayerViewComponent live format integration', () => {
         const report = { currentTime: 1, duration: 0, playing: true };
         const started = vi.fn();
         component.playbackStarted.subscribe(started);
+        player.session.set({ ...session, status: 'error', error: 'HTTP 511' });
+        await render();
+        expect(statuses.statusOf('active')).toBe('failed');
         player.session.set(session);
         player.timeUpdate.emit(report);
         expect(component.hasStartedPlayback()).toBe(true);
+        await render();
+        expect(statuses.statusOf('active')).toBe('started');
         player.session.set({
             ...session,
             reconnect: {
@@ -263,12 +278,39 @@ describe('WebPlayerViewComponent live format integration', () => {
             },
         });
         expect(component.hasStartedPlayback()).toBe(false);
+        await render();
+        expect(statuses.statusOf('active')).toBeUndefined();
         player.session.set({ ...session, status: 'loading' });
         expect(component.hasStartedPlayback()).toBe(false);
+        await render();
+        expect(statuses.statusOf('active')).toBeUndefined();
         player.session.set(session);
         player.timeUpdate.emit(report);
         expect(component.hasStartedPlayback()).toBe(true);
         expect(started).toHaveBeenCalledTimes(2);
+        player.session.set({ ...session, status: 'paused' });
+        await render();
+        expect(statuses.statusOf('active')).toBe('started');
+        player.session.set({ ...session, status: 'ended' });
+        await render();
+        expect(statuses.statusOf('active')).toBe('failed');
+
+        // The same end event is normal for a movie on another source.
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/movie.mp4',
+            title: 'Movie',
+            isLive: false,
+            catalogIdentity: { type: 'vod', id: 1, playlistId: 'movie' },
+        });
+        await render();
+        currentPlayer().session.set({
+            ...session,
+            id: 'movie-session',
+            status: 'ended',
+        });
+        await render();
+        expect(statuses.statusOf('active')).toBeUndefined();
+        expect(statuses.statusOf('movie')).toBeUndefined();
     });
 
     it.each([
@@ -301,8 +343,66 @@ describe('WebPlayerViewComponent live format integration', () => {
         }
     );
 
-    it('tries advertised TS once after initial terminal HLS HTTP failure', async () => {
+    it('only reports the current source, retiring results on switch, retry and teardown', async () => {
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
+        const play = (playlistId: string) =>
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/live.m3u8',
+                title: 'Live',
+                isLive: true,
+                catalogIdentity: { type: 'live', id: 1, playlistId },
+            });
+        play('first');
+        await render();
+        const initial = currentBinding();
+        expect(statuses.statusOf('first')).toBeUndefined();
+        const player = fixture.debugElement.query(
+            By.directive(StubVjsPlayerComponent)
+        ).componentInstance as StubVjsPlayerComponent;
+        player.timeUpdate.emit({ currentTime: 1, duration: 0, playing: true });
+        await render();
+        expect(statuses.statusOf('first')).toBe('started');
+        play('second');
+        await render();
+        component.handlePlaybackIssue(networkIssue('videojs'), initial);
+        await render();
+        expect(statuses.statusOf('first')).toBeUndefined();
+        expect(statuses.statusOf('second')).toBeUndefined();
+        const issue = { ...networkIssue('videojs'), httpStatus: 404 };
+        component.handlePlaybackIssue(issue, currentBinding());
+        await render();
+        expect(statuses.statusOf('second')).toBe('failed');
+        component.retryPlayback();
+        await render();
+        expect(statuses.statusOf('second')).toBeUndefined();
+        component.handlePlaybackIssue(issue, currentBinding());
+        await render();
+        expect(statuses.statusOf('second')).toBe('failed');
+        fixture.destroy();
+        expect(statuses.statusOf('second')).toBeUndefined();
+    });
+
+    it('attributes an archive failure without a catalog entry or watch history', async () => {
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
         fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://media.example/archive.m3u8',
+            title: 'Archived programme',
+            isLive: false,
+            sourcePlaylistId: 'archive-owner',
+        });
+        await render();
+        component.handlePlaybackIssue(
+            { ...networkIssue('videojs'), httpStatus: 404 },
+            currentBinding()
+        );
+        await render();
+        expect(statuses.statusOf('archive-owner')).toBe('failed');
+    });
+
+    it('tries advertised TS once after initial terminal HLS HTTP failure', async () => {
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
+        fixture.componentRef.setInput('playback', {
+            catalogIdentity: { type: 'live', id: 1, playlistId: 'first' },
             streamUrl: 'https://example.com/live.m3u8',
             title: 'Live',
             isLive: true,
@@ -323,11 +423,13 @@ describe('WebPlayerViewComponent live format integration', () => {
             'User-Agent': 'fixture-agent',
         });
         expect(component.selectedPlayer()).toBe(VideoPlayer.VideoJs);
+        expect(statuses.statusOf('first')).toBeUndefined();
         const tsBinding = currentBinding();
         component.handlePlaybackIssue(networkIssue('videojs'), tsBinding);
         await render();
         expect(component.activeBinding()).toBe(tsBinding);
         expect(component.visiblePlaybackDiagnostic()).not.toBeNull();
+        expect(statuses.statusOf('first')).toBe('failed');
         component.handlePlaybackIssue(networkIssue('videojs'), oldBinding);
         expect(component.activeBinding()).toBe(tsBinding);
     });

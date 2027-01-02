@@ -8,6 +8,7 @@
 #include <string>
 
 #include "embedded_mpv_extra_options.h"
+#include "embedded_mpv_http_error.h"
 
 #ifdef IPTVNATOR_DYNAMIC_LIBMPV
 #ifndef IPTVNATOR_MPV_SELECTANY
@@ -1591,6 +1592,7 @@ bool reconcilePlaybackLoadReply(
 
 void runEventLoop(std::shared_ptr<Session> session)
 {
+    iptvnator::MpvHttpOpenError httpError;
     while (session->running.load()) {
         mpv_event* event = mpv_wait_event(session->handle, 0.1);
         if (!event || event->event_id == MPV_EVENT_NONE) {
@@ -1794,6 +1796,7 @@ void runEventLoop(std::shared_ptr<Session> session)
             default:
                 break;
         }
+        httpError.update(*event, session->snapshot.error);
     }
 }
 

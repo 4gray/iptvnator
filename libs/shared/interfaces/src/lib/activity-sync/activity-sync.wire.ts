@@ -10,6 +10,8 @@ import {
 } from './activity-sync.reducer';
 
 export const ACTIVITY_SYNC_CAPABILITY = 'activity-v1';
+export const ACTIVITY_RESUME_PREVIEW_CAPABILITY = 'activity-resume-preview-v1';
+export const ACTIVITY_RESUME_PREVIEW_MAX_LIMIT = 32;
 export interface ActivitySourceContext {
     sourceId: string;
     sourceIncarnation: string;
@@ -22,6 +24,28 @@ interface ActivityServerEntry {
 export interface ActivityListResponse {
     entries: ActivityServerEntry[];
     cursor?: string;
+}
+/** Display-only scoped snapshot; never a substitute for full activity sync. */
+export interface ActivityResumePreviewResponse extends ActivityListResponse {
+    instanceId: string;
+    scope: import('../profiles/profile-scope').PersonalScope;
+    sourceEtag: string;
+    context: ActivitySourceContext;
+    revision: string;
+}
+/** Manual watched/reset decisions are ordered by commit time, not stale capture metadata. */
+export function activityResumeRecency(state: ActivityState): number {
+    const applied = Date.parse(state.updatedAt ?? '');
+    const played = Date.parse(state.positionMetadata?.playedAt ?? '');
+    const value =
+        state.owner === null &&
+        (state.watchedOrigin === 'manual' || !state.resume) &&
+        Number.isFinite(applied)
+            ? applied
+            : Number.isFinite(played)
+              ? played
+              : applied;
+    return Number.isFinite(value) ? value : 0;
 }
 /** Select fields before persistence: unknown snapshot/credential properties never cross the boundary. */
 export function parseActivityAddress(value: unknown): ActivityAddress {

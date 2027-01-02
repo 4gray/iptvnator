@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Recursos que ainda estamos testando. Ficam desligados até você ligá-los e podem mudar ou sumir.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Um mapa de como filmes, séries e pessoas se conectam, marcando o que suas fontes têm. Comece por qualquer título e siga atores, diretores e títulos parecidos.",
+            "SERVER_AUDIO": "Som convertido no servidor",
+            "SERVER_AUDIO_DESCRIPTION": "Quando um canal ao vivo fica sem som porque o navegador não decodifica Dolby ou DTS, o player oferece ativar o som. Seu servidor converte apenas o som e deixa a imagem intacta. O vídeo passa pelo seu servidor.",
             "EXPERIMENTAL": "Em teste",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opções",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos salvos pelo app de desktop.",
                 "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca."
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca.",
+                "SERVER_AUDIO": "FFmpeg no seu servidor",
+                "SERVER_AUDIO_HINT": "A imagem Docker inclui o FFmpeg. Em outro servidor, instale o FFmpeg e reinicie o servidor."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1397,6 +1401,13 @@
             "TITLE": "O reprodutor do navegador não conseguiu decodificar este stream",
             "DESCRIPTION": "A reprodução começou, mas o pipeline de mídia falhou durante a decodificação. Um reprodutor externo pode lidar melhor com este stream."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Não foi possível carregar parte da transmissão. Escolha outra fonte ou tente novamente mais tarde.",
+        "HTTP_NOT_FOUND": "O servidor não encontrou este stream. Escolha outra fonte ou tente novamente mais tarde.",
+        "HTTP_DENIED": "O servidor negou acesso a este stream. Confirme com seu provedor se você tem acesso.",
+        "HTTP_NETWORK_AUTH": "Talvez seja necessário fazer login na rede. Verifique sua conexão ou entre em contato com seu provedor.",
+        "HTTP_RATE_LIMIT": "Muitas solicitações. Aguarde um momento e tente novamente.",
+        "HTTP_SERVER": "Ocorreu um erro no servidor de streaming. Tente novamente mais tarde.",
+        "HTTP_REJECTED": "O servidor recusou a solicitação de reprodução. Consulte seu provedor.",
         "NETWORK_ERROR": {
             "TITLE": "Não foi possível carregar o stream",
             "DESCRIPTION": "O reprodutor informou um erro de rede ou de carregamento do provedor. Verifique a URL do stream, os cabeçalhos ou a disponibilidade do provedor."
@@ -1465,7 +1476,11 @@
         "REPORT_PRIVACY": "Copia dados técnicos sem URLs do fluxo, credenciais ou mensagens de erro originais.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). O MPV integrado consegue reproduzi-lo.",
+            "TRY_BUILT_IN_PLAYER": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, o player web provavelmente não reproduz o formato de áudio dele (como Dolby ou DTS). O player integrado reproduz.",
             "TRY_EXTERNAL": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). Experimente o MPV ou o VLC.",
+            "TRY_SERVER_AUDIO": "Nenhum áudio está sendo decodificado. O player do navegador provavelmente não reproduz o formato de áudio deste canal (como Dolby ou DTS). Seu servidor pode convertê-lo.",
+            "TURN_ON_SOUND": "Ativar som",
+            "SERVER_AUDIO_FAILED": "O servidor não conseguiu converter o som.",
             "SWITCH_TO_EMBEDDED_MPV": "Mudar para o MPV integrado"
         }
     },
@@ -2945,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Verificar novamente",
+        "XTREAM_ACCOUNT_ACTIVE": "Conta ativa. A disponibilidade dos streams é verificada separadamente.",
+        "PLAYBACK_FAILED": "Falha na reprodução",
+        "PLAYING": "Reprodução iniciada",
         "M3U_SCOPE": "URL da lista de reprodução, não canais individuais",
         "REASON": {
             "available": "Disponível",
@@ -3255,6 +3273,18 @@
         "PAIR_SCAN": "Em \"Connectivity\" (Conectividade), toque no ícone de QR code para escanear este código. Você também pode escaneá-lo com a câmera do seu celular e abrir o link no aplicativo IPTVnator para solicitar acesso. Mantenha ambos os dispositivos na mesma rede."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Servidores na sua rede",
+        "FIND_HINT": "Encontre servidores IPTVnator em execução na sua rede doméstica.",
+        "FIND": "Buscar na rede",
+        "FINDING": "Buscando na sua rede…",
+        "FOUND_COUNT": "Servidores encontrados: {{count}}",
+        "FIND_EMPTY": "Nenhum servidor encontrado. Verifique se o servidor está em execução e na mesma rede ou digite o endereço dele.",
+        "FIND_EMPTY_MAC": "Se o macOS pedir acesso à sua rede local, permita e busque novamente.",
+        "FIND_ADDED": "Já adicionado",
+        "FIND_MOVED": "Salvo como {{address}}, que não responde.",
+        "FIND_TOKEN": "Token de acesso necessário.",
+        "FIND_PAIRED_ONLY": "IPTVnator em outro computador. Ele aceita apenas navegadores e dispositivos Android pareados, por isso o aplicativo para desktop não consegue se conectar.",
+        "FIND_USE_ADDRESS": "Usar este endereço",
         "ACTIVE": "Ativa",
         "USE_LOCAL": "Usar biblioteca local",
         "ADD": "Adicionar servidor",
@@ -3840,5 +3870,27 @@
         "COPY_NOT_CHECKED": "Não foi possível verificar",
         "SUBTITLES": "Legendas: {{language}}",
         "SWITCHER_NOTE": "Todas as fontes juntas"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Novidades",
+        "CARD_HEADING": "Novidades do IPTVnator {{version}}",
+        "STEP": "{{current}} de {{total}}",
+        "NEXT": "Próximo",
+        "DONE": "Concluir",
+        "ALL_CHANGES": "Todas as mudanças",
+        "ALSO": "Também nesta versão",
+        "FULL_NOTES": "Notas da versão completas",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Pule a abertura com um clique",
+            "SKIP_INTRO_TEXT": "Um botão aparece durante a abertura. Clique nele ou pressione S, e o episódio começa.",
+            "PASTE_SOURCE_TITLE": "Adicione uma fonte só colando",
+            "PASTE_SOURCE_TEXT": "Copie a mensagem inteira do seu provedor e cole. O IPTVnator encontra o link, o usuário e a senha.",
+            "COPIES_TITLE": "Todas as cópias de um filme",
+            "COPIES_TEXT": "A página do filme mostra quais das suas fontes têm o filme e em que qualidade. Escolha uma e assista.",
+            "THEMES_TITLE": "Dezesseis novos temas de cores",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin e outros, claros e escuros. Escolha um nas configurações.",
+            "ALSO_PICTURE": "Controles de brilho, contraste e cor no player",
+            "ALSO_LANGUAGE": "O player lembra o idioma do áudio e das legendas"
+        }
     }
 }

@@ -661,6 +661,44 @@
     }
 }
 
+// A pane too narrow for the mascot beside the copy stands a small one on
+// top of the copy, in the room the bottom-aligned block leaves above it.
+// The figure only takes room that is left over (`flex-basis: 0`), so a pane
+// as tall as its copy shows none, and a long copy still scrolls. A centred
+// or top-aligned block has no such room above it.
+@container not (min-width: 900px) {
+    :host(:not(.app-standby-view--center, .app-standby-view--start)) {
+        .standby__mascot {
+            position: relative;
+            right: auto;
+            bottom: auto;
+            display: block;
+            flex: 1 1 0;
+            align-self: flex-end;
+            width: auto;
+            min-height: 0;
+            max-height: min(280px, 64cqw);
+            margin-top: auto;
+            margin-inline-end: var(--app-space-5);
+            // Its own size container: the room left over decides below
+            // whether a figure is worth drawing at all.
+            container: standby-mascot / size;
+        }
+
+        .standby__scroller {
+            flex: 0 1 auto;
+        }
+    }
+}
+
+// A landscape phone leaves a strip above the copy: no thumbnail of a figure.
+@container standby-mascot (max-height: 159px) {
+    .standby__mascot-image,
+    .standby__waves {
+        display: none;
+    }
+}
+
 @include bp.height-below(compact) {
     .standby__mascot,
     .standby__scroller {

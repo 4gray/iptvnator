@@ -1,3 +1,4 @@
+import type { ProfileSyncGrant, ProfileSyncPreferences } from './profile-sync';
 import type {
     FavoriteAddress,
     FavoriteLocalRecord,
@@ -51,6 +52,8 @@ export interface Media {
     season?: number;
     episode?: number;
     parentId?: string;
+    /** Display-only remote activity reference; resolve before any media action. */
+    activityPreviewKey?: string;
     /** Parent editorial context is independent of episode identity and playback. */
     seriesTitle?: string;
     seriesYear?: string;
@@ -192,6 +195,8 @@ export interface LibrarySettings {
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
     access?: TvAccessSession;
+    /** Server-client pairing choice, retained only for the same verified device. */
+    profileSync?: ProfileSyncGrant;
 }
 /** Read-only server activity consent is bound to the exact library and personal scope. */
 export interface ActivityReadConsent {
@@ -238,6 +243,8 @@ export interface UserData {
     sharedFavorites: Record<string, SharedFavoriteEntry>;
     /** Verified source contexts keyed by server playlist id. */
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
+    /** Personal overrides belong to this profile partition, not the device. */
+    profileSyncPreferences?: ProfileSyncPreferences;
     activityReadConsent?: ActivityReadConsent;
     historyReadConsent?: HistoryReadConsent;
     historyDeviceId?: string;
@@ -264,6 +271,7 @@ export type ProfilePersonalState = Pick<
     | 'favoritesConsent'
     | 'sharedFavorites'
     | 'sharedFavoriteContexts'
+    | 'profileSyncPreferences'
     | 'activityReadConsent'
     | 'historyReadConsent'
     | 'history'

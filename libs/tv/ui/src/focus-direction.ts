@@ -192,12 +192,47 @@ export function directionalTarget(
     return target;
 }
 
+/** Profile cards have fixed row widths and DOM order. Avoid measuring every
+ * modal control for ordinary left/right steps. On a wrap, unusual layout or
+ * vertical movement, keep the exact existing geometric navigation. */
+function sameRowProfileNeighbor(
+    from: HTMLElement,
+    candidates: HTMLElement[],
+    direction: string
+) {
+    if (!from.matches('.profile-picker .profile-cards > .profile-card')) return;
+    const sibling =
+        direction === 'ArrowRight'
+            ? 'nextElementSibling'
+            : 'previousElementSibling';
+    for (
+        let next = from[sibling] as HTMLElement | null;
+        next;
+        next = next[sibling] as HTMLElement | null
+    ) {
+        if (!next.matches('.profile-card') || next.offsetTop !== from.offsetTop)
+            return;
+        if (!candidates.includes(next)) continue;
+        const delta = next.offsetLeft - from.offsetLeft;
+        if (
+            (direction === 'ArrowRight' && delta > 0) ||
+            (direction === 'ArrowLeft' && delta < 0)
+        )
+            return next;
+        return;
+    }
+}
+
 function nearestTarget(
     from: HTMLElement,
     candidates: HTMLElement[],
     direction: string,
     horizontal: boolean
 ) {
+    if (horizontal) {
+        const next = sameRowProfileNeighbor(from, candidates, direction);
+        if (next) return next;
+    }
     const rect = from.getBoundingClientRect();
     const sign = /Left|Up/.test(direction) ? -1 : 1;
     let score = Infinity;

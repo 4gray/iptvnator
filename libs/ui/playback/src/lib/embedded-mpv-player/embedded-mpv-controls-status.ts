@@ -3,7 +3,34 @@ import type {
     EmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import type { TranslateService } from '@ngx-translate/core';
+import { playbackHttpErrorKey } from '../playback-diagnostic-panel/playback-http-error';
 import type { PlayerControlsState } from '../player-controls/player-controls.model';
+
+/** The native bridge sends a bounded token, never an HTTP reason or URL. */
+export function embeddedMpvHttpStatus(error?: string): number | undefined {
+    const match = /^HTTP ([45]\d{2})$/.exec(error ?? '');
+    return match ? Number(match[1]) : undefined;
+}
+
+export function embeddedMpvErrorLabel(
+    error: string | undefined,
+    translate: TranslateService
+): string {
+    const key = playbackHttpErrorKey(embeddedMpvHttpStatus(error));
+    if (key) return `${error}\n${translate.instant(key)}`;
+    if (error === 'loading failed') {
+        return translate.instant('PLAYBACK_DIAGNOSTICS.NETWORK_ERROR.TITLE');
+    }
+    // An older native runtime can still forward the entire request URL.
+    if (
+        !error ||
+        /:\/\/|^HTTP\b/i.test(error) ||
+        error === 'Embedded MPV engine failed.'
+    ) {
+        return translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED');
+    }
+    return error;
+}
 
 export function mapEmbeddedMpvControlsStatus(
     support: EmbeddedMpvSupport | null,
@@ -74,9 +101,7 @@ export function mapEmbeddedMpvControlsStatus(
         case 'error':
             return {
                 status: 'error',
-                statusMessage:
-                    session.error ||
-                    translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED'),
+                statusMessage: embeddedMpvErrorLabel(session.error, translate),
             };
     }
 }

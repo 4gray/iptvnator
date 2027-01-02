@@ -136,6 +136,7 @@ export * from './server-activity';
 export * from './activity-projection';
 
 export * from './tv-activity-writer';
+export { TvActivityTransport } from './tv-activity-transport';
 export * from './tv-activity-position';
 export * from './tv-activity-store';
 export * from './activity-episode-identity';
@@ -145,6 +146,7 @@ export * from './history-projection';
 
 export * from './tv-history-store';
 export * from './tv-history-writer';
+export { TvHistoryTransport } from './tv-history-transport';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
 export {
@@ -160,6 +162,15 @@ export {
     FRESH_STATE_KEY,
     FRESH_STATE_LIMIT,
 } from './db8-server-state-store';
+export {
+    nativePersonalOutboxStore,
+    PERSONAL_OUTBOX_KEY,
+    PERSONAL_OUTBOX_LIMIT,
+} from './db8-personal-outbox-store';
+export {
+    createNativeFavoriteView,
+    NativeFavoriteView,
+} from './native-favorite-view';
 export {
     createFreshStateDatabase,
     freshClientStateDatabase,
@@ -195,3 +206,22 @@ export {
 } from './media-tracks';
 export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
 export { mediaTrackOptions } from './media-track-options';
+
+export { receivePersonalState } from './personal-state-receive';
+export {
+    activityResumePreviews,
+    filterSupersededSeriesResumes,
+    carryVerifiedResumeMappings,
+    findActivityPreview,
+    observeActivityEpisodes,
+} from './activity-visible-resume';
+export {
+    ActivityResumeLibrary,
+    readResumePage,
+    visibleResumeEntries,
+    filterResumeEntries,
+    verifyResumePage,
+    type ResumePreviewPage,
+} from './activity-resume-preview';
+
+export * from './server-profile-sync';

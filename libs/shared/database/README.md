@@ -146,7 +146,9 @@ Xtream category selection uses nullable `categories.raw_category_id` and
 `content.raw_category_id` text columns. Upgrades leave both NULL because
 numeric IDs cannot recover leading zeros. On refresh the catalog records the
 exact provider ID for unambiguous rows. A change to a category's raw ID clears
-the retained content's evidence until a matching content refresh. Linked
+the retained content's evidence until a matching content refresh. A merging
+refresh fills this column and `genre` apart from the other provider columns,
+in one statement per chunk that leaves the title index alone. Linked
 selection requires an exact match between the two IDs. Standalone reads keep
 the existing numeric IDs and saved visibility settings.
 

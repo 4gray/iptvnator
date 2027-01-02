@@ -1,7 +1,12 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { ANDROID_PLAYBACK_ACTIONS } from '../player-controls/android-playback-actions';
 import { AudioDecodeWatch } from './audio-decode-watch';
+import {
+    WEB_PLAYER_AUDIO_RELAY,
+    type WebPlayerAudioRelay,
+} from './web-player-audio-relay';
 import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 
 /**
@@ -11,7 +16,10 @@ import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
  * source instead of letting playback stay silent. When Embedded MPV is
  * available and the view can move this playback to it, the toast offers the
  * switch for this video only (the saved player stays) and a VOD continues
- * from the engine's position.
+ * from the engine's position. In the Android shell the toast offers the
+ * built-in player instead, which decodes those formats on the device. In the
+ * web version with the "Sound converted on the server" lab, it offers to
+ * turn the sound on through the server for a live stream.
  *
  * The notice belongs to the source it describes: a source change on the
  * element or the engine's teardown dismisses it and disarms its action.
@@ -21,6 +29,12 @@ export class AudioDecodeNoticeDirective {
     private readonly notifications = inject(NotificationService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly embeddedMpvMove = inject(WEB_PLAYER_EMBEDDED_MPV_MOVE, {
+        optional: true,
+    });
+    private readonly android = inject(ANDROID_PLAYBACK_ACTIONS, {
+        optional: true,
+    });
+    private readonly audioRelay = inject(WEB_PLAYER_AUDIO_RELAY, {
         optional: true,
     });
     private readonly host =
@@ -51,10 +65,47 @@ export class AudioDecodeNoticeDirective {
     }
 
     private async notify(signal: AbortSignal): Promise<void> {
+        const android = this.android;
+        if (android?.visible() && android.builtInStatus() === 'ready') {
+            this.notifications.info(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_BUILT_IN_PLAYER',
+                undefined,
+                {
+                    action: {
+                        labelKey:
+                            'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER',
+                        run: () => {
+                            if (!android.pending()) android.openBuiltIn();
+                        },
+                    },
+                    duration: 'sticky',
+                    signal,
+                }
+            );
+            return;
+        }
         const canSwitch =
             this.embeddedMpvMove?.canMove() === true &&
             (await this.isEmbeddedMpvAvailable());
+        const relay = this.audioRelay;
+        const canRelay = !canSwitch && (await relay?.canOffer()) === true;
         if (signal.aborted) {
+            return;
+        }
+        if (relay && canRelay) {
+            this.notifications.info(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_SERVER_AUDIO',
+                undefined,
+                {
+                    action: {
+                        labelKey:
+                            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TURN_ON_SOUND',
+                        run: () => void this.turnOnServerAudio(relay),
+                    },
+                    duration: 'sticky',
+                    signal,
+                }
+            );
             return;
         }
         if (!canSwitch) {
@@ -78,6 +129,14 @@ export class AudioDecodeNoticeDirective {
                 signal,
             }
         );
+    }
+
+    private async turnOnServerAudio(relay: WebPlayerAudioRelay): Promise<void> {
+        if (!(await relay.turnOn())) {
+            this.notifications.error(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.SERVER_AUDIO_FAILED'
+            );
+        }
     }
 
     private switchToEmbeddedMpv(): void {

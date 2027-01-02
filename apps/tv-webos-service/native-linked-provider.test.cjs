@@ -5,7 +5,8 @@ const app='com.iptvnator.tv.fixture', instanceId='fixture', key='a'.repeat(43);
 const input={backend:'https://library.example/api',instanceId,token:'synthetic-token',deviceKey:key,sourceId:'source',sourceEtag:'"revision"',mode:'server',action:'get_series_info',mediaId:'42'};
 function fixture(fast, refusal=200, expected=instanceId, auth="token", sourceId=input.sourceId, lookup){
     const calls=[], handlers={};
-    const send=(target,path,method,headers,body,max,timeout,callback)=>{
+    const send=(target,path,method,headers,body,max,timeout,callback,reuse)=>{
+        assert.equal(reuse,true); // Only the typed pinned native path opts into pooling.
         calls.push({target,path,method,headers,body});
         let status=200, value;
         if(path==='/v1/instance')value={service:'iptvnator',apiVersion:1,storage:'server',instanceId:expected,auth:auth,capabilities:['xtream-catalogue-v1'].concat(fast?['xtream-linked-provider-meta-v1']:[])};
@@ -118,5 +119,103 @@ test('linked metadata pins a single LAN address and preserves the HTTP Host thro
         }
         assert.equal((await f.call({...payload, deviceKey: key})).returnValue, false);
         assert.equal(f.calls.length, fast ? 2 : 6);
+    }
+});
+
+test('typed legacy account path reuses one exact pinned socket without skipping any of six fences; changed ETag still refuses', async (t) => {
+    const http = require('http');
+    const nativeHttp = require('./native-library-http.cjs');
+    const sockets = new Set(), socketIds = new Map(), requests = [];
+    let sourceReads = 0, changeSource = false;
+    const server = http.createServer((req, res) => {
+        const url = req.url;
+        requests.push({ url, socket: socketIds.get(req.socket), host: req.headers.host,
+            authorization: req.headers.authorization, instance: req.headers['x-iptvnator-instance-id'] });
+        let value;
+        if (url.endsWith('/v1/instance')) {
+            value = { service:'iptvnator', apiVersion:1, storage:'server', instanceId, auth:'token', capabilities:['xtream-catalogue-v1'] };
+        } else if (url.endsWith('/v1/playlists/source')) {
+            sourceReads++;
+            res.setHeader('ETag', changeSource && sourceReads % 2 === 0 ? '"changed"' : '"revision"');
+            value = { _id:'source', serverUrl:'https://provider.example', username:'synthetic-user', password:'synthetic-pass' };
+        } else if (url.endsWith('/provider-targets')) {
+            value = { targetId:'f'.repeat(64) };
+        } else {
+            assert.match(url,/^\/api\/xtream\?/);
+            value = { account:'fixture' };
+        }
+        req.resume();
+        res.end(JSON.stringify(value));
+    });
+    server.keepAliveTimeout = 30000;
+    server.on('connection',socket=>{
+        sockets.add(socket);socketIds.set(socket,socketIds.size+1);
+        socket.on('close',()=>sockets.delete(socket));
+    });
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    t.after(()=>{for(const socket of sockets)socket.destroy();server.close();});
+    const handlers={}, transport=(target,path,method,headers,body,max,timeout,callback,reuse)=>{
+        assert.equal(target.hostname,'10.0.0.42');
+        assert.equal(target.base,'/api');
+        assert.equal(reuse,true);
+        // Test-only loopback mapping; the exact original Host is preserved.
+        return nativeHttp({...target,hostname:'127.0.0.1',port:server.address().port},
+            path,method,headers,body,max,timeout,callback,reuse);
+    };
+    registerLinkedProvider({register:(name,handler)=>handlers[name]=handler},app,
+        ()=>{throw Error('unexpected chunk');},transport,
+        (_host,_family,done)=>done(null,'10.0.0.42'));
+    const call=host=>new Promise(resolve=>handlers.linkedProviderMeta({
+        payload:{...input,backend:'http://'+host+':3333/api',deviceKey:undefined,action:'account-default',mediaId:undefined},sender:app,respond:resolve
+    }));
+    const success=await call('first.example.test');
+    assert.equal(success.returnValue,true); assert.equal(success.sourceFenced,undefined);
+    assert.equal(requests.length,6);
+    assert.equal(new Set(requests.map(r=>r.socket)).size,1);
+    assert.deepEqual(requests.map(r=>r.url.split('?')[0]),[
+        '/api/v1/instance','/api/v1/playlists/source','/api/provider-targets',
+        '/api/xtream','/api/v1/instance','/api/v1/playlists/source'
+    ]);
+    assert.ok(requests.every(r=>r.host==='first.example.test:3333'));
+    assert.equal(requests[0].authorization,undefined);assert.equal(requests[4].authorization,undefined);
+    assert.ok([1,2,3,5].every(n=>requests[n].authorization==='Bearer '+input.token && requests[n].instance===instanceId));
+    changeSource=true;
+    const refused=await call('second.example.test');
+    assert.equal(refused.returnValue,false);
+    assert.equal(requests.length,12);
+    assert.equal(new Set(requests.slice(6).map(r=>r.socket)).size,1);
+    assert.notEqual(requests[0].socket,requests[6].socket);
+    assert.ok(requests.slice(6).every(r=>r.host==='second.example.test:3333'));
+});
+
+test('typed continuation cancellation and deadline fence before the reclaimed socket sends another request',async()=>{
+    const originalNow=Date.now;
+    for(const mode of ['cancel','timeout']){
+        let now=1000,calls=0,cancelled=0,handler,cancel;
+        Date.now=()=>now;
+        try{
+            registerLinkedProvider({register:(name,run,stop)=>{handler=run;cancel=stop;}},app,
+                ()=>{throw Error('unexpected chunk');},(target,path,method,headers,body,max,timeout,cb,reuse)=>{
+                    calls++;assert.equal(path,'/v1/instance');assert.equal(reuse,true);
+                    cb(null,{status:200,headers:{},body:JSON.stringify({
+                        service:'iptvnator',apiVersion:1,storage:'server',instanceId,auth:'token',capabilities:['xtream-catalogue-v1']
+                    })});
+                    return ()=>{cancelled++;};
+                });
+            let resolve;
+            const result=new Promise(done=>resolve=done);
+            const message={sender:app,payload:{...input,action:'account-default',mediaId:undefined},respond:resolve};
+            handler(message);
+            assert.equal(calls,1);
+            if(mode==='cancel')cancel(message);
+            else now+=36000;
+            const reply=await result;
+            assert.equal(reply.returnValue,false);
+            assert.match(reply.errorText,mode==='cancel'?/cancelled/:/timed out/);
+            assert.equal(calls,1);
+            assert.equal(cancelled,mode==='cancel'?1:0);
+            await new Promise(done=>setImmediate(done));
+            assert.equal(calls,1);
+        } finally { Date.now=originalNow; }
     }
 });
