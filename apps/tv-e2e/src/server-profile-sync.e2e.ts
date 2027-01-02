@@ -111,9 +111,11 @@ test('only the server client offers explicit, revocable profile synchronization'
     await early.click();
     await expect(early).toHaveAttribute('aria-pressed', 'true');
     await expect(early).toContainText('Turn startup prefetch off');
-    await pane.getByRole('region', { name: 'Home startup prefetch' }).screenshot({
-        path: test.info().outputPath('startup-prefetch.png'),
-    });
+    await pane
+        .getByRole('region', { name: 'Home startup prefetch' })
+        .screenshot({
+            path: test.info().outputPath('startup-prefetch.png'),
+        });
     // An offline startup must hide the grant until fresh profile policy arrives.
     await page.route(server + '/**', (route) => route.abort('failed'));
     await page.reload();
