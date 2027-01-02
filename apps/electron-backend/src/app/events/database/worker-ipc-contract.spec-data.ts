@@ -842,6 +842,28 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { request: { playlistId: 'playlist-1', xtreamId: 7 } },
     },
     {
+        operation: 'DB_GET_STREAM_PASSPORTS',
+        args: [
+            [{ playlistId: 'playlist-1', contentType: 'live', itemId: '7' }],
+        ],
+        payload: {
+            keys: [
+                { playlistId: 'playlist-1', contentType: 'live', itemId: '7' },
+            ],
+        },
+    },
+    {
+        operation: 'DB_SAVE_STREAM_PASSPORT',
+        args: [{ playlistId: 'playlist-1', contentType: 'live', itemId: '7' }],
+        payload: {
+            update: {
+                playlistId: 'playlist-1',
+                contentType: 'live',
+                itemId: '7',
+            },
+        },
+    },
+    {
         operation: 'DB_GET_VOD_SOURCE_PIN',
         args: [vodSourceMatchKeys],
         payload: { matchKeys: vodSourceMatchKeys },

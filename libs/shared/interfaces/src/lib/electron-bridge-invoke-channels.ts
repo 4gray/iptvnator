@@ -158,6 +158,8 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbMatchTitles: 'DB_MATCH_TITLES',
     dbFindTitleSources: 'DB_FIND_TITLE_SOURCES',
     dbFindLiveChannelCopies: 'DB_FIND_LIVE_CHANNEL_COPIES',
+    dbGetStreamPassports: 'DB_GET_STREAM_PASSPORTS',
+    dbSaveStreamPassport: 'DB_SAVE_STREAM_PASSPORT',
     dbGetVodSourcePin: 'DB_GET_VOD_SOURCE_PIN',
     dbListVodSourcePins: 'DB_LIST_VOD_SOURCE_PINS',
     dbClearVodSourcePinsForPlaylist: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',

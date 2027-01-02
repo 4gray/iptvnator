@@ -5,6 +5,8 @@
 
 import type {
     LiveChannelCopiesRequest,
+    StreamPassportKey,
+    StreamPassportUpdate,
     VodSourcePin,
 } from '@iptvnator/shared/interfaces';
 import type { FindTitleSourcesRequest } from '../../database/operations/title-sources.operations';
@@ -21,6 +23,16 @@ handleBridgeWorkerRequest(
 handleBridgeWorkerRequest(
     'DB_FIND_LIVE_CHANNEL_COPIES',
     (request: LiveChannelCopiesRequest) => ({ request })
+);
+
+handleBridgeWorkerRequest(
+    'DB_GET_STREAM_PASSPORTS',
+    (keys: StreamPassportKey[]) => ({ keys })
+);
+
+handleBridgeWorkerRequest(
+    'DB_SAVE_STREAM_PASSPORT',
+    (update: StreamPassportUpdate) => ({ update })
 );
 
 handleBridgeWorkerRequest('DB_GET_VOD_SOURCE_PIN', (matchKeys: string[]) => ({

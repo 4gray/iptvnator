@@ -1,3 +1,4 @@
+import { connectStreamFactsProbe } from './stream-facts-probe';
 import { effect, inject } from '@angular/core';
 import { PlayerVideoFitStore } from '@iptvnator/services/player-video-fit';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
@@ -12,6 +13,7 @@ import { WEB_PLAYER_SHARED_CONTROLS } from './web-player-controls.flag';
  */
 export function injectWebVideoControls(): WebVideoControlsAdapter {
     const adapter = inject(WebVideoControlsAdapter);
+    connectStreamFactsProbe(() => adapter);
     if (!inject(WEB_PLAYER_SHARED_CONTROLS)) {
         return adapter;
     }

@@ -105,6 +105,9 @@ import {
 } from './vod-source.interface';
 import type {
     LiveChannelCopiesRequest,
+    StreamPassport,
+    StreamPassportKey,
+    StreamPassportUpdate,
     LiveChannelCopy,
 } from './live-channel-copy.interface';
 import { Settings } from './settings.interface';
@@ -1533,6 +1536,14 @@ export interface ElectronBridgeApi {
     dbFindLiveChannelCopies: (
         request: LiveChannelCopiesRequest
     ) => Promise<LiveChannelCopy[]>;
+    /** Stream passports: what the asked streams delivered, where known */
+    dbGetStreamPassports: (
+        keys: StreamPassportKey[]
+    ) => Promise<StreamPassport[]>;
+    /** Adds facts or a start to one stream passport */
+    dbSaveStreamPassport: (
+        update: StreamPassportUpdate
+    ) => Promise<{ success: boolean }>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */

@@ -41,7 +41,7 @@ describe('normalizeLabsSettings', () => {
             webCatchUp: false,
             channelFrames: false,
             liveBackupStream: false,
-            liveBackupStreamOptions: { autoSwitch: true },
+            liveBackupStreamOptions: { autoSwitch: true, priority: 'stable' },
             serverAudio: false,
         });
         // A lab without options keeps only its switch.

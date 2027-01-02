@@ -8,6 +8,8 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import type {
     LiveChannelCopiesRequest,
+    StreamPassportKey,
+    StreamPassportUpdate,
     VodSourcePin,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -43,6 +45,10 @@ import {
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
 import { findLiveChannelCopies } from '../database/operations/live-channel-copies.operations';
+import {
+    getStreamPassports,
+    saveStreamPassport,
+} from '../database/operations/stream-passport.operations';
 import { matchLibraryTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -105,6 +111,14 @@ export const LIBRARY_OPERATIONS: WorkerOperationTable = {
             request: LiveChannelCopiesRequest;
         };
         return findLiveChannelCopies(db, payload.request);
+    },
+    DB_GET_STREAM_PASSPORTS: ({ db, message }) => {
+        const payload = message.payload as { keys: StreamPassportKey[] };
+        return getStreamPassports(db, payload.keys);
+    },
+    DB_SAVE_STREAM_PASSPORT: ({ db, message }) => {
+        const payload = message.payload as { update: StreamPassportUpdate };
+        return saveStreamPassport(db, payload.update);
     },
     DB_GET_VOD_SOURCE_PIN: ({ db, message }) => {
         const payload = message.payload as { matchKeys: string[] };

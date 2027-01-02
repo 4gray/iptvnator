@@ -1,0 +1,80 @@
+import { computed, effect, inject, untracked } from '@angular/core';
+import type { StreamPassportFacts } from '@iptvnator/shared/interfaces';
+import { PLAYBACK_SOURCE_SEARCH } from '../playback-diagnostic-panel/playback-source-search';
+import type { PlayerController } from './player-controls.model';
+import type { PlayerStreamStats } from './player-stream-stats.model';
+
+/** How long a stream plays before its facts are read. */
+export const STREAM_FACTS_AFTER_MS = 30_000;
+/** Web engines measure the frame rate between two reads. */
+const PRIME_BEFORE_MS = 2000;
+
+const finite = (value: number | null | undefined): number | null =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0
+        ? value
+        : null;
+
+/** The facts a passport keeps, or null when the engine knows none. */
+export function readStreamFacts(
+    controller: PlayerController
+): StreamPassportFacts | null {
+    let stats: PlayerStreamStats | null = null;
+    try {
+        stats = controller.streamStats?.sample() ?? null;
+    } catch {
+        // A stats read is diagnostic only and must never break playback.
+    }
+    const languages = controller
+        .state()
+        .audioTracks.map((track) => track.language?.trim().toLowerCase())
+        .filter((language): language is string => !!language);
+    const audio = finite(stats?.audioBitrateBps);
+    const video = finite(stats?.videoBitrateBps);
+    const facts: StreamPassportFacts = {
+        width: finite(stats?.width),
+        height: finite(stats?.height),
+        fps: finite(stats?.fps) ?? finite(stats?.nominalFps),
+        videoCodec: stats?.videoCodec || null,
+        audioCodec: stats?.audioCodec || null,
+        audioLanguages: [...new Set(languages)],
+        bitrateBps:
+            finite(stats?.streamBitrateBps) ??
+            (video ? video + (audio ?? 0) : null),
+    };
+    const known =
+        facts.height ||
+        facts.videoCodec ||
+        facts.audioCodec ||
+        facts.bitrateBps;
+    return known ? facts : null;
+}
+
+/**
+ * Hands the page what the stream delivered once it has played without a
+ * break for {@link STREAM_FACTS_AFTER_MS}. Does nothing on a page that does
+ * not ask for it.
+ */
+export function connectStreamFactsProbe(
+    controller: () => PlayerController,
+    isMain: () => boolean = () => true
+): void {
+    const page = inject(PLAYBACK_SOURCE_SEARCH, { optional: true });
+    if (!page?.onStreamFacts) return;
+    const playing = computed(() => controller().state().status === 'playing');
+    effect((onCleanup) => {
+        const player = controller();
+        if (!playing() || !isMain()) return;
+        const prime = setTimeout(
+            () => readStreamFacts(player),
+            STREAM_FACTS_AFTER_MS - PRIME_BEFORE_MS
+        );
+        const read = setTimeout(() => {
+            const facts = untracked(() => readStreamFacts(player));
+            if (facts) page.onStreamFacts?.(facts);
+        }, STREAM_FACTS_AFTER_MS);
+        onCleanup(() => {
+            clearTimeout(prime);
+            clearTimeout(read);
+        });
+    });
+}

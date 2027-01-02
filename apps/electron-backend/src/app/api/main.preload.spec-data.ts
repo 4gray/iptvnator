@@ -841,6 +841,24 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [{ playlistId: 'playlist-1', xtreamId: 7 }],
     },
     {
+        method: 'dbGetStreamPassports',
+        args: [
+            [{ playlistId: 'playlist-1', contentType: 'live', itemId: '7' }],
+        ],
+        channel: 'DB_GET_STREAM_PASSPORTS',
+        forwardedArgs: [
+            [{ playlistId: 'playlist-1', contentType: 'live', itemId: '7' }],
+        ],
+    },
+    {
+        method: 'dbSaveStreamPassport',
+        args: [{ playlistId: 'playlist-1', contentType: 'live', itemId: '7' }],
+        channel: 'DB_SAVE_STREAM_PASSPORT',
+        forwardedArgs: [
+            { playlistId: 'playlist-1', contentType: 'live', itemId: '7' },
+        ],
+    },
+    {
         method: 'dbGetVodSourcePin',
         args: [vodSourceMatchKeys],
         channel: 'DB_GET_VOD_SOURCE_PIN',

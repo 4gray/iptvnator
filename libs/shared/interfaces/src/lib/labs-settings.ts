@@ -8,6 +8,11 @@
  * normalization all read it. Adding a lab: docs/architecture/labs.md.
  */
 
+import {
+    LIVE_BACKUP_STREAM_LAB,
+    type LiveBackupStreamLabOptions,
+} from './labs-live-backup';
+
 /** How many links the Explore map draws around its centre. */
 export type ExploreMaxLinks = 8 | 12 | 16;
 
@@ -19,11 +24,6 @@ export interface ExploreLabOptions {
     maxLinks: ExploreMaxLinks;
     /** Hide titles none of the user's sources has (people always stay). */
     availableOnly: boolean;
-}
-
-interface LiveBackupStreamLabOptions {
-    /** Look for a working copy by itself when the live stream fails. */
-    autoSwitch: boolean;
 }
 
 /**
@@ -367,31 +367,6 @@ const CHANNEL_FRAMES_LAB: LabDefinition = {
     descriptionKey: 'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION',
     requirements: [],
     searchKeywords: ['frame', 'cover', 'screenshot', 'dashboard', 'live'],
-};
-
-/**
- * Backup stream: the live player lists the other Xtream sources that carry
- * the playing channel and can continue from one of them. Copies are found
- * in the local catalog, so the desktop app only.
- */
-const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
-    id: 'liveBackupStream',
-    icon: 'swap_horiz',
-    titleKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM',
-    descriptionKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM_DESCRIPTION',
-    requirements: [
-        {
-            check: 'live-backup-runtime',
-            level: 'required',
-            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
-            hintKey: `${REQUIREMENTS}.LIVE_BACKUP_RUNTIME_HINT`,
-        },
-    ],
-    searchKeywords: ['backup', 'failover', 'source', 'copy', 'live', 'stream'],
-    defaultOptions: { autoSwitch: true },
-    normalizeOptions: (value) => ({
-        autoSwitch: !isRecord(value) || value['autoSwitch'] !== false,
-    }),
 };
 
 /**

@@ -33,6 +33,9 @@ describe('connectEmbeddedMpvSourceSearch', () => {
                 isLiveEnded: signal(false),
                 reconnectInfo: signal(null),
                 multiviewSlot: signal(isMain ? 1 : 2),
+                sharedControls: {
+                    state: signal({ status: 'idle', audioTracks: [] }),
+                } as never,
             })
         );
         const set = (next: 'playing' | 'failed' | 'other') => {

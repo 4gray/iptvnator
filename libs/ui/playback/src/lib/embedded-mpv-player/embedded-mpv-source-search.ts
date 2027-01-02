@@ -5,6 +5,8 @@ import {
     inject,
     untracked,
 } from '@angular/core';
+import type { PlayerController } from '../player-controls/player-controls.model';
+import { connectStreamFactsProbe } from '../player-controls/stream-facts-probe';
 import {
     PLAYBACK_SOURCE_SEARCH,
     type PlaybackSourceSearch,
@@ -37,6 +39,7 @@ export interface EmbeddedMpvSearchHost {
     readonly isLiveEnded: Signal<boolean>;
     readonly reconnectInfo: Signal<{ attempt: number } | null>;
     readonly multiviewSlot: Signal<number>;
+    readonly sharedControls: PlayerController;
 }
 
 function mpvSearchState(
@@ -62,6 +65,10 @@ export function connectEmbeddedMpvSourceSearch(
     if (!search) {
         return null;
     }
+    connectStreamFactsProbe(
+        () => player.sharedControls,
+        () => player.multiviewSlot() === 1
+    );
     let last = 'other';
     let pending: ReturnType<typeof setTimeout> | null = null;
     effect(() => {
@@ -79,6 +86,7 @@ export function connectEmbeddedMpvSourceSearch(
         if (next === 'playing') {
             untracked(() => search.onPlaybackStarted());
         } else if (wasPlaying) {
+            untracked(() => search.onStreamDropped?.());
             // A stream that played and dropped usually comes back: the
             // engine's own reconnect gets its chance before a search.
             pending = setTimeout(
