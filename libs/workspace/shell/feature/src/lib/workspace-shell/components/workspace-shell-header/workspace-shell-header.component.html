@@ -96,9 +96,13 @@
                         "
                         (click)="onClearCategoryScope($event)"
                     >
-                        <span class="search-chip__label">{{
-                            searchScopeLabel()
-                        }}</span>
+                        @let scope = categoryScopeParts();
+                        <span class="search-chip__label"
+                            ><span class="search-chip__section">{{
+                                scope.section
+                            }}</span
+                            >{{ scope.category }}</span
+                        >
                         <mat-icon>close</mat-icon>
                     </button>
                 } @else {
