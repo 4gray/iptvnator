@@ -14,6 +14,7 @@ import {
     XtreamLiveBackup,
 } from './xtream-live-backup';
 import { liveSourceLabel } from './xtream-live-backup-order';
+import { XtreamStreamPassports } from './xtream-stream-passports';
 
 const copy: LiveChannelCopy = {
     playlistId: 'north',
@@ -44,11 +45,22 @@ const playlistOf = (id: string) => ({
 
 describe('XtreamLiveBackup', () => {
     const lab = signal(true);
-    const options = signal({ autoSwitch: true });
+    const options = signal<{ autoSwitch: boolean; priority?: string }>({
+        autoSwitch: true,
+    });
     const find = jest.fn();
     const base = signal<ResolvedPortalPlayback | null>(null);
     const lockVersion = signal(0);
     const updateSettings = jest.fn();
+    const passports = {
+        of: jest.fn(),
+        load: jest.fn().mockResolvedValue(undefined),
+        begin: jest.fn(),
+        started: jest.fn(),
+        failed: jest.fn(),
+        dropped: jest.fn(),
+        facts: jest.fn(),
+    };
     let backup: XtreamLiveBackup;
     let playback: ReturnType<XtreamLiveBackup['connect']>;
 
@@ -64,6 +76,8 @@ describe('XtreamLiveBackup', () => {
         base.set(null);
         find.mockReset().mockResolvedValue([copy]);
         updateSettings.mockReset().mockResolvedValue(undefined);
+        Object.values(passports).forEach((mock) => mock.mockClear());
+        passports.of.mockReset();
         window.electron = {
             dbFindLiveChannelCopies: find,
         } as unknown as typeof window.electron;
@@ -79,6 +93,10 @@ describe('XtreamLiveBackup', () => {
                         }),
                         updateSettings,
                     },
+                },
+                {
+                    provide: XtreamStreamPassports,
+                    useValue: passports,
                 },
                 {
                     provide: ParentalLockService,
@@ -192,10 +210,79 @@ describe('XtreamLiveBackup', () => {
         expect(backup.activeCopy()?.copy.playlistId).toBe(copy.playlistId);
     });
 
+    it('follows the stream for its passport', async () => {
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+        expect(passports.begin).toHaveBeenLastCalledWith({
+            playlistId: 'harbor',
+            contentType: 'live',
+            itemId: '1',
+        });
+        expect(passports.load).toHaveBeenLastCalledWith([
+            { playlistId: 'harbor', contentType: 'live', itemId: '1' },
+            { playlistId: 'north', contentType: 'live', itemId: '30' },
+        ]);
+
+        backup.onPlaybackStarted();
+        backup.onStreamDropped();
+        backup.onStreamFacts({ height: 720 } as never);
+        backup.onPlaybackFailed();
+        expect(passports.started).toHaveBeenCalledTimes(1);
+        expect(passports.dropped).toHaveBeenCalledTimes(1);
+        expect(passports.facts).toHaveBeenCalledWith({ height: 720 });
+        expect(passports.failed).toHaveBeenCalledTimes(1);
+
+        await backup.choose(copy);
+        await settle();
+        expect(passports.begin).toHaveBeenLastCalledWith({
+            playlistId: 'north',
+            contentType: 'live',
+            itemId: '30',
+        });
+
+        lab.set(false);
+        await settle();
+        expect(passports.begin).toHaveBeenLastCalledWith(null);
+    });
+
+    it('tries first what the passports and the priority put first', async () => {
+        const pier = { ...copy, playlistId: 'pier' };
+        find.mockResolvedValue([copy, pier]);
+        passports.of.mockImplementation((key: { playlistId: string }) =>
+            key.playlistId === 'pier'
+                ? { facts: { height: 2160, fps: 50 }, starts: [] }
+                : { facts: { height: 720, fps: 25 }, starts: [] }
+        );
+        options.set({ autoSwitch: true, priority: 'picture' });
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+
+        backup.findWorking();
+        await settle();
+        expect(backup.activeKey()).toBe('pier:30');
+        backup.onPlaybackStarted();
+        expect(backup.landedOn()?.playlistId).toBe('pier');
+
+        backup.setPriority('fast');
+        expect(updateSettings).toHaveBeenLastCalledWith({
+            labs: {
+                liveBackupStreamOptions: {
+                    autoSwitch: true,
+                    priority: 'fast',
+                },
+            },
+        });
+    });
+
     it('saves the automatic switch and restores it when the save fails', async () => {
         backup.setAutoSwitch(false);
         expect(updateSettings).toHaveBeenCalledWith({
-            labs: { liveBackupStreamOptions: { autoSwitch: false } },
+            labs: {
+                liveBackupStreamOptions: {
+                    autoSwitch: false,
+                    priority: 'stable',
+                },
+            },
         });
 
         updateSettings.mockReset().mockRejectedValueOnce(new Error('disk'));
@@ -287,7 +374,7 @@ describe('XtreamLiveBackup', () => {
         const own = 'http://harbor.test/live/1.m3u8';
 
         beforeEach(async () => {
-            find.mockResolvedValue([copy, east, west]);
+            find.mockResolvedValue([copy, west, east]);
             base.set(live(1, own));
             await settle();
         });
@@ -309,12 +396,12 @@ describe('XtreamLiveBackup', () => {
 
             backup.onPlaybackFailed();
             await settle();
-            expect(playback()?.streamUrl).toBe('http://east.test/live/30.m3u8');
+            expect(playback()?.streamUrl).toBe('http://west.test/live/30.m3u8');
             expect(backup.searchProgress()).toEqual({ index: 2, total: 3 });
 
             backup.onPlaybackStarted();
             expect(backup.searchProgress()).toBeNull();
-            expect(backup.activeKey()).toBe('east:30');
+            expect(backup.activeKey()).toBe('west:30');
         });
 
         it('returns to the own stream and says so when no copy plays', async () => {
@@ -369,7 +456,7 @@ describe('XtreamLiveBackup', () => {
             backup.findWorking();
             await settle();
 
-            expect(backup.activeKey()).toBe('east:30');
+            expect(backup.activeKey()).toBe('west:30');
         });
 
         it('treats a copy that never starts as failed', async () => {
@@ -382,7 +469,7 @@ describe('XtreamLiveBackup', () => {
             jest.useRealTimers();
             await settle();
 
-            expect(backup.activeKey()).toBe('east:30');
+            expect(backup.activeKey()).toBe('west:30');
         });
 
         it('ends the search when the viewer picks a source', async () => {

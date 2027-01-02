@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Nessun'altra sorgente ha funzionato. Sorgenti provate: {{count}}",
             "AUTO": "Trova automaticamente una sorgente funzionante",
             "AUTO_HINT": "Quando il flusso si interrompe, prova le copie che sono sicuramente lo stesso canale.",
-            "SEARCHING": "Prova della sorgente {{index}} di {{total}}"
+            "SEARCHING": "Prova della sorgente {{index}} di {{total}}",
+            "STARTS": "{{held}} avvii riusciti su {{total}}",
+            "START_TIME": "si avvia in {{seconds}} s",
+            "PRIORITY": "La ricerca prova prima",
+            "PRIORITY_STABLE": "Più stabile",
+            "PRIORITY_PICTURE": "Immagine migliore",
+            "PRIORITY_FAST": "Avvio più rapido",
+            "SWITCHED": "Ora in riproduzione da {{source}}",
+            "SWITCHED_PICTURE": "Ora in riproduzione da {{source}}: {{now}} invece di {{before}}"
         }
     },
     "INFORMATION": "Informazioni",

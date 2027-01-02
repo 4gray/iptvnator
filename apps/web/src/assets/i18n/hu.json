@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Egyik másik forrás sem indult el. Kipróbált források: {{count}}",
             "AUTO": "Működő forrás automatikus keresése",
             "AUTO_HINT": "Ha az adás megszakad, azokat a másolatokat próbálja, amelyek biztosan ugyanaz a csatorna.",
-            "SEARCHING": "{{index}}. forrás próbája ({{total}} közül)"
+            "SEARCHING": "{{index}}. forrás próbája ({{total}} közül)",
+            "STARTS": "{{total}} indításból {{held}} stabil",
+            "START_TIME": "{{seconds}} mp alatt indul",
+            "PRIORITY": "A keresés először ezt próbálja",
+            "PRIORITY_STABLE": "Legstabilabb",
+            "PRIORITY_PICTURE": "Legjobb kép",
+            "PRIORITY_FAST": "Leggyorsabb indulás",
+            "SWITCHED": "Lejátszás innen: {{source}}",
+            "SWITCHED_PICTURE": "Lejátszás innen: {{source}}. {{now}} a korábbi {{before}} helyett"
         }
     },
     "INFORMATION": "Információk",

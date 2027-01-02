@@ -181,7 +181,11 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   stops on the first that reports `playbackStarted`; a copy that fails, or
   shows nothing within `LIVE_COPY_START_TIMEOUT_MS`, gives way to the next.
   Sources that played in this session go first and sources that failed go
-  last (`orderLiveCopies`). The search starts from the panel, from "Find a
+  last; after that a copy whose latest stored starts all failed waits behind
+  the rest, `reliable` copies come before `similar` ones, and the lab option
+  `liveBackupStreamOptions.priority` (`stable`, the default, `picture` or
+  `fast`; three buttons in the panel) decides among the rest
+  (`orderLiveCopies` in `stream-passport-rank.ts`). The search starts from the panel, from "Find a
   working source" on the playback error screen
   (the layout provides `PLAYBACK_SOURCE_SEARCH`, which the error screen reads), or by itself when
   the stream fails and the lab option `liveBackupStreamOptions.autoSwitch`
@@ -190,6 +194,21 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   one tries every copy. The web players report through the player view's events; Embedded MPV reports its session status to the same token (`connectEmbeddedMpvSourceSearch`) and offers the search on its own error overlay. External players take no part. A source named by
   its URL is shown by host name only (`liveSourceLabel`), so a login in the
   address never reaches the screen.
+  The lab also keeps a stream passport per source and channel in the
+  `stream_passports` table (`stream-passport.operations.ts`,
+  `DB_GET_STREAM_PASSPORTS`, `DB_SAVE_STREAM_PASSPORT`): the last ten starts
+  (picture appeared or not, time to the first picture, whether it broke off
+  later) and the facts the player measured after 30 seconds of unbroken
+  playback (`connectStreamFactsProbe`: picture size, frame rate, codecs,
+  audio languages, bitrate). `XtreamStreamPassports` records them for the
+  stream the player is on, the channel's own or a copy, while the lab is on,
+  also for a channel without copies. Multiview tiles record nothing. The
+  panel shows each source's passport, and the toast after a search names the
+  source and the change of picture when both passports know it. The key is
+  `(playlist_id, content_type, item_id)` with `content_type` `live`, `movie`
+  or `episode`, so movies and episodes can use the table later; rows go with
+  their source (`ON DELETE CASCADE`). Passports are not part of backups or
+  sync.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

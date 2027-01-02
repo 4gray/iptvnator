@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "لم يعمل أي مصدر آخر. المصادر التي جُرّبت: {{count}}",
             "AUTO": "البحث عن مصدر يعمل تلقائيًا",
             "AUTO_HINT": "عند تعطل البث يجرّب النسخ التي هي القناة نفسها بالتأكيد.",
-            "SEARCHING": "تجربة المصدر {{index}} من {{total}}"
+            "SEARCHING": "تجربة المصدر {{index}} من {{total}}",
+            "STARTS": "{{held}} من {{total}} مرات تشغيل مستقرة",
+            "START_TIME": "يبدأ خلال {{seconds}} ث",
+            "PRIORITY": "البحث يجرّب أولاً",
+            "PRIORITY_STABLE": "الأكثر استقراراً",
+            "PRIORITY_PICTURE": "أفضل صورة",
+            "PRIORITY_FAST": "الأسرع بدءاً",
+            "SWITCHED": "يُشغَّل الآن من {{source}}",
+            "SWITCHED_PICTURE": "يُشغَّل الآن من {{source}}: {{now}} بدلاً من {{before}}"
         }
     },
     "INFORMATION": "معلومات",

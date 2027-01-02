@@ -175,6 +175,64 @@
     font-weight: 600;
 }
 
+// Stream passport: what the source delivered and how its starts went.
+.live-source__passport {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--app-space-2);
+    color: var(--app-eyebrow-color);
+    font-size: var(--app-text-2xs);
+}
+
+.live-source__starts {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+
+    &::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--app-status-success);
+    }
+
+    &[data-tone='fair']::before {
+        background: var(--app-status-warning);
+    }
+
+    &[data-tone='poor']::before {
+        background: var(--app-status-danger);
+    }
+}
+
+.live-sources__priority {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-1-5);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+}
+
+.live-sources__segments {
+    @include controls.segmented-track;
+}
+
+.live-sources__segment {
+    @include controls.segment;
+
+    flex: 1 1 auto;
+    justify-content: center;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.live-sources__segment--on {
+    @include controls.segment-selected;
+}
+
 .live-sources__footer {
     display: flex;
     flex: none;

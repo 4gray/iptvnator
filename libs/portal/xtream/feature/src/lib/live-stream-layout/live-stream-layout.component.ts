@@ -141,6 +141,7 @@ import { XtreamGuideExternalPlayback } from './xtream-guide-external-playback.se
 import { scheduleKey } from './xtream-guide-schedules';
 import { retainXtreamPlayingSchedule } from './xtream-guide-now-playing';
 import { XtreamLiveBackup } from './xtream-live-backup';
+import { XtreamStreamPassports } from './xtream-stream-passports';
 import { XtreamLiveSourcesComponent } from './xtream-live-sources.component';
 import { XtreamTuneRequests } from './xtream-tune-requests.service';
 import { readRefreshedLivePlayback } from './xtream-refreshed-live-playback';
@@ -165,6 +166,7 @@ interface LiveTune {
         XtreamLiveGuideService,
         XtreamGuideExternalPlayback,
         XtreamTuneRequests,
+        XtreamStreamPassports,
         XtreamLiveBackup,
         { provide: PLAYBACK_SOURCE_SEARCH, useExisting: XtreamLiveBackup },
         { provide: EPG_GUIDE_SOURCE, useExisting: XtreamEpgGuideSourceService },

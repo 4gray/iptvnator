@@ -131,6 +131,53 @@ function nextStarts(
     return starts.slice(-STREAM_PASSPORT_STARTS_KEPT);
 }
 
+type FactColumns = Pick<
+    PassportRow,
+    | 'width'
+    | 'height'
+    | 'fps'
+    | 'video_codec'
+    | 'audio_codec'
+    | 'audio_languages'
+    | 'bitrate_bps'
+    | 'sampled_at'
+>;
+
+const NO_FACTS: FactColumns = {
+    width: null,
+    height: null,
+    fps: null,
+    video_codec: null,
+    audio_codec: null,
+    audio_languages: null,
+    bitrate_bps: null,
+    sampled_at: null,
+};
+
+/** Fresh facts as columns; without them the stored ones stay. */
+function factColumns(
+    facts: StreamPassportFacts | undefined,
+    stored: PassportRow | undefined,
+    now: number
+): FactColumns {
+    if (!facts) return stored ?? NO_FACTS;
+    const languages = Array.isArray(facts.audioLanguages)
+        ? facts.audioLanguages
+        : [];
+    return {
+        width: finite(facts.width),
+        height: finite(facts.height),
+        fps: finite(facts.fps),
+        video_codec: text(facts.videoCodec),
+        audio_codec: text(facts.audioCodec),
+        audio_languages: JSON.stringify(
+            languages.map(text).filter(Boolean).slice(0, 16)
+        ),
+        bitrate_bps: finite(facts.bitrateBps),
+        sampled_at: now,
+    };
+}
+
 /**
  * Adds to one passport what the update carries and keeps the rest. A source
  * that was deleted meanwhile is skipped: its passports went with it.
@@ -145,15 +192,7 @@ export async function saveStreamPassport(
         nextStarts(stored ? parseList(stored.starts, isStart) : [], update)
     );
     const now = Date.now();
-    const facts: StreamPassportFacts | undefined = update.facts;
-    const languages = facts
-        ? JSON.stringify(
-              (Array.isArray(facts.audioLanguages) ? facts.audioLanguages : [])
-                  .map(text)
-                  .filter(Boolean)
-                  .slice(0, 16)
-          )
-        : (stored?.audio_languages ?? null);
+    const facts = factColumns(update.facts, stored, now);
     try {
         await db.run(sql`
             INSERT INTO stream_passports (
@@ -162,15 +201,10 @@ export async function saveStreamPassport(
                 sampled_at, starts, updated_at
             ) VALUES (
                 ${update.playlistId}, ${update.contentType}, ${update.itemId},
-                ${facts ? finite(facts.width) : (stored?.width ?? null)},
-                ${facts ? finite(facts.height) : (stored?.height ?? null)},
-                ${facts ? finite(facts.fps) : (stored?.fps ?? null)},
-                ${facts ? text(facts.videoCodec) : (stored?.video_codec ?? null)},
-                ${facts ? text(facts.audioCodec) : (stored?.audio_codec ?? null)},
-                ${languages},
-                ${facts ? finite(facts.bitrateBps) : (stored?.bitrate_bps ?? null)},
-                ${facts ? now : (stored?.sampled_at ?? null)},
-                ${starts}, ${now}
+                ${facts.width}, ${facts.height}, ${facts.fps},
+                ${facts.video_codec}, ${facts.audio_codec},
+                ${facts.audio_languages}, ${facts.bitrate_bps},
+                ${facts.sampled_at}, ${starts}, ${now}
             )
             ON CONFLICT (playlist_id, content_type, item_id) DO UPDATE SET
                 width = excluded.width, height = excluded.height,

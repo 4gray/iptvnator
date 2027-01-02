@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Жодне інше джерело не заграло. Перевірено джерел: {{count}}",
             "AUTO": "Шукати робоче джерело автоматично",
             "AUTO_HINT": "У разі збою потоку пробує копії, які точно є тим самим каналом.",
-            "SEARCHING": "Пробую джерело {{index}} з {{total}}"
+            "SEARCHING": "Пробую джерело {{index}} з {{total}}",
+            "STARTS": "Вдалих запусків: {{held}} з {{total}}",
+            "START_TIME": "старт за {{seconds}} с",
+            "PRIORITY": "Пошук спершу пробує",
+            "PRIORITY_STABLE": "Найстабільніше",
+            "PRIORITY_PICTURE": "Найкраща картинка",
+            "PRIORITY_FAST": "Найшвидше",
+            "SWITCHED": "Тепер грає з {{source}}",
+            "SWITCHED_PICTURE": "Тепер грає з {{source}}: {{now}} замість {{before}}"
         }
     },
     "INFORMATION": "Інформація",

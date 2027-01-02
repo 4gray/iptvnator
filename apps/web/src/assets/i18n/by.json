@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Ніводная іншая крыніца не зайграла. Праверана крыніц: {{count}}",
             "AUTO": "Шукаць працоўную крыніцу аўтаматычна",
             "AUTO_HINT": "Пры збоі патоку спрабуе копіі, якія дакладна той самы канал.",
-            "SEARCHING": "Спрабую крыніцу {{index}} з {{total}}"
+            "SEARCHING": "Спрабую крыніцу {{index}} з {{total}}",
+            "STARTS": "Удалых запускаў: {{held}} з {{total}}",
+            "START_TIME": "старт за {{seconds}} с",
+            "PRIORITY": "Пошук спачатку спрабуе",
+            "PRIORITY_STABLE": "Самы стабільны",
+            "PRIORITY_PICTURE": "Лепшая карцінка",
+            "PRIORITY_FAST": "Самы хуткі",
+            "SWITCHED": "Цяпер іграе з {{source}}",
+            "SWITCHED_PICTURE": "Цяпер іграе з {{source}}: {{now}} замест {{before}}"
         }
     },
     "INFORMATION": "Інфармацыя",

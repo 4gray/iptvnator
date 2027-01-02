@@ -104,10 +104,12 @@ import {
     VodSourcePin,
 } from './vod-source.interface';
 import type {
-    LiveChannelCopiesRequest,
     StreamPassport,
     StreamPassportKey,
     StreamPassportUpdate,
+} from './stream-passport.interface';
+import type {
+    LiveChannelCopiesRequest,
     LiveChannelCopy,
 } from './live-channel-copy.interface';
 import { Settings } from './settings.interface';

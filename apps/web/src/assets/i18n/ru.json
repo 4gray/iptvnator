@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Ни один другой источник не заиграл. Проверено источников: {{count}}",
             "AUTO": "Искать рабочий источник автоматически",
             "AUTO_HINT": "При сбое потока пробует копии, которые точно тот же канал.",
-            "SEARCHING": "Пробую источник {{index}} из {{total}}"
+            "SEARCHING": "Пробую источник {{index}} из {{total}}",
+            "STARTS": "Удачных запусков: {{held}} из {{total}}",
+            "START_TIME": "старт за {{seconds}} с",
+            "PRIORITY": "Поиск сначала пробует",
+            "PRIORITY_STABLE": "Самый стабильный",
+            "PRIORITY_PICTURE": "Лучшая картинка",
+            "PRIORITY_FAST": "Самый быстрый",
+            "SWITCHED": "Теперь играет из {{source}}",
+            "SWITCHED_PICTURE": "Теперь играет из {{source}}: {{now}} вместо {{before}}"
         }
     },
     "INFORMATION": "Инфо",

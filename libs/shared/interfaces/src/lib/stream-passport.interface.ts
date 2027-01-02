@@ -4,7 +4,7 @@
  * table serves live channels now and movies or episodes later.
  */
 
-export type StreamPassportContentType = 'live' | 'movie' | 'episode';
+type StreamPassportContentType = 'live' | 'movie' | 'episode';
 
 export interface StreamPassportKey {
     playlistId: string;

@@ -95,11 +95,20 @@ test('@live-backup @electron the backup stream lab plays a live channel from ano
         // The channel under the player is still the one that was tuned.
         await expect(page.locator('app-live-epg-panel')).toContainText(CHANNEL);
 
+        await chip.click();
+        // Stream passport: both sources started once, and after half a
+        // minute of playback the copy's row names the picture it delivered.
+        await expect(
+            page.getByTestId('live-source-main').locator('.live-source__starts')
+        ).toBeVisible();
+        await expect(copy.locator('.live-source__starts')).toBeVisible();
+        await expect(copy.locator('.live-source__tag')).toHaveText(/^\d+p/, {
+            timeout: 60_000,
+        });
         const backToOwn = page.waitForRequest(
             (sent) => /127\.0\.0\.1.*\/live\//.test(sent.url()),
             { timeout: 30_000 }
         );
-        await chip.click();
         await page.getByTestId('live-source-main').click();
         await backToOwn;
         await expect(chip).toHaveText(/2/);

@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Keine andere Quelle lief. Geprüfte Quellen: {{count}}",
             "AUTO": "Funktionierende Quelle automatisch finden",
             "AUTO_HINT": "Bei einem Streamfehler werden die Kopien probiert, die sicher derselbe Sender sind.",
-            "SEARCHING": "Quelle {{index}} von {{total}} wird probiert"
+            "SEARCHING": "Quelle {{index}} von {{total}} wird probiert",
+            "STARTS": "{{held}} von {{total}} Starts stabil",
+            "START_TIME": "startet in {{seconds}} s",
+            "PRIORITY": "Suche probiert zuerst",
+            "PRIORITY_STABLE": "Am stabilsten",
+            "PRIORITY_PICTURE": "Bestes Bild",
+            "PRIORITY_FAST": "Schnellster Start",
+            "SWITCHED": "Spielt jetzt von {{source}}",
+            "SWITCHED_PICTURE": "Spielt jetzt von {{source}}: {{now}} statt {{before}}"
         }
     },
     "INFORMATION": "Information",

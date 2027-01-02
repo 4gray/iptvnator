@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "حتى مصدر آخر ما خدم. المصادر اللي تجرّبو: {{count}}",
             "AUTO": "قلّب على مصدر خدام بوحدو",
             "AUTO_HINT": "ملي كيطيح البث كيجرّب النسخ اللي هي نفس القناة بالتأكيد.",
-            "SEARCHING": "كنجرّب المصدر {{index}} من {{total}}"
+            "SEARCHING": "كنجرّب المصدر {{index}} من {{total}}",
+            "STARTS": "{{held}} من {{total}} ديال التشغيلات مستقرة",
+            "START_TIME": "كيبدا ف {{seconds}} ث",
+            "PRIORITY": "البحث كيجرب اللول",
+            "PRIORITY_STABLE": "الأكثر استقرار",
+            "PRIORITY_PICTURE": "أحسن صورة",
+            "PRIORITY_FAST": "الأسرع فالبدية",
+            "SWITCHED": "دابا كيتشغل من {{source}}",
+            "SWITCHED_PICTURE": "دابا كيتشغل من {{source}}: {{now}} فبلاصة {{before}}"
         }
     },
     "INFORMATION": "معلومات",

@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "其他来源均无法播放。已尝试的来源数：{{count}}",
             "AUTO": "自动查找可用的来源",
             "AUTO_HINT": "播放失败时，尝试确定为同一频道的副本。",
-            "SEARCHING": "正在尝试第 {{index}} 个来源，共 {{total}} 个"
+            "SEARCHING": "正在尝试第 {{index}} 个来源，共 {{total}} 个",
+            "STARTS": "{{total}} 次启动中 {{held}} 次稳定",
+            "START_TIME": "{{seconds}} 秒内开始",
+            "PRIORITY": "搜索优先尝试",
+            "PRIORITY_STABLE": "最稳定",
+            "PRIORITY_PICTURE": "画质最佳",
+            "PRIORITY_FAST": "启动最快",
+            "SWITCHED": "正在从 {{source}} 播放",
+            "SWITCHED_PICTURE": "正在从 {{source}} 播放:{{now}},原为 {{before}}"
         }
     },
     "INFORMATION": "信息",

@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Nenhuma outra fonte funcionou. Fontes experimentadas: {{count}}",
             "AUTO": "Encontrar automaticamente uma fonte que funcione",
             "AUTO_HINT": "Quando a emissão falha, experimenta as cópias que são de certeza o mesmo canal.",
-            "SEARCHING": "A experimentar a fonte {{index}} de {{total}}"
+            "SEARCHING": "A experimentar a fonte {{index}} de {{total}}",
+            "STARTS": "{{held}} de {{total}} arranques estáveis",
+            "START_TIME": "arranca em {{seconds}} s",
+            "PRIORITY": "A pesquisa tenta primeiro",
+            "PRIORITY_STABLE": "Mais estável",
+            "PRIORITY_PICTURE": "Melhor imagem",
+            "PRIORITY_FAST": "Arranque mais rápido",
+            "SWITCHED": "A reproduzir de {{source}}",
+            "SWITCHED_PICTURE": "A reproduzir de {{source}}: {{now}} em vez de {{before}}"
         }
     },
     "INFORMATION": "Informação",

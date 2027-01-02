@@ -14,38 +14,49 @@ const finite = (value: number | null | undefined): number | null =>
         ? value
         : null;
 
-/** The facts a passport keeps, or null when the engine knows none. */
-export function readStreamFacts(
-    controller: PlayerController
-): StreamPassportFacts | null {
-    let stats: PlayerStreamStats | null = null;
+/** A stats read is diagnostic only and must never break playback. */
+function sampleStats(controller: PlayerController): Partial<PlayerStreamStats> {
     try {
-        stats = controller.streamStats?.sample() ?? null;
+        return controller.streamStats?.sample() ?? {};
     } catch {
-        // A stats read is diagnostic only and must never break playback.
+        return {};
     }
+}
+
+function audioLanguages(controller: PlayerController): string[] {
     const languages = controller
         .state()
         .audioTracks.map((track) => track.language?.trim().toLowerCase())
         .filter((language): language is string => !!language);
-    const audio = finite(stats?.audioBitrateBps);
-    const video = finite(stats?.videoBitrateBps);
+    return [...new Set(languages)];
+}
+
+function bitrate(stats: Partial<PlayerStreamStats>): number | null {
+    const video = finite(stats.videoBitrateBps);
+    const tracks = video ? video + (finite(stats.audioBitrateBps) ?? 0) : null;
+    return finite(stats.streamBitrateBps) ?? tracks;
+}
+
+/** The facts a passport keeps, or null when the engine knows none. */
+export function readStreamFacts(
+    controller: PlayerController
+): StreamPassportFacts | null {
+    const stats = sampleStats(controller);
     const facts: StreamPassportFacts = {
-        width: finite(stats?.width),
-        height: finite(stats?.height),
-        fps: finite(stats?.fps) ?? finite(stats?.nominalFps),
-        videoCodec: stats?.videoCodec || null,
-        audioCodec: stats?.audioCodec || null,
-        audioLanguages: [...new Set(languages)],
-        bitrateBps:
-            finite(stats?.streamBitrateBps) ??
-            (video ? video + (audio ?? 0) : null),
+        width: finite(stats.width),
+        height: finite(stats.height),
+        fps: finite(stats.fps) ?? finite(stats.nominalFps),
+        videoCodec: stats.videoCodec || null,
+        audioCodec: stats.audioCodec || null,
+        audioLanguages: audioLanguages(controller),
+        bitrateBps: bitrate(stats),
     };
-    const known =
-        facts.height ||
-        facts.videoCodec ||
-        facts.audioCodec ||
-        facts.bitrateBps;
+    const known = [
+        facts.height,
+        facts.videoCodec,
+        facts.audioCodec,
+        facts.bitrateBps,
+    ].some(Boolean);
     return known ? facts : null;
 }
 

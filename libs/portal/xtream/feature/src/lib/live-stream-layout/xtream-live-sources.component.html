@@ -80,6 +80,7 @@
                     (click)="choose(null)"
                 >
                     <span class="live-source__mark" aria-hidden="true"></span>
+                    @let ownPassport = own();
                     <span class="live-source__text">
                         <span class="live-source__name">{{
                             backup.ownName()
@@ -87,9 +88,38 @@
                         <span class="live-source__note">{{
                             'PORTALS.LIVE_BACKUP.MAIN' | translate
                         }}</span>
+                        @if (ownPassport.facts || ownPassport.starts) {
+                            <span class="live-source__passport">
+                                @if (ownPassport.facts) {
+                                    <span>{{ ownPassport.facts }}</span>
+                                }
+                                @if (ownPassport.starts; as starts) {
+                                    <span
+                                        class="live-source__starts"
+                                        [attr.data-tone]="starts.tone"
+                                        >{{
+                                            'PORTALS.LIVE_BACKUP.STARTS'
+                                                | translate: starts
+                                        }}</span
+                                    >
+                                    @if (starts.seconds) {
+                                        <span>{{
+                                            'PORTALS.LIVE_BACKUP.START_TIME'
+                                                | translate: starts
+                                        }}</span>
+                                    }
+                                }
+                            </span>
+                        }
                     </span>
+                    @if (ownPassport.picture) {
+                        <span class="live-source__tag">{{
+                            ownPassport.picture
+                        }}</span>
+                    }
                 </button>
-                @for (copy of copies; track key(copy)) {
+                @for (row of rows(); track key(row.copy)) {
+                    @let copy = row.copy;
                     @let playing = backup.activeKey() === key(copy);
                     <button
                         type="button"
@@ -126,11 +156,32 @@
                                     }}
                                 }
                             </span>
+                            @if (row.passport.facts || row.passport.starts) {
+                                <span class="live-source__passport">
+                                    @if (row.passport.facts) {
+                                        <span>{{ row.passport.facts }}</span>
+                                    }
+                                    @if (row.passport.starts; as starts) {
+                                        <span
+                                            class="live-source__starts"
+                                            [attr.data-tone]="starts.tone"
+                                            >{{
+                                                'PORTALS.LIVE_BACKUP.STARTS'
+                                                    | translate: starts
+                                            }}</span
+                                        >
+                                        @if (starts.seconds) {
+                                            <span>{{
+                                                'PORTALS.LIVE_BACKUP.START_TIME'
+                                                    | translate: starts
+                                            }}</span>
+                                        }
+                                    }
+                                </span>
+                            }
                         </span>
-                        @if (copy.quality) {
-                            <span class="live-source__tag">{{
-                                copy.quality
-                            }}</span>
+                        @if (row.passport.picture || copy.quality; as tag) {
+                            <span class="live-source__tag">{{ tag }}</span>
                         }
                     </button>
                 }
@@ -146,6 +197,31 @@
                     <mat-icon aria-hidden="true">travel_explore</mat-icon>
                     {{ 'PORTALS.LIVE_BACKUP.FIND_WORKING' | translate }}
                 </button>
+                <div class="live-sources__priority">
+                    <span id="live-sources-priority">{{
+                        'PORTALS.LIVE_BACKUP.PRIORITY' | translate
+                    }}</span>
+                    <div
+                        class="live-sources__segments"
+                        role="radiogroup"
+                        aria-labelledby="live-sources-priority"
+                    >
+                        @for (priority of priorities; track priority) {
+                            @let chosen = backup.priority() === priority;
+                            <button
+                                type="button"
+                                role="radio"
+                                class="live-sources__segment"
+                                data-test-id="live-sources-priority"
+                                [class.live-sources__segment--on]="chosen"
+                                [attr.aria-checked]="chosen"
+                                (click)="backup.setPriority(priority)"
+                            >
+                                {{ priorityLabels[priority] | translate }}
+                            </button>
+                        }
+                    </div>
+                </div>
                 <label class="live-sources__auto">
                     <span class="live-sources__auto-text">
                         <span>{{

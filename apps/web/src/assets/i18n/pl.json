@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Żadne inne źródło nie zadziałało. Sprawdzone źródła: {{count}}",
             "AUTO": "Automatycznie szukaj działającego źródła",
             "AUTO_HINT": "Gdy strumień zawiedzie, próbuje kopii, które na pewno są tym samym kanałem.",
-            "SEARCHING": "Sprawdzam źródło {{index}} z {{total}}"
+            "SEARCHING": "Sprawdzam źródło {{index}} z {{total}}",
+            "STARTS": "Udane starty: {{held}} z {{total}}",
+            "START_TIME": "start w {{seconds}} s",
+            "PRIORITY": "Wyszukiwanie najpierw próbuje",
+            "PRIORITY_STABLE": "Najstabilniejsze",
+            "PRIORITY_PICTURE": "Najlepszy obraz",
+            "PRIORITY_FAST": "Najszybszy start",
+            "SWITCHED": "Teraz odtwarzane z {{source}}",
+            "SWITCHED_PICTURE": "Teraz odtwarzane z {{source}}: {{now}} zamiast {{before}}"
         }
     },
     "INFORMATION": "Informacje",

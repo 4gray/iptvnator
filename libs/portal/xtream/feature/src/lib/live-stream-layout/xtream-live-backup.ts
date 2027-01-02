@@ -17,8 +17,15 @@ import type {
     LiveChannelCopy,
     PlaybackSourceSearchOffer,
     ResolvedPortalPlayback,
+    StreamPassportFacts,
+    StreamPassportPriority,
 } from '@iptvnator/shared/interfaces';
-import { liveSourceLabel, orderLiveCopies } from './xtream-live-backup-order';
+import { orderLiveCopies } from './stream-passport-rank';
+import { liveSourceLabel } from './xtream-live-backup-order';
+import {
+    livePassportKey,
+    XtreamStreamPassports,
+} from './xtream-stream-passports';
 
 type Playback = ResolvedPortalPlayback | null;
 
@@ -64,6 +71,7 @@ export class XtreamLiveBackup {
     });
     private readonly urls = inject(XtreamUrlService);
     private readonly lock = inject(ParentalLockService, { optional: true });
+    readonly passports = inject(XtreamStreamPassports);
     private readonly base = signal<Signal<Playback> | null>(null);
     /** Address of the tuned channel on its own source. */
     private readonly ownUrl = computed(() => this.base()?.()?.streamUrl);
@@ -108,6 +116,10 @@ export class XtreamLiveBackup {
     });
     /** Key of the copy being opened. */
     readonly pendingKey = signal('');
+    /** The copy a search found playing, for the message about the switch. */
+    readonly landedOn = signal<LiveChannelCopy | null>(null);
+    /** The playing channel on its own source. */
+    readonly ownChannel = computed(() => this.channel());
 
     private readonly searching = signal<CopySearch | null>(null);
     /** Original stream whose copies were all tried without one playing. */
@@ -139,12 +151,23 @@ export class XtreamLiveBackup {
               }
             : null;
     });
-    /** Look for a copy by itself when the stream fails. */
-    readonly autoSwitch = computed(
-        () =>
-            this.settings.resolvedLabs?.().liveBackupStreamOptions
-                ?.autoSwitch !== false
+    private readonly options = computed(
+        () => this.settings.resolvedLabs?.().liveBackupStreamOptions
     );
+    /** Look for a copy by itself when the stream fails. */
+    readonly autoSwitch = computed(() => this.options()?.autoSwitch !== false);
+    /** What a search tries first. */
+    readonly priority = computed<StreamPassportPriority>(
+        () => this.options()?.priority ?? 'stable'
+    );
+    /** The stream the player is on: its source and id, as stable text. */
+    private readonly playingKey = computed(() => {
+        const channel = this.channel();
+        const item = this.activeCopy()?.copy ?? channel;
+        return channel && item && this.ownUrl()
+            ? JSON.stringify([item.playlistId, item.xtreamId])
+            : '';
+    });
 
     constructor() {
         effect(() => {
@@ -167,17 +190,51 @@ export class XtreamLiveBackup {
                 }
             });
         });
+        // Every turn to another stream opens a new start in its passport.
+        effect(() => {
+            const key = this.playingKey();
+            this.ownUrl();
+            untracked(() => {
+                const [playlistId, xtreamId] = key ? JSON.parse(key) : [];
+                this.passports.begin(
+                    key ? livePassportKey(playlistId, xtreamId) : null
+                );
+            });
+        });
         inject(DestroyRef).onDestroy(() => this.clearWatchdog());
     }
 
+    /** The stored passport of a copy, or of the channel's own stream. */
+    passportOf(item: { playlistId: string; xtreamId: number } | null) {
+        return item
+            ? this.passports.of(livePassportKey(item.playlistId, item.xtreamId))
+            : undefined;
+    }
+
     setAutoSwitch(autoSwitch: boolean): void {
+        this.setOptions({ autoSwitch });
+    }
+
+    setPriority(priority: StreamPassportPriority): void {
+        this.setOptions({ priority });
+    }
+
+    private setOptions(
+        change: Partial<{
+            autoSwitch: boolean;
+            priority: StreamPassportPriority;
+        }>
+    ): void {
         const labs = this.settings.resolvedLabs?.();
         if (!labs) return;
-        // A save that fails must not leave the switch on an unsaved choice.
+        const liveBackupStreamOptions = {
+            autoSwitch: this.autoSwitch(),
+            priority: this.priority(),
+            ...change,
+        };
+        // A save that fails must not leave the control on an unsaved choice.
         void this.settings
-            .updateSettings({
-                labs: { ...labs, liveBackupStreamOptions: { autoSwitch } },
-            })
+            .updateSettings({ labs: { ...labs, liveBackupStreamOptions } })
             .catch(() => this.settings.updateSettings({ labs }))
             .catch(() => undefined);
     }
@@ -205,6 +262,7 @@ export class XtreamLiveBackup {
     onPlaybackFailed(): void {
         const baseUrl = this.ownUrl();
         if (!baseUrl) return;
+        this.passports.failed();
         const active = this.activeCopy();
         if (active) this.health.set(active.copy.playlistId, false);
         const search = this.searching();
@@ -224,9 +282,21 @@ export class XtreamLiveBackup {
 
     /** The player reports that the current stream plays. */
     onPlaybackStarted(): void {
+        this.passports.started();
         const active = this.activeCopy();
         if (active) this.health.set(active.copy.playlistId, true);
+        if (active && this.searching()) this.landedOn.set({ ...active.copy });
         if (active || !this.searching()) this.endSearch();
+    }
+
+    /** A stream that played broke off; the engine may bring it back. */
+    onStreamDropped(): void {
+        this.passports.dropped();
+    }
+
+    /** What the playing stream delivered, read after it played a while. */
+    onStreamFacts(facts: StreamPassportFacts): void {
+        this.passports.facts(facts);
     }
 
     private async tryNext(
@@ -240,7 +310,9 @@ export class XtreamLiveBackup {
                     !this.tried.has(liveCopyKey(copy)) &&
                     (!reliableOnly || copy.match === 'reliable')
             ),
-            this.health
+            this.health,
+            (copy) => this.passportOf(copy),
+            this.priority()
         );
         const next = candidates[0];
         if (!next) {
@@ -352,6 +424,11 @@ export class XtreamLiveBackup {
             })),
             ownName: liveSourceLabel(own?.name ?? own?.title ?? ''),
         });
+        void this.passports.load(
+            [channel, ...this.copies()].map((item) =>
+                livePassportKey(item.playlistId, item.xtreamId)
+            )
+        );
         const active = this.active();
         if (
             active &&

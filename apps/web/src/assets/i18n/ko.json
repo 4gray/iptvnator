@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "다른 소스 중 재생된 것이 없습니다. 시도한 소스 수: {{count}}",
             "AUTO": "작동하는 소스 자동으로 찾기",
             "AUTO_HINT": "스트림이 끊기면 확실히 같은 채널인 사본을 시도합니다.",
-            "SEARCHING": "소스 {{index}}/{{total}} 시도 중"
+            "SEARCHING": "소스 {{index}}/{{total}} 시도 중",
+            "STARTS": "시작 {{total}}회 중 {{held}}회 안정",
+            "START_TIME": "{{seconds}}초 만에 시작",
+            "PRIORITY": "검색 시 먼저 시도",
+            "PRIORITY_STABLE": "가장 안정적",
+            "PRIORITY_PICTURE": "최고 화질",
+            "PRIORITY_FAST": "가장 빠른 시작",
+            "SWITCHED": "{{source}}에서 재생 중",
+            "SWITCHED_PICTURE": "{{source}}에서 재생 중: {{before}} 대신 {{now}}"
         }
     },
     "INFORMATION": "정보",

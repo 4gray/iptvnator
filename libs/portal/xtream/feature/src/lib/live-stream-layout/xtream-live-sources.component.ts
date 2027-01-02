@@ -6,15 +6,41 @@ import {
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { LiveChannelCopy } from '@iptvnator/shared/interfaces';
+import { NotificationService } from '@iptvnator/services';
+import {
+    STREAM_PASSPORT_PRIORITIES,
+    type LiveChannelCopy,
+    type StreamPassport,
+    type StreamPassportPriority,
+} from '@iptvnator/shared/interfaces';
+import {
+    passportFactLabels,
+    passportPictureLabel,
+    passportStartsSummary,
+} from './stream-passport-rank';
 import { liveCopyKey, XtreamLiveBackup } from './xtream-live-backup';
+
+/** What a source row shows of its stream passport. */
+function describePassport(passport: StreamPassport | undefined) {
+    const [picture, ...rest] = passport?.facts?.height
+        ? passportFactLabels(passport.facts)
+        : ['', ...passportFactLabels(passport?.facts)];
+    return {
+        picture,
+        facts: rest.join(' · '),
+        starts: passportStartsSummary(passport),
+    };
+}
 
 /**
  * Backup stream lab: the button under the live player and its panel with
@@ -36,8 +62,52 @@ import { liveCopyKey, XtreamLiveBackup } from './xtream-live-backup';
 })
 export class XtreamLiveSourcesComponent {
     readonly backup = inject(XtreamLiveBackup);
+    private readonly notifications = inject(NotificationService);
     readonly key = liveCopyKey;
     readonly isOpen = signal(false);
+    readonly priorities = STREAM_PASSPORT_PRIORITIES;
+    readonly priorityLabels: Record<StreamPassportPriority, string> = {
+        stable: 'PORTALS.LIVE_BACKUP.PRIORITY_STABLE',
+        picture: 'PORTALS.LIVE_BACKUP.PRIORITY_PICTURE',
+        fast: 'PORTALS.LIVE_BACKUP.PRIORITY_FAST',
+    };
+    /** The channel's own stream, then its copies, each with its passport. */
+    readonly own = computed(() =>
+        describePassport(this.backup.passportOf(this.backup.ownChannel()))
+    );
+    readonly rows = computed(() =>
+        this.backup.copies().map((copy) => ({
+            copy,
+            passport: describePassport(this.backup.passportOf(copy)),
+        }))
+    );
+
+    constructor() {
+        // A search that landed on a copy says where, and what the picture
+        // is now when both passports know it.
+        effect(() => {
+            const copy = this.backup.landedOn();
+            if (copy) untracked(() => this.announce(copy));
+        });
+    }
+
+    private announce(copy: LiveChannelCopy): void {
+        const backup = this.backup;
+        const now = passportPictureLabel(backup.passportOf(copy)?.facts);
+        const before = passportPictureLabel(
+            backup.passportOf(backup.ownChannel())?.facts
+        );
+        const source = copy.playlistName;
+        if (now && before && now !== before) {
+            this.notifications.info('PORTALS.LIVE_BACKUP.SWITCHED_PICTURE', {
+                source,
+                now,
+                before,
+            });
+        } else {
+            this.notifications.info('PORTALS.LIVE_BACKUP.SWITCHED', { source });
+        }
+    }
 
     /**
      * Below the button, right edges aligned: the button sits under the video

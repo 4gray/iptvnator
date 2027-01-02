@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Başka hiçbir kaynak oynamadı. Denenen kaynak sayısı: {{count}}",
             "AUTO": "Çalışan kaynağı otomatik bul",
             "AUTO_HINT": "Yayın kesildiğinde kesinlikle aynı kanal olan kopyaları dener.",
-            "SEARCHING": "Kaynak {{index}}/{{total}} deneniyor"
+            "SEARCHING": "Kaynak {{index}}/{{total}} deneniyor",
+            "STARTS": "{{total}} başlatmadan {{held}} tanesi sorunsuz",
+            "START_TIME": "{{seconds}} sn içinde başlıyor",
+            "PRIORITY": "Arama önce şunu dener",
+            "PRIORITY_STABLE": "En kararlı",
+            "PRIORITY_PICTURE": "En iyi görüntü",
+            "PRIORITY_FAST": "En hızlı başlangıç",
+            "SWITCHED": "Şimdi {{source}} kaynağından oynatılıyor",
+            "SWITCHED_PICTURE": "Şimdi {{source}} kaynağından oynatılıyor: {{before}} yerine {{now}}"
         }
     },
     "INFORMATION": "Bilgi",

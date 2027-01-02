@@ -9,16 +9,23 @@ Shared database library for IPTVnator providing Drizzle ORM schema and connectio
 import { getDatabase, initDatabase } from '@iptvnator/shared/database';
 
 // Schema and types
-import { content, categories, playlists, type Content } from '@iptvnator/shared/database';
+import {
+    content,
+    categories,
+    playlists,
+    type Content,
+} from '@iptvnator/shared/database';
 ```
 
 ## Exports
 
 ### Schema (`schema.ts`)
+
 - **Tables**: `playlists`, `categories`, `content`, `recentlyViewed`, `favorites`
 - **Types**: `Playlist`, `Category`, `Content`, `RecentlyViewed`, `Favorite` (and `New*` variants)
 
 ### Connection (`connection.ts`)
+
 - `getDatabase(options?)` and `initDatabase(options?)` share one connection.
   The first call opens it for reading and writing by default. Pass
   `{ readonly: true }` on that first call for read-only access. Later calls
@@ -41,6 +48,7 @@ built-in functions. Changes to the index expression must rebuild the versioned
 index so previously indexed rows use the new rules.
 
 ### Connection observer (`connection-observer.ts`)
+
 - `setDatabaseConnectionObserver(observer | null)` - Called by `initDatabase` with each connection it opens, before any statement runs on it. The Electron main process registers one only with `IPTVNATOR_PERF_CAPTURE=1`, to count main-thread SQL statements. The module has no runtime dependencies and is also importable as `@iptvnator/shared/database/connection-observer`.
 
 ## Activity-sync storage
@@ -189,6 +197,12 @@ EPG metadata reads preserve recorded provenance: missing `detected_epg_urls`
 decodes as an empty detected set, never as the enabled `epg_urls` list. Legacy
 enabled guides remain stored and usable with unknown origin through full reads,
 metadata projections and subsequent writes.
+
+Stream passports live in `stream_passports` (`src/lib/stream-passports-table.ts`,
+0.27): a new table created by `CREATE TABLE IF NOT EXISTS`, keyed by source,
+content type and provider item id, with a foreign key to `playlists` that
+deletes its rows with the source. An upgrade only adds the empty table; an
+older build opened on the database ignores it.
 
 Users may skip releases. The application must apply every required migration in
 dependency order when opening an older database, preserving user data without

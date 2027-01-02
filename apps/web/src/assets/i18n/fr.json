@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Aucune autre source n'a fonctionné. Sources essayées : {{count}}",
             "AUTO": "Trouver automatiquement une source qui fonctionne",
             "AUTO_HINT": "Quand le flux échoue, essaie les copies qui sont à coup sûr la même chaîne.",
-            "SEARCHING": "Essai de la source {{index}} sur {{total}}"
+            "SEARCHING": "Essai de la source {{index}} sur {{total}}",
+            "STARTS": "{{held}} démarrages réussis sur {{total}}",
+            "START_TIME": "démarre en {{seconds}} s",
+            "PRIORITY": "La recherche essaie d'abord",
+            "PRIORITY_STABLE": "Le plus stable",
+            "PRIORITY_PICTURE": "Meilleure image",
+            "PRIORITY_FAST": "Démarrage le plus rapide",
+            "SWITCHED": "Lecture depuis {{source}}",
+            "SWITCHED_PICTURE": "Lecture depuis {{source}} : {{now}} au lieu de {{before}}"
         }
     },
     "INFORMATION": "Information",

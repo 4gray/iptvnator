@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "Geen andere bron speelde af. Geprobeerde bronnen: {{count}}",
             "AUTO": "Automatisch een werkende bron zoeken",
             "AUTO_HINT": "Als de stream uitvalt, worden de kopieën geprobeerd die zeker hetzelfde kanaal zijn.",
-            "SEARCHING": "Bron {{index}} van {{total}} wordt geprobeerd"
+            "SEARCHING": "Bron {{index}} van {{total}} wordt geprobeerd",
+            "STARTS": "{{held}} van {{total}} starts stabiel",
+            "START_TIME": "start in {{seconds}} s",
+            "PRIORITY": "Zoeken probeert eerst",
+            "PRIORITY_STABLE": "Meest stabiel",
+            "PRIORITY_PICTURE": "Beste beeld",
+            "PRIORITY_FAST": "Snelste start",
+            "SWITCHED": "Speelt nu af van {{source}}",
+            "SWITCHED_PICTURE": "Speelt nu af van {{source}}: {{now}} in plaats van {{before}}"
         }
     },
     "INFORMATION": "Informatie",

@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "No other source played. Sources tried: {{count}}",
             "AUTO": "Find a working source automatically",
             "AUTO_HINT": "When the stream fails, tries the copies that are surely the same channel.",
-            "SEARCHING": "Trying source {{index}} of {{total}}"
+            "SEARCHING": "Trying source {{index}} of {{total}}",
+            "STARTS": "{{held}} of {{total}} starts held",
+            "START_TIME": "starts in {{seconds}} s",
+            "PRIORITY": "Search tries first",
+            "PRIORITY_STABLE": "Most stable",
+            "PRIORITY_PICTURE": "Best picture",
+            "PRIORITY_FAST": "Fastest start",
+            "SWITCHED": "Now playing from {{source}}",
+            "SWITCHED_PICTURE": "Now playing from {{source}}: {{now}} instead of {{before}}"
         }
     },
     "INFORMATION": "Information",

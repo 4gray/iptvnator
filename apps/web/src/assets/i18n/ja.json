@@ -2243,7 +2243,15 @@
             "NONE_PLAYED": "他のソースはどれも再生できませんでした。試したソース数: {{count}}",
             "AUTO": "再生できるソースを自動で探す",
             "AUTO_HINT": "ストリームが止まったとき、確実に同じチャンネルのコピーを試します。",
-            "SEARCHING": "ソース {{index}}/{{total}} を試しています"
+            "SEARCHING": "ソース {{index}}/{{total}} を試しています",
+            "STARTS": "起動 {{total}} 回中 {{held}} 回安定",
+            "START_TIME": "{{seconds}} 秒で開始",
+            "PRIORITY": "検索で最初に試すもの",
+            "PRIORITY_STABLE": "安定性優先",
+            "PRIORITY_PICTURE": "画質優先",
+            "PRIORITY_FAST": "起動の速さ優先",
+            "SWITCHED": "{{source}} から再生中",
+            "SWITCHED_PICTURE": "{{source}} から再生中: {{before}} から {{now}} に変更"
         }
     },
     "INFORMATION": "情報",
