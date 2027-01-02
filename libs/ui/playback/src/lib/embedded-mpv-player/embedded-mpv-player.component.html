@@ -48,16 +48,40 @@
                 <p [class.embedded-mpv-player__http-error]="httpError()">
                     {{ statusLabel() }}
                 </p>
-                <button
-                    mat-flat-button
-                    class="embedded-mpv-player__retry"
-                    type="button"
-                    [disabled]="!retryEnabled()"
-                    (click)="retry()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
-                </button>
+                <div class="embedded-mpv-player__recovery-actions">
+                    <button
+                        mat-flat-button
+                        class="embedded-mpv-player__retry"
+                        type="button"
+                        [disabled]="!retryEnabled()"
+                        (click)="retry()"
+                    >
+                        <mat-icon>refresh</mat-icon>
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.RETRY' | translate
+                        }}</span>
+                    </button>
+                    @if (
+                        isErrored() && !isReconnecting() && revealSourceList()
+                    ) {
+                        <button
+                            mat-flat-button
+                            type="button"
+                            class="embedded-mpv-player__sources"
+                            [matTooltip]="
+                                'PORTALS.MULTI_SOURCE.WHERE_TO_WATCH'
+                                    | translate
+                            "
+                            (click)="tryAnotherSource()"
+                        >
+                            <mat-icon>arrow_downward</mat-icon>
+                            <span>{{
+                                'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
+                                    | translate
+                            }}</span>
+                        </button>
+                    }
+                </div>
             </div>
         } @else if (isLoading() && !stalled()) {
             <div

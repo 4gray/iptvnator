@@ -15,6 +15,7 @@ import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller'
     template: `
         <app-embedded-mpv-player
             [playback]="playback"
+            [revealSourceList]="revealSourceList()"
             [seriesNavigation]="seriesNavigation"
             (playbackEnded)="endedCount = endedCount + 1"
             (previousEpisodeRequested)="previousCount = previousCount + 1"
@@ -23,6 +24,7 @@ import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller'
     `,
 })
 class EmbeddedMpvPlayerHostComponent {
+    readonly revealSourceList = signal<(() => void) | undefined>(undefined);
     playback: ResolvedPortalPlayback = {
         streamUrl: 'https://example.test/series/1002.mp4',
         title: 'Episode 2',
@@ -574,6 +576,52 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             fixture.debugElement.query(By.css('.embedded-mpv-player__time'))
                 .nativeElement.textContent
         ).toContain('0:30');
+    });
+
+    it('offers the movie list beside Retry only while an alternative is available on error', () => {
+        const host = fixture.componentInstance;
+        host.playback = {
+            ...host.playback,
+            contentInfo: {
+                playlistId: 'playlist-1',
+                contentXtreamId: 1002,
+                contentType: 'vod',
+            },
+            isLive: false,
+        };
+        fixture.detectChanges();
+        const action = () =>
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLButtonElement>('.embedded-mpv-player__sources');
+        configureReadyController({ status: 'error', error: 'HTTP 401' });
+        expect(action()).toBeNull();
+        const reveal = vi.fn();
+        host.revealSourceList.set(reveal);
+        fixture.detectChanges();
+        const retry = vi.spyOn(controller, 'retry');
+        expect(player.revealSourceList()).toBe(reveal);
+        expect(player.isErrored()).toBe(true);
+        expect(action()?.textContent).toContain('TRY_ANOTHER_SOURCE');
+        action()?.click();
+        expect(reveal).toHaveBeenCalledOnce();
+        expect(retry).not.toHaveBeenCalled();
+        configureReadyController({ status: 'loading' });
+        expect(action()).toBeNull();
+        configureReadyController({
+            status: 'error',
+            reconnect: {
+                attempt: 1,
+                maxAttempts: 6,
+                nextAttemptAt: '2026-06-06T12:00:52Z',
+            },
+        });
+        expect(action()).toBeNull();
+        configureReadyController({ status: 'error', error: 'loading failed' });
+        expect(action()).toBeTruthy();
+        host.revealSourceList.set(undefined);
+        fixture.detectChanges();
+        expect(action()).toBeNull();
     });
 
     it('explains the HTTP error for the current attempt and clears it on retry', () => {

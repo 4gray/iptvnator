@@ -127,6 +127,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly multiviewLayoutRequested = output<MultiviewLayout>();
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
+    readonly revealSourceList = input<() => void>();
     readonly liveSubtitlesOff = model(false);
     readonly showCaptions = input(true);
     readonly recordingFolder = input('');
@@ -1090,6 +1091,14 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     retry(): void {
         if (!this.retryEnabled()) return;
         this.controller.retry();
+    }
+
+    async tryAnotherSource(): Promise<void> {
+        if (this.isFullscreen()) {
+            await this.toggleFullscreen();
+            if (document.fullscreenElement) return;
+        }
+        this.revealSourceList()?.();
     }
 
     // These helpers run inside the template's reactive context, so the

@@ -53,6 +53,8 @@ export interface PlaybackPositionUpdate {
      * undefined by an engine that cannot tell.
      */
     readonly playing?: boolean;
+    /** An engine failure ends playback even if the player stays mounted for Retry. */
+    readonly playbackFailed?: true;
 }
 
 /** A short cut can start below a requested offset it can never reach. */

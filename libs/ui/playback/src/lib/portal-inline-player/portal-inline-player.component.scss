@@ -389,6 +389,18 @@
     .player-shell__viewport {
         min-height: 220px;
     }
+
+    // When both recovery actions are present, they and the transport
+    // must fit even when the categories panel leaves very little width.
+    .player-shell__viewport:has(.embedded-mpv-player__sources) {
+        min-height: 380px;
+    }
+}
+
+@container inline-player (max-width: 360px) {
+    .player-shell__viewport:has(.embedded-mpv-player__sources) {
+        min-height: 460px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

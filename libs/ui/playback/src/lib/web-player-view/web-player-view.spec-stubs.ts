@@ -135,6 +135,7 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly multiviewAddRequested = output<void>();
     readonly multiviewLayoutRequested = output<MultiviewLayout>();
     readonly retryEnabled = input(true);
+    readonly revealSourceList = input<() => void>();
     readonly initialVolumeOverride = input<number | null>(null);
     readonly support = signal<EmbeddedMpvSupport | null>(null);
     readonly stalled = signal(false);
