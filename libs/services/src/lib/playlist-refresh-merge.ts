@@ -45,10 +45,14 @@ export function refreshedFavoriteMoves(merged: Playlist): M3uFavoriteMove[] {
 }
 
 /** Favorites and history follow a channel whose address the provider changed. */
-function carryChannelActivity(current: Playlist, updated: Playlist) {
+function carryChannelActivity(
+    current: Playlist | undefined,
+    updated: Playlist
+) {
+    const moves: M3uFavoriteMove[] = [];
+    if (!current) return { moves };
     const { favorites, recentlyViewed } = current;
     const after = updated.playlist?.items;
-    const moves: M3uFavoriteMove[] = [];
     if (!after?.length) return { favorites, recentlyViewed, moves };
     // History entries carry their own title and group, so they can move
     // even when the saved channel list is empty.
@@ -90,9 +94,10 @@ export function mergeRefreshedPlaylist(
             updatedPlaylist.disabledEpgUrls ?? currentPlaylist?.disabledEpgUrls,
     });
 
-    const { moves, ...activity } = currentPlaylist
-        ? carryChannelActivity(currentPlaylist, updatedPlaylist)
-        : { moves: [] };
+    const { moves, ...activity } = carryChannelActivity(
+        currentPlaylist,
+        updatedPlaylist
+    );
     const merged = {
         ...currentPlaylist,
         ...updatedPlaylist,
@@ -112,10 +117,10 @@ export function mergeRefreshedPlaylist(
                       currentPlaylist,
                       updatedPlaylist
                   ),
-                  ...activity,
                   position: currentPlaylist.position,
               }
             : {}),
+        ...activity,
         ...(autoImportEpg !== undefined ? { autoImportEpg } : {}),
         epgUrls: epgSourceState.epgUrls,
         detectedEpgUrls: epgSourceState.detectedEpgUrls,
@@ -132,7 +137,7 @@ export function mergeRefreshedPlaylist(
           })
         : merged;
     const result = inheritSourceRowSnapshot(currentPlaylist, accepted);
-    if (moves.length) favoriteMoves.set(result, moves);
+    favoriteMoves.set(result, moves);
     return result;
 }
 

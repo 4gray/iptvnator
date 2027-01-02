@@ -31,6 +31,7 @@ import {
 import { DBMode, NgxIndexedDBService } from 'ngx-indexed-db';
 import {
     combineLatest,
+    concatMap,
     defer,
     firstValueFrom,
     from,
@@ -806,7 +807,11 @@ export class PlaylistsService {
         );
     }
 
-    /** After the refresh is saved; a failure here never fails the refresh. */
+    /**
+     * After the refresh is saved and its write queue slot is released: the
+     * receiver may wait on a write to the same playlist, so reporting inside
+     * the slot could deadlock. A failure here never fails the refresh.
+     */
     private async reportFavoriteMoves(merged: Playlist): Promise<void> {
         const { refreshedFavoriteMoves } =
             await import('./playlist-refresh-merge');
@@ -831,8 +836,7 @@ export class PlaylistsService {
                     playlistId,
                     updatedPlaylist
                 );
-                await this.reportFavoriteMoves(saved);
-                return saved;
+                return { saved, merged: saved };
             }
 
             const currentPlaylist = await firstValueFrom(
@@ -849,9 +853,13 @@ export class PlaylistsService {
                 mergedPlaylist,
                 operationId
             )) as Playlist;
-            await this.reportFavoriteMoves(mergedPlaylist);
-            return saved;
-        });
+            return { saved, merged: mergedPlaylist };
+        }).pipe(
+            concatMap(async ({ saved, merged }) => {
+                await this.reportFavoriteMoves(merged);
+                return saved;
+            })
+        );
     }
 
     getPlaylistById(id: string, operationId?: string) {
@@ -1356,11 +1364,19 @@ export class PlaylistsService {
 
                     const saved =
                         await this.persistPlaylistMutation(nextPlaylist);
-                    await this.reportFavoriteMoves(nextPlaylist);
-                    return (
-                        this.usesDocumentStore ? saved : nextPlaylist
-                    ) as Playlist;
-                })
+                    return {
+                        merged: nextPlaylist,
+                        saved: (this.usesDocumentStore
+                            ? saved
+                            : nextPlaylist) as Playlist,
+                    };
+                }).pipe(
+                    concatMap(async (row) => {
+                        if (!row) return null;
+                        await this.reportFavoriteMoves(row.merged);
+                        return row.saved;
+                    })
+                )
             )
         ).pipe(
             map((rows) => rows.filter((row): row is Playlist => row !== null))

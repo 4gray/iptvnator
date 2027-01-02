@@ -72,4 +72,30 @@ describe('M3U favorite addresses moved by a refresh', () => {
             ]);
         }
     );
+
+    it.each(['single', 'batch'] as const)(
+        'lets the receiver of a %s refresh write to the same playlist',
+        async (mode) => {
+            const nested: unknown[] = [];
+            const moved = jest.fn(async () => {
+                nested.push(
+                    await firstValueFrom(
+                        service.updatePlaylist('source', refreshed('new'))
+                    )
+                );
+            });
+            const { service, refreshed } = open(moved);
+
+            await (mode === 'single'
+                ? firstValueFrom(
+                      service.updatePlaylist('source', refreshed('new'))
+                  )
+                : firstValueFrom(
+                      service.updateManyPlaylists([refreshed('new')])
+                  ));
+
+            expect(nested).toHaveLength(1);
+        },
+        2000
+    );
 });
