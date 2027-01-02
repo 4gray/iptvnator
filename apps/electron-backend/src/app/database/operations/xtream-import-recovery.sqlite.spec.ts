@@ -35,7 +35,7 @@ describe('Xtream import persistence with real SQLite', () => {
             const db = drizzle(sqlite, { schema });
             const marker = 'xtream-import-status:p:live';
             const categories = [{ category_id: '1', category_name: 'Synthetic category' }];
-            const streams = Array.from({ length: 10000 }, (_, i) => ({
+            const streams = Array.from({ length: 20000 }, (_, i) => ({
                 category_id: '1', stream_id: i + 1, name: 'Synthetic item ' + i
             }));
         `;
@@ -64,7 +64,7 @@ describe('Xtream import persistence with real SQLite', () => {
             db.insert(schema.playlists).values({ id: 'p', name: 'Synthetic source', type: 'xtream' }).run();
             await saveCategories(db, 'p', categories, 'live');
             await saveContent(db, 'p', streams, 'live', {
-                onProgress(progress) { if (progress.current === 5000) process.exit(0); }
+                onProgress(progress) { if (progress.current === 10000) process.exit(0); }
             });
             throw new Error('The fixture did not exit after the first commit.');
         `);
@@ -82,8 +82,8 @@ describe('Xtream import persistence with real SQLite', () => {
         );
         expect(result).toEqual({
             status: 'importing',
-            before: 5000,
-            after: 10000,
+            before: 10000,
+            after: 20000,
         });
     });
 

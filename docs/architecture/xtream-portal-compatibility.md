@@ -120,7 +120,7 @@ early because rows exist:
   metadata stay attached. A row whose title changed loses the resolved
   metadata, as it did when the row was replaced. An item that moved to
   another category is a new row.
-- Up to 5,000 removed, changed and added rows of a type are read and written
+- Up to 10,000 removed, changed and added rows of a type are read and written
   in one transaction: a reader sees the old list or the new one and a failure
   leaves the old one. A larger difference is written in several commits with
   a cancellation checkpoint between them; the type's `importing` status
