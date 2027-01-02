@@ -121,9 +121,12 @@ test('@playback @electron @window fills the app window and keeps the window butt
             await clickMenuItem();
             await page.keyboard.press('F11');
             await expect.poll(isFullScreen, { timeout: 10_000 }).toBe(true);
-            await expect(page.locator('app-window-controls')).toHaveClass(
-                /is-hidden/
-            );
+            // macOS keeps its native buttons instead of these.
+            if (process.platform !== 'darwin') {
+                await expect(page.locator('app-window-controls')).toHaveClass(
+                    /is-hidden/
+                );
+            }
             await expect(view).toHaveClass(/web-player-view--fill-window/);
             await page.keyboard.press('F11');
             await expect.poll(isFullScreen, { timeout: 10_000 }).toBe(false);
