@@ -1119,8 +1119,11 @@ mini player and browsers without the popover API do not either.
 - The dock button (`data-test-id="player-fill-window"`), `T` and the desktop
   app's View menu (`FILL_WINDOW_REQUEST_EVENT`) toggle it.
   Escape leaves it after popovers, the Up next card and the skip offer. Entering
-  fullscreen leaves it first, because browsers refuse fullscreen for an open
-  popover. A playback error panel and the player's teardown end it too.
+  the player's own fullscreen leaves it first, because browsers refuse
+  fullscreen for an open popover. Fullscreen of the app window (F11, View menu)
+  keeps the larger window filled; leaving it ends the mode
+  (`onWindowStateChange`). A playback error panel and the player's teardown end
+  it too.
 - The media title shows and the cursor auto-hides, as in fullscreen. The
   fullscreen channel and episode panels stay fullscreen-only, and the programme
   guide does not open underneath (`player-fills-window` on the root element).

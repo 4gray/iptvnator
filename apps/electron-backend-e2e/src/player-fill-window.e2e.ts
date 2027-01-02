@@ -110,6 +110,25 @@ test('@playback @electron @window fills the app window and keeps the window butt
         await clickMenuItem();
         await expect(view).not.toHaveClass(/web-player-view--fill-window/);
         await expect(view).toBeVisible();
+
+        // F11 enlarges the filled window; leaving it brings the page back.
+        // xvfb on Linux CI has no window manager to report fullscreen.
+        if (!(process.platform === 'linux' && process.env['CI'])) {
+            const isFullScreen = () =>
+                app.electronApp.evaluate(({ BrowserWindow }) =>
+                    BrowserWindow.getAllWindows()[0].isFullScreen()
+                );
+            await clickMenuItem();
+            await page.keyboard.press('F11');
+            await expect.poll(isFullScreen, { timeout: 10_000 }).toBe(true);
+            await expect(page.locator('app-window-controls')).toHaveClass(
+                /is-hidden/
+            );
+            await expect(view).toHaveClass(/web-player-view--fill-window/);
+            await page.keyboard.press('F11');
+            await expect.poll(isFullScreen, { timeout: 10_000 }).toBe(false);
+            await expect(view).not.toHaveClass(/web-player-view--fill-window/);
+        }
     } finally {
         await closeElectronApp(app);
     }

@@ -46,6 +46,7 @@ describe('PlayerFillWindow', () => {
     afterEach(() => {
         fixture?.destroy();
         popover.restore();
+        vi.unstubAllGlobals();
     });
 
     it('lifts the player over the page and puts it back', () => {
@@ -111,5 +112,61 @@ describe('PlayerFillWindow', () => {
         fillWindow.enter();
         expect(fillWindow.active()).toBe(false);
         expect(host.hasAttribute('popover')).toBe(false);
+    });
+
+    describe('when the app window itself is in fullscreen (F11)', () => {
+        type WindowState = { isMaximized: boolean; isFullScreen: boolean };
+        const windowed = { isMaximized: false, isFullScreen: false };
+        const fullScreen = { isMaximized: false, isFullScreen: true };
+        const unsubscribe = vi.fn();
+        let push: (state: WindowState) => void;
+
+        function setupDesktop(initial: WindowState): PlayerFillWindow {
+            unsubscribe.mockClear();
+            vi.stubGlobal('electron', {
+                getWindowState: () => Promise.resolve(initial),
+                onWindowStateChange: (callback: typeof push) => {
+                    push = callback;
+                    return unsubscribe;
+                },
+            });
+            return setup({ electron: true });
+        }
+
+        it('keeps filling the larger window, then returns to the page', () => {
+            const fillWindow = setupDesktop(windowed);
+            fillWindow.enter();
+
+            push(fullScreen);
+            expect(fillWindow.active()).toBe(true);
+
+            push(windowed);
+            expect(fillWindow.active()).toBe(false);
+            expect(popover.isOpen(host)).toBe(false);
+        });
+
+        it('returns to the page when the app started in fullscreen', async () => {
+            const fillWindow = setupDesktop(fullScreen);
+            await Promise.resolve();
+            fillWindow.enter();
+
+            push(windowed);
+            expect(fillWindow.active()).toBe(false);
+        });
+
+        it('keeps filling when the window is only maximized', () => {
+            const fillWindow = setupDesktop(windowed);
+            fillWindow.enter();
+
+            push({ isMaximized: true, isFullScreen: false });
+            push(windowed);
+            expect(fillWindow.active()).toBe(true);
+        });
+
+        it('stops listening when the player goes away', () => {
+            setupDesktop(windowed);
+            fixture.destroy();
+            expect(unsubscribe).toHaveBeenCalledOnce();
+        });
     });
 });

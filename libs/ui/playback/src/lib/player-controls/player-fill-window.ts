@@ -40,7 +40,11 @@ export class PlayerFillWindow {
         typeof this.surface.showPopover === 'function';
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.exit());
+        const stopFollowing = this.exitAfterWindowFullscreen();
+        inject(DestroyRef).onDestroy(() => {
+            stopFollowing?.();
+            this.exit();
+        });
     }
 
     /** Leave while `condition` holds, e.g. for the playback error panel. */
@@ -93,5 +97,24 @@ export class PlayerFillWindow {
         this.root.classList.remove(ROOT_CLASS);
         this.filled.set(false);
         return true;
+    }
+
+    /**
+     * Fullscreen of the app window itself (F11, View menu) only makes the
+     * filled window larger; leaving it brings the page back. Maximizing
+     * reports through the same channel, so only that change counts.
+     */
+    private exitAfterWindowFullscreen(): (() => void) | undefined {
+        const bridge = window.electron;
+        let fullScreen: boolean | undefined;
+        // The window may already be in fullscreen when the player opens.
+        void bridge
+            ?.getWindowState?.()
+            .then((state) => (fullScreen ??= state?.isFullScreen))
+            .catch(() => undefined);
+        return bridge?.onWindowStateChange?.(({ isFullScreen }) => {
+            if (fullScreen && !isFullScreen) this.exit();
+            fullScreen = isFullScreen;
+        });
     }
 }
