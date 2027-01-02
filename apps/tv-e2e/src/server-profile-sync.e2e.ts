@@ -28,10 +28,12 @@ test('only the server client offers explicit, revocable profile synchronization'
     request,
 }) => {
     const choice = page.getByRole('combobox', { name: label });
+    const early = page.locator('[data-focus="library:resume-prefetch"]');
     if (!serverClient) {
         await start(page);
         await openLibrary(page);
         await expect(choice).toHaveCount(0);
+        await expect(early).toHaveCount(0);
         return;
     }
 
@@ -59,6 +61,7 @@ test('only the server client offers explicit, revocable profile synchronization'
     ]);
     expect(profiles.ok()).toBeTruthy();
     await expect(refresh).toBeEnabled();
+    await expect(early).toHaveCount(0);
     await expect
         .poll(() => savedConsent(page))
         .toEqual({
@@ -90,6 +93,7 @@ test('only the server client offers explicit, revocable profile synchronization'
             choice: 'all',
             verified: false,
         });
+    await expect(early).toHaveCount(0);
     await page.unroute(instance);
     await refresh.click();
     await expect
@@ -103,6 +107,13 @@ test('only the server client offers explicit, revocable profile synchronization'
         });
 
     const progress = page.getByRole('combobox', { name: 'Viewing progress' });
+    await expect(early).toHaveAttribute('aria-pressed', 'false');
+    await early.click();
+    await expect(early).toHaveAttribute('aria-pressed', 'true');
+    await expect(early).toContainText('Turn startup prefetch off');
+    await pane.getByRole('region', { name: 'Home startup prefetch' }).screenshot({
+        path: test.info().outputPath('startup-prefetch.png'),
+    });
     // An offline startup must hide the grant until fresh profile policy arrives.
     await page.route(server + '/**', (route) => route.abort('failed'));
     await page.reload();
@@ -116,6 +127,11 @@ test('only the server client offers explicit, revocable profile synchronization'
     ]);
     expect(rechecked.ok()).toBeTruthy();
     await expect(progress).toContainText('Share with server');
+    await expect(early).toHaveAttribute('aria-pressed', 'true');
+    await early.click();
+    await expect(early).toHaveAttribute('aria-pressed', 'false');
+    await early.click();
+    await expect(early).toHaveAttribute('aria-pressed', 'true');
 
     // A profile may opt out of one domain even with a verified device grant.
     await chooseTv(page, 'Viewing progress', 'local');
@@ -158,6 +174,7 @@ test('only the server client offers explicit, revocable profile synchronization'
         release();
     }
     await expect(progress).toBeEnabled();
+    await expect(early).toHaveCount(0);
     await expect(progress).toContainText('This TV only');
     await expect.poll(() => savedConsent(page)).toEqual(revoked);
     await page.reload();
