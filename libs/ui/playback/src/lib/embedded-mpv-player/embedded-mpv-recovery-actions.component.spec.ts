@@ -41,7 +41,10 @@ describe('EmbeddedMpvRecoveryActionsComponent', () => {
         find()?.click();
         expect(asked).toHaveBeenCalledTimes(1);
 
-        fixture.componentRef.setInput('searchOffer', { total: 2, exhausted: true });
+        fixture.componentRef.setInput('searchOffer', {
+            total: 2,
+            exhausted: true,
+        });
         fixture.detectChanges();
         expect(find()?.textContent).toContain(
             'PORTALS.LIVE_BACKUP.SEARCH_AGAIN'
