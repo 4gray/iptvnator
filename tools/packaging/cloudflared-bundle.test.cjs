@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
 const { existsSync } = require('node:fs');
-const { mkdtemp, rmdir } = require('node:fs/promises');
+const { mkdir, mkdtemp, rm, rmdir, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { bundleCloudflared } = require('./cloudflared-bundle.cjs');
+const {
+    bundleCloudflared,
+    verifyWindowsCloudflared,
+} = require('./cloudflared-bundle.cjs');
 
 test('a changed upstream asset cannot be installed into the package', async (t) => {
     const target = await mkdtemp(join(tmpdir(), 'iptvnator-cloudflared-test-'));
@@ -33,4 +36,28 @@ test('unsupported package architectures fail before downloading', async (t) => {
         /No pinned cloudflared release asset for win32-arm64/
     );
     assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('Windows post-package verification refuses an absent or changed connector', async (t) => {
+    const target = await mkdtemp(
+        join(tmpdir(), 'iptvnator-cloudflared-output-test-')
+    );
+    t.after(() => rm(target, { recursive: true, force: true }));
+    assert.throws(
+        () => verifyWindowsCloudflared(target, 'x64'),
+        /Missing packaged cloudflared file: cloudflared.exe/
+    );
+    await mkdir(join(target, 'cloudflared'));
+    await writeFile(
+        join(target, 'cloudflared', 'cloudflared.exe'),
+        'changed asset'
+    );
+    assert.throws(
+        () => verifyWindowsCloudflared(target, 'x64'),
+        /Packaged cloudflared SHA-256 mismatch: cloudflared.exe/
+    );
+    assert.throws(
+        () => verifyWindowsCloudflared(target, 'arm64'),
+        /No pinned cloudflared release asset/
+    );
 });

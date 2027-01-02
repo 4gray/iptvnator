@@ -202,6 +202,8 @@ handoffs it approved. The server discards pending requests on restart.
 #### Connector and route status
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
+The official Windows x64 packaging job enables this flag and verifies the
+packaged connector against the pinned release digest before uploading.
 Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
 flag also include the pinned browser-setup CLI and its Node runtime. The
 packaging hook checks the official Node distribution digest and restores the

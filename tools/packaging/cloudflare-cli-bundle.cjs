@@ -3,7 +3,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const nodeVersion = '24.22.3';
+const nodeVersion = '24.24.0';
 const release = `https://nodejs.org/dist/v${nodeVersion}/`;
 const lockedPackages = path.join(__dirname, 'cloudflare-cli');
 // Official Node release SHASUMS256.txt; pin the exact compressed distribution.
@@ -12,7 +12,7 @@ const targets = new Map([
         'win32-x64',
         [
             'win-x64.zip',
-            'e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f',
+            '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc',
             'win32-x64-msvc',
         ],
     ],
@@ -20,7 +20,7 @@ const targets = new Map([
         'darwin-x64',
         [
             'darwin-x64.tar.gz',
-            '977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7',
+            '584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272',
             'darwin-x64',
         ],
     ],
@@ -28,7 +28,7 @@ const targets = new Map([
         'darwin-arm64',
         [
             'darwin-arm64.tar.gz',
-            'ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd',
+            'a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14',
             'darwin-arm64',
         ],
     ],
@@ -36,7 +36,7 @@ const targets = new Map([
         'linux-x64',
         [
             'linux-x64.tar.xz',
-            '4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb',
+            'e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17',
             'linux-x64-gnu',
         ],
     ],
@@ -44,7 +44,7 @@ const targets = new Map([
         'linux-arm64',
         [
             'linux-arm64.tar.xz',
-            '6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c',
+            '1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31',
             'linux-arm64-gnu',
         ],
     ],

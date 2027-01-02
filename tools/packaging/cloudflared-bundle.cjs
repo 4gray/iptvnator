@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { lstatSync, readFileSync } = require('node:fs');
 const { mkdir, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 
@@ -83,6 +84,42 @@ function readMacExecutable(archive) {
     });
 }
 
+function upstreamManifest(assetName, sha256) {
+    return (
+        `Cloudflare cloudflared ${version}\n${releaseUrl + assetName}\n` +
+        `Source: https://github.com/cloudflare/cloudflared/tree/${sourceCommit}\n` +
+        `SHA-256 of upstream release asset: ${sha256}\n`
+    );
+}
+
+function verifyWindowsCloudflared(resourceDir, arch) {
+    const asset = assets.get(`win32-${arch}`);
+    if (!asset)
+        throw new Error(
+            `No pinned cloudflared release asset for win32-${arch}`
+        );
+    const [suffix, sha256] = asset;
+    const folder = join(resourceDir, 'cloudflared');
+    const read = (name) => {
+        const file = join(folder, name);
+        if (!lstatSync(file, { throwIfNoEntry: false })?.isFile())
+            throw new Error(`Missing packaged cloudflared file: ${name}`);
+        return readFileSync(file);
+    };
+    for (const [name, digest] of [
+        ['cloudflared.exe', sha256],
+        ['LICENSE', licenseHash],
+    ]) {
+        if (createHash('sha256').update(read(name)).digest('hex') !== digest)
+            throw new Error(`Packaged cloudflared SHA-256 mismatch: ${name}`);
+    }
+    if (
+        read('UPSTREAM.txt').toString('utf8') !==
+        upstreamManifest(`cloudflared-${suffix}`, sha256)
+    )
+        throw new Error('Packaged cloudflared provenance mismatch');
+}
+
 async function bundleCloudflared(resourceDir, platform, arch) {
     const target = `${platform}-${arch}`;
     const asset = assets.get(target);
@@ -102,11 +139,9 @@ async function bundleCloudflared(resourceDir, platform, arch) {
     await writeFile(join(bundle, 'LICENSE'), license);
     await writeFile(
         join(bundle, 'UPSTREAM.txt'),
-        `Cloudflare cloudflared ${version}\n${releaseUrl + assetName}\n` +
-            `Source: https://github.com/cloudflare/cloudflared/tree/${sourceCommit}\n` +
-            `SHA-256 of upstream release asset: ${sha256}\n`
+        upstreamManifest(assetName, sha256)
     );
     await writeFile(join(bundle, filename), executable, { mode: 0o755 });
 }
 
-module.exports = { bundleCloudflared };
+module.exports = { bundleCloudflared, verifyWindowsCloudflared };

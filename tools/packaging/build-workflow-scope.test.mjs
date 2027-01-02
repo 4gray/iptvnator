@@ -16,6 +16,22 @@ const buildWorkflowConfig = parse(
 );
 const posixOnly = { skip: process.platform === 'win32' };
 
+test('Windows x64 release packaging enables and verifies the pinned managed Cloudflare bundle', () => {
+    const { steps } = buildWorkflowConfig.jobs['build-cross-platform'];
+    const make = steps.find(({ name }) => name === 'Make Electron app');
+    const verify = steps.find(
+        ({ name }) => name === 'Verify packaged worker layout'
+    );
+    const mac = steps.find(({ name }) => name === 'Make Electron app (macOS)');
+    const gate =
+        "${{ (matrix.os == 'windows' && matrix.arch == 'x64') && '1' || '0' }}";
+    assert.equal(make.env.IPTVNATOR_BUNDLE_CLOUDFLARED, gate);
+    assert.equal(verify.env.IPTVNATOR_BUNDLE_CLOUDFLARED, gate);
+    assert.equal(mac.env.IPTVNATOR_BUNDLE_CLOUDFLARED, undefined);
+    assert.ok(steps.indexOf(make) < steps.indexOf(verify));
+    assert.match(verify.run, /verify:package-layout/);
+});
+
 test(
     'macOS ticket validation retries only a lost connection',
     posixOnly,
