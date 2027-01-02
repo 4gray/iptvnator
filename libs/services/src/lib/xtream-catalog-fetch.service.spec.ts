@@ -15,6 +15,7 @@ describe('XtreamCatalogFetchService.all', () => {
     let pending: { action: string; resolve(rows: unknown[]): void }[];
     let failing: Set<string>;
     let failingOnce: Set<string>;
+    let quiet: string[];
 
     const settle = async () => {
         for (let turn = 0; turn < 10; turn++) await Promise.resolve();
@@ -31,6 +32,7 @@ describe('XtreamCatalogFetchService.all', () => {
         pending = [];
         failing = new Set();
         failingOnce = new Set();
+        quiet = [];
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -38,9 +40,13 @@ describe('XtreamCatalogFetchService.all', () => {
                     useValue: {
                         sendIpcEvent: (
                             _channel: string,
-                            request: { params: { action: string } }
+                            request: {
+                                params: { action: string };
+                                suppressErrorLog?: boolean;
+                            }
                         ) => {
                             const { action } = request.params;
+                            if (request.suppressErrorLog) quiet.push(action);
                             if (
                                 failing.has(action) ||
                                 failingOnce.delete(action)
@@ -160,10 +166,13 @@ describe('XtreamCatalogFetchService.all', () => {
 
         // The failed pair still waits for the other one before the retry.
         expect(open()).toEqual([...PAIRS.movie, 'get_series_categories']);
+        // Only the attempt that is retried keeps its failure from the user.
+        expect(quiet).toEqual([...PAIRS.movie, ...PAIRS.series]);
         await answer('get_series_categories');
         for (const action of PAIRS.movie) await answer(action);
         for (const type of ALL) await answerPair(type);
         expect((await result).map((catalog) => catalog.type)).toEqual(ALL);
+        expect(quiet).toHaveLength(4);
 
         const next = service.all(playlist, [...ALL], jest.fn());
         await settle();
