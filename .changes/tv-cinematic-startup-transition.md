@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-The TV startup logo transitions more slowly into the IPTVnator name, with a larger and slower loading spinner that only appears when startup work is still pending.
+The TV startup animation plays only while the app loads. As soon as the first screen is ready, you can use the remote without waiting for the animation to finish.

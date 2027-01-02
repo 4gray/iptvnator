@@ -13,7 +13,7 @@ export function TvApp({
     onStartupReady,
 }: {
     buildInfo: TvBuildInfo;
-    onStartupReady?: (immediate?: boolean) => void;
+    onStartupReady?: () => void;
 }) {
     const session = useProfileSession(
         buildInfo.serverClient ? buildInfo.appId : undefined
@@ -29,9 +29,6 @@ export function TvApp({
         recoveryReady ||
         (session.startupLocked && (!session.listing || !!session.profiles));
     useLayoutEffect(() => {
-        if (startupReady) onStartupReady?.(recoveryReady);
-    }, [startupReady, recoveryReady, onStartupReady]);
-    useEffect(() => {
         if (session.renderView) return;
         const removeIme = installImeGuard();
         const removeRemote = installRemote(
@@ -44,6 +41,9 @@ export function TvApp({
             removeRemote();
         };
     }, [session.renderView]);
+    useLayoutEffect(() => {
+        if (startupReady) onStartupReady?.();
+    }, [startupReady, onStartupReady]);
     useEffect(() => {
         if (session.startupLocked && !session.pickerOpen)
             restoreFocus('profile:open');

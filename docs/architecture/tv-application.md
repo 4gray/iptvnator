@@ -56,6 +56,11 @@ Vite consumes the scoped paths from `tsconfig.base.json` in descending alias
 length, so configured sub-entrypoints resolve before a parent barrel.
 `tv:verify-build` builds this graph and enforces the browser-only contract.
 
+The startup splash covers loading only. Install remote handlers before the first
+interactive frame. As soon as the session view, profile chooser or recovery UI
+is ready, remove the splash and its input guard together. The logo animation
+can finish during a slow load, but it never delays access to a ready screen.
+
 ## Samsung Tizen package
 
 The LG Vite configuration, public manifest and `package` target stay unchanged.
@@ -853,8 +858,9 @@ Each profile card uses the verified server model and existing modal remote
 controls. A light fill identifies the focused card. The chooser labels locked
 and unavailable profiles and shows the chosen name while opening a profile.
 The Default choice also goes through verified selection and any
-required PIN; there is no shortcut around it. While selecting, focus moves to
-the enabled Close button; the picker owns Back even if focus leaves its panel.
+required PIN. During verification focus stays on the selected card or PIN
+submit button. Close remains available and the picker owns Back even if
+focus leaves its panel.
 Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
