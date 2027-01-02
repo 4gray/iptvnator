@@ -4,12 +4,24 @@ import {
 } from './collection-playlist-bridge';
 import { EnvironmentInjector, inject } from '@angular/core';
 import { favoritesProfileUsed } from './favorites-consent';
-import type { FavoritesPlaylistBridge } from '@iptvnator/services/favorites-events';
+import type {
+    FavoritesPlaylistBridge,
+    M3uFavoriteAddressMoves,
+} from '@iptvnator/services/favorites-events';
 export function favoritesPlaylistBridgeFactory(): FavoritesPlaylistBridge {
     const injector = inject(EnvironmentInjector);
     return collectionPlaylistBridge('favorites', favoritesProfileUsed, () =>
         loadFavoritesRuntime(injector)
     );
+}
+/** Favorite folders load with the first refresh that moved a favorite. */
+export function m3uFavoriteAddressMovesFactory(): M3uFavoriteAddressMoves {
+    const injector = inject(EnvironmentInjector);
+    return async (playlistId, moves) => {
+        const { moveFavoriteFolders } =
+            await import('./m3u-favorite-folder-moves');
+        await moveFavoriteFolders(injector, playlistId, moves);
+    };
 }
 export async function loadFavoritesRuntime(injector: EnvironmentInjector) {
     const { FavoritesSyncRuntime } = await import('./favorites-sync-runtime');

@@ -2,12 +2,16 @@ import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
 import {
     historyPlaylistBridgeFactory,
     favoritesPlaylistBridgeFactory,
+    m3uFavoriteAddressMovesFactory,
     activityDataSourceFactory,
     activityEventsFactory,
     getInitialLanguage,
     APP_BUILD_INFO,
 } from '@iptvnator/workspace/runtime/data-access';
-import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
+import {
+    FAVORITES_PLAYLIST_BRIDGE,
+    M3U_FAVORITE_ADDRESS_MOVES,
+} from '@iptvnator/services/favorites-events';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     HttpClient,
@@ -181,6 +185,10 @@ export const appConfig: ApplicationConfig = {
         {
             provide: FAVORITES_PLAYLIST_BRIDGE,
             useFactory: favoritesPlaylistBridgeFactory,
+        },
+        {
+            provide: M3U_FAVORITE_ADDRESS_MOVES,
+            useFactory: m3uFavoriteAddressMovesFactory,
         },
         ...provideXtreamDataSource(activityDataSourceFactory),
         {
