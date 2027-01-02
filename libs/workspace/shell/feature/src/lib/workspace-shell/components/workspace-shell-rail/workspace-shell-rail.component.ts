@@ -1,18 +1,23 @@
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
     DestroyRef,
+    ElementRef,
     inject,
     input,
     signal,
+    viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { filter } from 'rxjs';
 import {
     PortalRailLink,
     PortalRailSection,
@@ -26,8 +31,10 @@ import {
     PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,
 } from '@iptvnator/ui/breakpoints';
+import { isRailLinkActive } from '../workspace-shell-rail-links/rail-link-active';
 import { touchRailLabels } from '../workspace-shell-rail-links/rail-labels';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
+import { resolveRailOverflowCount, splitRailLinks } from './rail-overflow';
 
 @Component({
     selector: 'app-workspace-shell-rail',
@@ -76,14 +83,123 @@ export class WorkspaceShellRailComponent {
         this.phoneQuery?.matches ?? false
     );
 
+    private readonly router = inject(Router);
+    /** Rechecks the menu's current link after every navigation. */
+    private readonly navigated = toSignal(
+        this.router.events.pipe(
+            filter((event) => event instanceof NavigationEnd)
+        )
+    );
+    private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
+    private readonly footer = viewChild<ElementRef<HTMLElement>>('footer');
+    /** Bumped when the window changes the rail's height. */
+    private readonly railResized = signal(0);
+    /** How many links the last measurement moved into the "More" menu. */
+    private readonly overflowCount = signal(0);
+    /**
+     * Links that may move, in hide order: the Labs pages from the last
+     * one, then the source's tools from the last one.
+     */
+    private readonly yieldingLinks = computed(() => [
+        ...this.workspaceLinks()
+            .filter((link) => link.yields)
+            .reverse(),
+        ...[...this.secondaryContextLinks()].reverse(),
+    ]);
+    private readonly movedLinks = computed(() => {
+        const yielding = this.yieldingLinks();
+        const count = Math.min(this.overflowCount(), yielding.length);
+        return new Set(yielding.slice(0, count));
+    });
+    protected readonly shownWorkspaceLinks = computed(
+        () => splitRailLinks(this.workspaceLinks(), this.movedLinks()).shown
+    );
+    protected readonly shownSecondaryContextLinks = computed(
+        () =>
+            splitRailLinks(this.secondaryContextLinks(), this.movedLinks())
+                .shown
+    );
+    /** The menu's rows, in rail order. */
+    protected readonly overflowLinks = computed(() => [
+        ...splitRailLinks(this.workspaceLinks(), this.movedLinks()).moved,
+        ...splitRailLinks(this.secondaryContextLinks(), this.movedLinks())
+            .moved,
+    ]);
+    /** The page on screen is one of the menu's: its trigger shows it. */
+    protected readonly isOverflowActive = computed(() =>
+        this.overflowLinks().some((link) => this.isLinkActive(link))
+    );
+
     constructor() {
+        const destroyRef = inject(DestroyRef);
+        // Measured after each render that could change what fits: the
+        // links, the window height, and the count itself until it settles.
+        afterRenderEffect({
+            read: () => {
+                this.railResized();
+                this.yieldingLinks();
+                this.primaryContextLinks();
+                this.labelled();
+                const count = this.overflowCount();
+                const next = this.measureOverflow(count);
+                if (next !== count) {
+                    this.overflowCount.set(next);
+                }
+            },
+        });
+        if (typeof ResizeObserver !== 'undefined') {
+            const observer = new ResizeObserver(() =>
+                this.railResized.update((tick) => tick + 1)
+            );
+            afterRenderEffect({
+                read: () => {
+                    const rail = this.rail()?.nativeElement;
+                    observer.disconnect();
+                    if (rail) {
+                        observer.observe(rail);
+                    }
+                },
+            });
+            destroyRef.onDestroy(() => observer.disconnect());
+        }
+
         const query = this.phoneQuery;
         if (!query) return;
         const onChange = () => this.phoneViewport.set(query.matches);
         query.addEventListener('change', onChange);
-        inject(DestroyRef).onDestroy(() =>
+        destroyRef.onDestroy(() =>
             query.removeEventListener('change', onChange)
         );
+    }
+
+    protected isLinkActive(link: PortalRailLink): boolean {
+        this.navigated();
+        return isRailLinkActive(this.router, link, this.selectedSection());
+    }
+
+    /** The phone's rail is a bar that scrolls sideways: nothing moves. */
+    private measureOverflow(current: number): number {
+        const rail = this.rail()?.nativeElement;
+        const footer = this.footer()?.nativeElement;
+        const link = rail?.querySelector<HTMLElement>('.portal-rail-link');
+        if (!rail || !footer || !link || this.phoneViewport()) {
+            return 0;
+        }
+        const gap = parseFloat(getComputedStyle(rail).rowGap) || 0;
+        // The menu's own host element follows its trigger and has no box.
+        const before =
+            rail.querySelector('.rail-overflow') ??
+            footer.previousElementSibling;
+        return resolveRailOverflowCount({
+            candidates: this.yieldingLinks().length,
+            current,
+            slot: link.offsetHeight + gap,
+            overflow: rail.scrollHeight - rail.clientHeight,
+            spare: before
+                ? footer.getBoundingClientRect().top -
+                  before.getBoundingClientRect().bottom
+                : 0,
+        });
     }
 }
 
