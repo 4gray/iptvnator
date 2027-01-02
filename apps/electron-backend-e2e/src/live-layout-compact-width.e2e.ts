@@ -437,6 +437,29 @@ test.describe('Live layout at the minimum window width (UI-67)', () => {
                     localStorage.getItem('m3u-groups-sidebar-width'),
                 ])
             ).toEqual(['320', '600']);
+
+            // At the window's minimum width the sidebar's 36vw cap alone
+            // would leave the pane about 86 px, less than its header's two
+            // buttons.
+            await resizeWindow(app, 720, HEIGHT);
+            await expect
+                .poll(async () => (await pane.boundingBox())?.width ?? 0)
+                .toBeGreaterThanOrEqual(140);
+            const paneBox = await pane.boundingBox();
+            const paneEnd = (paneBox?.x ?? 0) + (paneBox?.width ?? 0);
+            const actions = pane.locator('.groups-content-header__action');
+            expect(await actions.count()).toBeGreaterThan(0);
+            for (const action of await actions.all()) {
+                const box = await action.boundingBox();
+                expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+                    paneEnd
+                );
+            }
+            const player = await app.mainWindow
+                .locator('app-web-player-view')
+                .first()
+                .boundingBox();
+            expect(player?.width ?? 0).toBeGreaterThanOrEqual(300);
         } finally {
             await closeElectronApp(app);
         }

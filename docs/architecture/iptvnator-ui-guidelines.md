@@ -1072,7 +1072,9 @@ and operates a timeline programme from the keyboard.
   until the viewport leaves and re-enters it. The channel list's `max-width`
   is `clamp(250px, 36vw, 600px)` (`_portal-layout.scss`), so a stored or
   default width narrows with the window; the M3U Groups rail inside it caps
-  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px, and
+  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px (the
+  M3U sidebar's cap is `clamp(330px, 36vw, 600px)` while it shows Groups,
+  `sidebar--groups`: at the 720px window minimum 36vw left the pane 86px), and
   `ResizableDirective` neither saves a drag the CSS cap stopped nor more
   than the cap shows: an edge that did not move emits `resizeCancel` (with
   the saved width, for hosts that mirrored `widthChange`) instead of
