@@ -125,6 +125,106 @@ describe('guide reads on a standalone database without the desktop catalogue', (
         expect(sqlite.open).toBe(true);
     });
 
+    it.each([
+        'indexed',
+        'scoped',
+        'catalogue',
+        'parallel',
+        'duplicate',
+        'independent',
+    ])(
+        'advances the row and schedule together at a shared end time (%s)',
+        async (mode) => {
+            sqlite.pragma('query_only = OFF');
+            if (mode === 'indexed')
+                sqlite.exec('CREATE TABLE epg_cache_version(version INTEGER)');
+            sqlite
+                .prepare(
+                    `INSERT INTO epg_programs(channel_id, source_url, title, start, stop)
+                     VALUES ('relay', ?, 'Next', '20320102053000 +0200', '2032-01-02T04:00:00Z')`
+                )
+                .run(second);
+            if (mode === 'parallel' || mode === 'independent')
+                sqlite
+                    .prepare(
+                        `INSERT INTO epg_programs(channel_id, source_url, title, start, stop)
+                    VALUES ('relay', ?, 'Other', '2032-01-02T03:00:00Z', '2032-01-02T04:00:00Z')`
+                    )
+                    .run(mode === 'parallel' ? second : first);
+            if (mode === 'duplicate') {
+                sqlite
+                    .prepare(
+                        `INSERT INTO epg_programs(channel_id, source_url, title, start, stop)
+                    SELECT channel_id, ?, title, start, stop FROM epg_programs WHERE channel_id = 'relay'`
+                    )
+                    .run(first);
+            }
+            sqlite.pragma('query_only = ON');
+
+            const sourceUrls = mode === 'scoped' ? [second] : [];
+            const current = async (nowMs: number) =>
+                (
+                    await queries.getCurrentProgramsBatch(
+                        ['relay'],
+                        { sourceUrls, nowMs },
+                        'throw'
+                    )
+                )['relay'];
+            const schedule = await queries.getChannelPrograms('relay', {
+                sourceUrls,
+            });
+            const boundary = new Date(now).toISOString();
+            if (mode === 'independent') {
+                expect(await current(now)).toMatchObject({
+                    title: 'Other',
+                    stop: '2032-01-02T04:00:00.000Z',
+                });
+                expect(schedule.find((p) => p.title === 'Other')?.stop).toBe(
+                    '2032-01-02T04:00:00.000Z'
+                );
+                expect(schedule.find((p) => p.title === 'News')?.stop).toBe(
+                    boundary
+                );
+                return;
+            }
+            expect(await current(now - 1)).toMatchObject({ stop: boundary });
+            expect(await current(now)).toMatchObject({ title: 'Next' });
+            expect(schedule.map((p) => p.stop)).toEqual([
+                ...(mode === 'parallel' ? [boundary] : []),
+                boundary,
+                '2032-01-02T04:00:00.000Z',
+            ]);
+            expect(schedule.at(-1)?.title).toBe('Next');
+        }
+    );
+
+    it('preserves different starts across guides with the same end', async () => {
+        sqlite.pragma('query_only = OFF');
+        sqlite
+            .prepare(
+                `INSERT INTO epg_programs(channel_id, source_url, title, start, stop)
+            VALUES ('relay', ?, 'Film', '2032-01-02T03:05:00Z', '2032-01-02T04:00:00Z')`
+            )
+            .run(first);
+        sqlite.pragma('query_only = ON');
+        const schedule = await queries.getChannelPrograms('relay');
+        expect(schedule.map((p) => [p.title, p.stop])).toEqual([
+            ['News', '2032-01-02T04:00:00.000Z'],
+            ['Film', '2032-01-02T04:00:00.000Z'],
+        ]);
+        for (const sourceUrls of [[], [second]]) {
+            const rows = await queries.getCurrentProgramsBatch(
+                ['relay'],
+                { sourceUrls },
+                'throw'
+            );
+            expect(rows['relay']).toMatchObject({
+                title: 'News',
+                stop: schedule[0].stop,
+            });
+        }
+    });
+
     it('uses the injected mapping only for the single-channel schedule', async () => {
         const resolveMapping = jest.fn().mockResolvedValue('station');
         const reader = new EpgQueries({ ...options, resolveMapping });

@@ -6,7 +6,9 @@ import { epgPrograms } from '@iptvnator/shared/database/schema';
 
 const timeRangeReaders = new WeakMap<Database, boolean>();
 // A legacy fraction such as ".12 Z" must reach the exact time comparison.
-const utcMilliseconds = sql.raw("'????-??-??T??:??:??.[0-9][0-9][0-9]Z'");
+export const utcMilliseconds = sql.raw(
+    "'????-??-??T??:??:??.[0-9][0-9][0-9]Z'"
+);
 
 // A freshly moved guide lacks planner statistics. The deduplication index
 // omits stop, forcing a table lookup for every historical candidate.
@@ -38,7 +40,11 @@ export function useCurrentTimeIndex(
 
 /** Pick one airing per channel before limiting the batch. Rank equivalent
  * slots by their normalized end so all fields come from the same listing. */
-export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
+export function rankedCurrentPrograms(
+    where: SQLWrapper,
+    now: string,
+    beforeHandoff?: SQLWrapper
+) {
     // Canonical UTC strings sort by instant. Keep all other spellings for
     // the exact comparison, including a stop at 24:00 on the preceding day.
     return sql`${epgPrograms.id} IN (
@@ -51,6 +57,7 @@ export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
               AND (start <= ${now} OR start NOT GLOB ${utcMilliseconds})
               AND (stop >= ${now} OR stop NOT GLOB ${utcMilliseconds}
                    OR substr(stop, 12, 2) = '24')
+              ${beforeHandoff ? sql`AND ${beforeHandoff}` : sql.empty()}
         )
         SELECT id FROM (
             SELECT id, row_number() OVER (

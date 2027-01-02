@@ -1,3 +1,4 @@
+import { QueryBuilder } from 'drizzle-orm/sqlite-core';
 import type EpgEventsType from './epg.events';
 
 const mockWorkerInstances: any[] = [];
@@ -931,7 +932,9 @@ describe('EpgEvents', () => {
             )
             .mockReturnValueOnce(queryChain([])); // 5b. … and its past half
 
-        select.mockImplementation(() => ({ from }));
+        select.mockImplementation((fields) =>
+            fields?.start ? new QueryBuilder().select(fields) : { from }
+        );
 
         getDatabase.mockResolvedValue({ select });
 
@@ -993,9 +996,11 @@ describe('EpgEvents', () => {
         const orderBy = jest.fn();
         const limit = jest.fn();
 
-        select.mockImplementation(() => ({ from }));
-        from.mockReturnValue({ where });
-        where.mockReturnValue({ groupBy });
+        select.mockImplementation((fields) =>
+            fields?.start ? new QueryBuilder().select(fields) : { from }
+        );
+        from.mockReturnValue({ where, groupBy });
+        where.mockReturnValue({ limit: jest.fn().mockResolvedValue([]) });
         groupBy.mockReturnValue({ having: () => ({ orderBy }) });
         orderBy.mockReturnValue({ limit });
         limit.mockResolvedValue([

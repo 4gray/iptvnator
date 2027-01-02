@@ -230,6 +230,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         supportsEpg:
             this.runtime.supportsEpg || this.runtime.supportsProviderEpg,
         items: this.items,
+        progressTick: this.progressTick,
         offsetMinutes: this.epgView.offsetMinutes,
     });
     readonly epgMap = this.epgPrograms.programs;

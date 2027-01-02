@@ -4,8 +4,11 @@ import {
 } from '@iptvnator/services';
 import { effect, inject, Signal, signal, untracked } from '@angular/core';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    collectionEpgKey,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
+import { EpgProgram, epgProviderClockMs } from '@iptvnator/shared/interfaces';
 import { createUnifiedLiveEpgLoadState } from './unified-live-epg-refresh';
 
 export interface UnifiedLiveEpgMap {
@@ -26,6 +29,7 @@ export interface UnifiedLiveEpgMap {
 export function createUnifiedLiveEpgMap(options: {
     supportsEpg: boolean;
     items: Signal<UnifiedCollectionItem[]>;
+    progressTick: Signal<number>;
     /** EPG display offset; the map answers "what is on at that clock". */
     offsetMinutes: Signal<number>;
 }): UnifiedLiveEpgMap {
@@ -34,6 +38,8 @@ export function createUnifiedLiveEpgMap(options: {
     const programs = signal<Map<string, EpgProgram | null>>(new Map());
     const loadState = createUnifiedLiveEpgLoadState();
     let requestId = 0;
+    const uncovered = new Set<string>();
+    let pollUntil = 0;
 
     const load = (items: UnifiedCollectionItem[]): void => {
         // Only the latest load may install its map: an older one — started
@@ -47,10 +53,53 @@ export function createUnifiedLiveEpgMap(options: {
         loadState.mark(items);
         void streamResolver.loadEpgForItems(items).then((epgMap) => {
             if (preferences.enabled() && currentRequestId === requestId) {
+                uncovered.clear();
+                for (const [key, program] of epgMap) {
+                    if (program === null) uncovered.add(key);
+                }
+                pollUntil = Date.now() + 10 * 60_000;
                 programs.set(epgMap);
             }
         });
     };
+
+    effect(() => {
+        const tick = options.progressTick();
+        if (!tick) return;
+        void untracked(async () => {
+            const current = programs();
+            if (!preferences.enabled() || !current.size) return;
+            const now = epgProviderClockMs(Date.now(), options.offsetMinutes());
+            const expired = options.items().filter((item) => {
+                if (item.sourceType !== 'm3u') return false;
+                const key = collectionEpgKey(item);
+                if (!key) return false;
+                const program = current.get(key);
+                return (
+                    (program === null &&
+                        (!uncovered.has(key) ||
+                            Date.now() < pollUntil ||
+                            tick % 10 === 0)) ||
+                    (program && Date.parse(program.stop) <= now)
+                );
+            });
+            if (!expired.length) return;
+
+            const id = requestId;
+            const updates = await streamResolver.loadEpgForItems(expired);
+            if (
+                id !== requestId ||
+                current !== programs() ||
+                !preferences.enabled()
+            ) {
+                return;
+            }
+            for (const [key, program] of updates) {
+                if (program) uncovered.delete(key);
+            }
+            programs.set(new Map([...current, ...updates]));
+        });
+    });
 
     // A changed display offset reloads the map; the request id above drops
     // the older load. The first run only records the initial value.

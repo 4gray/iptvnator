@@ -17,7 +17,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
-import { buildLiveItem } from './unified-live-tab.spec-data';
+import { buildLiveItem, buildProgram } from './unified-live-tab.spec-data';
 
 const START_MS = Date.parse('2026-03-26T11:00:00.000Z');
 
@@ -132,6 +132,60 @@ describe('Unified live tab "now playing" loads', () => {
             component.channelsForList()[index].uid
         );
     }
+
+    it.each([0, -60, 60])(
+        'advances M3U favorites at a programme boundary with offset %i',
+        async (offset) => {
+            const first = buildLiveItem('m3u');
+            const second = { ...first, uid: 'second', tvgId: 'second' };
+            const before = {
+                ...buildProgram('Evening'),
+                start: '2026-03-26T23:00:00Z',
+                stop: '2026-03-27T00:00:00Z',
+            };
+            const after = {
+                ...buildProgram('Night'),
+                start: before.stop,
+                stop: '2026-03-27T01:00:00Z',
+            };
+            offsetMinutes.set(offset);
+            await flush();
+            nowMs = Date.parse(before.stop) + offset * 60_000 - 45_000;
+            loadEpgForItems.mockResolvedValueOnce(
+                new Map([
+                    ['m3u-channel', before],
+                    ['second', before],
+                ])
+            );
+            await setItems([first, second, items[0]]);
+            loadEpgForItems.mockClear();
+            nowMs += 30_000;
+            component.progressTick.set(1);
+            await flush();
+            expect(loadEpgForItems).not.toHaveBeenCalled();
+
+            loadEpgForItems.mockResolvedValueOnce(
+                new Map([
+                    ['m3u-channel', after],
+                    ['second', null],
+                ])
+            );
+            nowMs += 30_000;
+            component.progressTick.set(2);
+            await flush();
+            expect(loadEpgForItems).toHaveBeenCalledWith([first, second]);
+            expect(component.epgMap().get('m3u-channel')).toEqual(after);
+            expect(component.epgMap().get('second')).toBeNull();
+
+            loadEpgForItems.mockResolvedValueOnce(new Map([['second', after]]));
+            nowMs += 30_000;
+            component.progressTick.set(3);
+            await flush();
+            expect(loadEpgForItems).toHaveBeenLastCalledWith([second]);
+            expect(component.epgMap().get('second')).toEqual(after);
+            expect(component.epgMap().get('m3u-channel')).toEqual(after);
+        }
+    );
 
     it('adds no load for clicks within a minute', async () => {
         await click(0);
