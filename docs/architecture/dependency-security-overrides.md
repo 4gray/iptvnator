@@ -32,6 +32,14 @@ The previous `smol-toml` exception for Nx's exact 1.6.1 pin is retired: Nx
 
 ## January 2027 maintenance
 
+The optional desktop Cloudflare setup CLI has a separate npm lockfile under
+`tools/packaging/cloudflare-cli`. Its one approved exception to the parent
+range rule replaces Miniflare 5.20261217.1's exact `ws` 8.23.1 pin with
+[`ws` 8.23.4](https://github.com/advisories/GHSA-8862-65x6-997w). Both
+versions in the override selector are exact. Remove the exception and its
+pin check when Miniflare declares a fixed version. Verify the restored
+package from Miniflare's directory after bundling with `npm ci`.
+
 The desktop updater reads release metadata with `js-yaml`. Its
 [`4.3.3` security update](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
 fits all seven 4.x consumers, including `electron-updater` (`^4.1.0`) and
