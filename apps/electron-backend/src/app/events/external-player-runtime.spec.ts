@@ -16,6 +16,7 @@ import {
     classifyPlayerError,
     sendPlayerErrorNotification,
     sendPlaybackPositionUpdate,
+    sendExternalPlayerNavigation,
 } from './external-player-runtime';
 
 describe('external player error notifications', () => {
@@ -99,4 +100,16 @@ it('echoes a native checkpoint with its original personal scope', () => {
             sessionId: 'synthetic-session',
         })
     );
+});
+
+it('publishes native navigation as a scoped event without a stream URL', () => {
+    const event = {
+        sessionId: 'session',
+        launchId: 'launch',
+        playlistEntryId: 42,
+        type: 'next-requested' as const,
+    };
+    send.mockClear();
+    sendExternalPlayerNavigation(event);
+    expect(send.mock.calls).toEqual([['EXTERNAL_PLAYER_NAVIGATION', event]]);
 });

@@ -116,4 +116,131 @@ describe('held stock MPV episode navigation', () => {
         });
         expect(other.requestNext()).toBe(false);
     });
+
+    it('rejects malformed entry identities and failed playlist subscriptions', () => {
+        for (const entryId of [0, -1, 0.5, Number.MAX_VALUE]) {
+            const owner = new MpvOwnedNavigation(entryId, 100);
+            expect(owner.acceptsState()).toBe(false);
+            expect(owner.requestNext()).toBe(false);
+        }
+        const owner = new MpvOwnedNavigation(42, 100);
+        owner.observe({ request_id: 100, error: 'property unavailable' });
+        expect(owner.acceptsState()).toBe(false);
+    });
+
+    it('ignores early or unrelated events and retires repeated or foreign starts', () => {
+        const owner = new MpvOwnedNavigation(42, 100);
+        owner.observe({ event: 'start-file', playlist_entry_id: 99 });
+        owner.observe({ event: 'file-loaded' });
+        expect(owner.acceptsState()).toBe(true);
+        expect(owner.requestNext()).toBe(false);
+        owner.observe({ event: 'start-file', playlist_entry_id: 42 });
+        owner.observe({ event: 'start-file', playlist_entry_id: 42 });
+        expect(owner.acceptsState()).toBe(false);
+
+        const foreign = loaded();
+        foreign.observe({ event: 'start-file', playlist_entry_id: 99 });
+        expect(foreign.requestNext()).toBe(false);
+        expect(foreign.acceptsState()).toBe(false);
+
+        const shutdown = loaded();
+        shutdown.observe({ event: 'shutdown' });
+        expect(shutdown.requestNext()).toBe(false);
+        expect(shutdown.acceptsState()).toBe(false);
+    });
+
+    it('retires malformed playlist observations without accepting controls', () => {
+        for (const data of [null, [], [null], [42], [{ id: 99 }]]) {
+            const owner = loaded();
+            owner.observe({
+                event: 'property-change',
+                id: 100,
+                name: 'playlist',
+                data,
+            });
+            expect(owner.acceptsState()).toBe(false);
+            expect(owner.requestNext()).toBe(false);
+        }
+        const owner = loaded();
+        owner.observe({
+            event: 'property-change',
+            id: 100,
+            name: 'another-property',
+            data: [{ id: 42 }],
+        });
+        expect(owner.acceptsState()).toBe(false);
+    });
+
+    it('falls back only to an exact natural EOF and suppresses repeated autoplay messages', () => {
+        const owner = loaded();
+        expect(
+            owner.observe({
+                event: 'end-file',
+                playlist_entry_id: 99,
+                reason: 'eof',
+            })
+        ).toBeUndefined();
+        expect(owner.requestNext()).toBe(true);
+        expect(
+            owner.observe({
+                event: 'end-file',
+                playlist_entry_id: 42,
+                reason: 'eof',
+            })
+        ).toBe('ended');
+        expect(
+            owner.observe({
+                event: 'end-file',
+                playlist_entry_id: 42,
+                reason: 'eof',
+            })
+        ).toBeUndefined();
+
+        const stopped = loaded();
+        expect(
+            stopped.observe({
+                event: 'end-file',
+                playlist_entry_id: 42,
+                reason: 'stop',
+            })
+        ).toBeUndefined();
+        expect(stopped.acceptsState()).toBe(false);
+
+        const active = loaded();
+        for (const event of [
+            { event: 'client-message', args: null },
+            { event: 'client-message', args: ['iptvnator-next'] },
+            {
+                event: 'client-message',
+                playlist_entry_id: 99,
+                args: ['iptvnator-next', '42'],
+            },
+            { event: 'client-message', args: ['unrecognized', '42'] },
+        ])
+            expect(active.observe(event)).toBeUndefined();
+        expect(
+            active.observe({
+                event: 'client-message',
+                args: ['iptvnator-autoplay', '42'],
+            })
+        ).toBe('autoplay-requested');
+        expect(
+            active.observe({
+                event: 'client-message',
+                args: ['iptvnator-autoplay', '42'],
+            })
+        ).toBeUndefined();
+        expect(
+            active.observe({
+                event: 'client-message',
+                args: ['iptvnator-cancel-autoplay', '42'],
+            })
+        ).toBe('cancel-autoplay');
+        expect(
+            active.observe({
+                event: 'client-message',
+                args: ['iptvnator-cancel-autoplay', '42'],
+            })
+        ).toBeUndefined();
+    });
 });

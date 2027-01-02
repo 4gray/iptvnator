@@ -229,6 +229,38 @@ describe.each([false, true])(
             }
         );
 
+        it('sends only the scoped native episode navigation arguments through IPC', async () => {
+            const state = {
+                canPrevious: false,
+                canNext: true,
+                autoplay: false,
+            };
+            ipc.invoke.mockResolvedValue(true);
+            await expect(
+                api.requestExternalPlayerNext!('session', 'launch')
+            ).resolves.toBe(true);
+            await expect(
+                api.requestExternalPlayerPrevious!('session', 'launch')
+            ).resolves.toBe(true);
+            await expect(
+                api.setExternalPlayerNavigationState!(
+                    'session',
+                    'launch',
+                    state
+                )
+            ).resolves.toBe(true);
+            expect(ipc.invoke.mock.calls).toEqual([
+                ['REQUEST_EXTERNAL_PLAYER_NEXT', 'session', 'launch'],
+                ['REQUEST_EXTERNAL_PLAYER_PREVIOUS', 'session', 'launch'],
+                [
+                    'SET_EXTERNAL_PLAYER_NAVIGATION_STATE',
+                    'session',
+                    'launch',
+                    state,
+                ],
+            ]);
+        });
+
         it('removes all legacy import listeners without removing modern DB observers, including after resubscription', () => {
             const modern = jest.fn();
             const removeModern = api.onDbOperationEvent!(modern);

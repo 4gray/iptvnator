@@ -446,4 +446,86 @@ describe('ExternalEpisodeNavigationService', () => {
             )
         ).toBe(false);
     });
+
+    it('does not retain an owner for an unrelated route or a failed/replaced launch', async () => {
+        expect(
+            service.begin(playback, open, {
+                ...origin,
+                returnUrl: '/workspace/global-favorites',
+            })
+        ).toBe('launch-1');
+        emit(event);
+        await settle();
+        expect(resolveNext).not.toHaveBeenCalled();
+
+        service.begin(playback, open, origin);
+        service.finish(playback.launchId, { ...session, status: 'error' });
+        emit(event);
+        await settle();
+        expect(resolveNext).not.toHaveBeenCalled();
+    });
+
+    it('retains the original player when source verification fails or close is unconfirmed', async () => {
+        source.mockImplementation(() => {
+            throw new Error('synthetic source failure');
+        });
+        service.begin(playback, open, origin);
+        active.set({ ...session, mediaLoaded: true });
+        service.finish(playback.launchId, session);
+        emit(event);
+        await settle();
+        expect(availability).not.toHaveBeenCalled();
+        expect(resolveNext).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+
+        source.mockImplementation(() =>
+            of({ _id: 'p1', importDate: 'origin', sourceSyncRevision: 'rev' })
+        );
+        active.set({ ...session, reuseAvailable: false });
+        close.mockImplementation(async () => undefined);
+        service.begin(playback, open, origin);
+        service.finish(playback.launchId, active()!);
+        emit(event);
+        await settle();
+        expect(close).toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('handles a native navigation-state rejection without unhandled promises', async () => {
+        sendState.mockRejectedValue(new Error('synthetic unavailable bridge'));
+        active.set({ ...session, mediaLoaded: true });
+        TestBed.tick();
+        await settle();
+        expect(sendState).toHaveBeenCalled();
+        emit(event);
+        await settle();
+        expect(open).toHaveBeenCalledWith(next, expect.anything());
+    });
+
+    it('retreats from next navigation when source scope changes during teardown', async () => {
+        active.set({ ...session, reuseAvailable: false });
+        close.mockImplementation(async () => {
+            version.set(2);
+            active.set({ ...session, status: 'closed', closedByRequest: true });
+        });
+        emit(event);
+        await settle();
+        expect(close).toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('retires the owned launch if the bridge rejects opening external MPV', async () => {
+        const player = TestBed.inject(PlayerService);
+        sendIpc.mockRejectedValue(new Error('synthetic launch failed'));
+        await expect(
+            player.openExternalPlayback(
+                { ...playback, contentInfo: { ...playback.contentInfo! } },
+                'mpv',
+                origin
+            )
+        ).rejects.toThrow('synthetic launch failed');
+        emit(event);
+        await settle();
+        expect(resolveNext).not.toHaveBeenCalled();
+    });
 });
