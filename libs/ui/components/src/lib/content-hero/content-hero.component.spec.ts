@@ -138,7 +138,7 @@ describe('ContentHeroComponent cinematic layout', () => {
         expect(title?.textContent).toContain('Northstar Harbor');
         expect(title?.classList).toContain('details__title--with-logo');
         expect(
-            logo?.compareDocumentPosition(title as Node) &
+            (logo?.compareDocumentPosition(title as Node) ?? 0) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
 
