@@ -118,7 +118,7 @@
                 [value]="searchQuery()"
                 (input)="onSearchInput($event)"
                 (keydown.enter)="onSearchEnter($event)"
-                [placeholder]="searchPlaceholder() | translate"
+                [placeholder]="shownSearchPlaceholder() | translate"
                 [attr.aria-label]="'WORKSPACE.SHELL.SEARCH_LABEL' | translate"
             />
             @if (searchStatusLabel()) {
