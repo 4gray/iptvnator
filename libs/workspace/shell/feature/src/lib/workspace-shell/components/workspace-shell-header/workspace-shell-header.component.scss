@@ -623,6 +623,15 @@
         margin-inline-start: 0;
     }
 
+    // A route's shortcut button (the guide on Live TV) takes its width out
+    // of the search field, which then cannot show one word. The switcher's
+    // name can ellipsize, so it gives that width back.
+    // (The sidebar toggle is hidden at this width and costs nothing.)
+    .workspace-header:has(.header-shortcut:not(.header-sidebar-toggle))
+        .playlist-switcher {
+        flex-basis: 112px;
+    }
+
     // As tall as the switcher beside it.
     .search-field {
         height: 38px;

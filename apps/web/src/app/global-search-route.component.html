@@ -49,13 +49,13 @@
                                 | translate: { count: waitingXtreamSources() }
                         }}
                     </button>
+                    <span class="search-hint">
+                        {{
+                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_LOAD_SOURCES_HINT'
+                                | translate
+                        }}
+                    </span>
                 </div>
-                <p class="search-status search-hint">
-                    {{
-                        'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_LOAD_SOURCES_HINT'
-                            | translate
-                    }}
-                </p>
             }
             @for (group of failedXtreamSources(); track group.playlistId) {
                 <div class="search-actions">
