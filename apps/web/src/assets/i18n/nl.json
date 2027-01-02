@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
             "EXPLORE": "Verkennen",
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
+            "SERVER_AUDIO": "Geluid omgezet op de server",
+            "SERVER_AUDIO_DESCRIPTION": "Als een live zender zonder geluid speelt omdat de browser Dolby of DTS niet kan decoderen, biedt de speler aan het geluid in te schakelen. Je server zet dan alleen het geluid om en laat het beeld ongemoeid. De video loopt via je server.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Voeg een Stalker-portaal toe en start de kopie daarna met de synchronisatieknop in de kop ervan.",
                 "LIBRARY_RUNTIME_HINT": "De Bibliotheek leest de catalogi die de desktop-app heeft opgeslagen.",
                 "LIBRARY_SOURCE": "Xtream- of Stalker-bron",
-                "LIBRARY_SOURCE_HINT": "Voeg een Xtream-bron toe en laat die zijn films en series laden. Een Stalker-bron doet mee zodra de catalogus lokaal is opgeslagen (het experiment met lokale Stalker-catalogi). M3U-bronnen horen nog niet bij de Bibliotheek."
+                "LIBRARY_SOURCE_HINT": "Voeg een Xtream-bron toe en laat die zijn films en series laden. Een Stalker-bron doet mee zodra de catalogus lokaal is opgeslagen (het experiment met lokale Stalker-catalogi). M3U-bronnen horen nog niet bij de Bibliotheek.",
+                "SERVER_AUDIO": "FFmpeg op je server",
+                "SERVER_AUDIO_HINT": "De Docker-image bevat FFmpeg. Installeer op een andere server FFmpeg en start de server opnieuw."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Ingebedde MPV kan dat wel.",
             "TRY_BUILT_IN_PLAYER": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de webspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. De ingebouwde speler kan dat wel.",
             "TRY_EXTERNAL": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Probeer MPV of VLC.",
+            "TRY_SERVER_AUDIO": "Er wordt geen audio gedecodeerd. De browserspeler kan het audioformaat van deze zender (zoals Dolby of DTS) waarschijnlijk niet afspelen. Je server kan het omzetten.",
+            "TURN_ON_SOUND": "Geluid inschakelen",
+            "SERVER_AUDIO_FAILED": "De server kon het geluid niet omzetten.",
             "SWITCH_TO_EMBEDDED_MPV": "Overschakelen naar ingebedde MPV"
         }
     },
@@ -3853,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Controleren mislukt",
         "SUBTITLES": "Ondertitels: {{language}}",
         "SWITCHER_NOTE": "Alle bronnen samen"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Wat is nieuw",
+        "CARD_HEADING": "Nieuw in IPTVnator {{version}}",
+        "STEP": "{{current}} van {{total}}",
+        "NEXT": "Volgende",
+        "DONE": "Klaar",
+        "ALL_CHANGES": "Alle wijzigingen",
+        "ALSO": "Ook in deze versie",
+        "FULL_NOTES": "Volledige release-opmerkingen",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Sla de intro over met één klik",
+            "SKIP_INTRO_TEXT": "Tijdens de begintitels verschijnt een knop. Klik erop of druk op S, en de aflevering begint.",
+            "PASTE_SOURCE_TITLE": "Voeg een bron toe door te plakken",
+            "PASTE_SOURCE_TEXT": "Kopieer het hele bericht van je aanbieder en plak het. IPTVnator vindt de link, de login en het wachtwoord.",
+            "COPIES_TITLE": "Alle kopieën van een film",
+            "COPIES_TEXT": "De filmpagina toont welke van je bronnen hem hebben en in welke kwaliteit. Kies er een en kijk.",
+            "THEMES_TITLE": "Zestien nieuwe kleurthema's",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin en meer, licht en donker. Kies er een in de instellingen.",
+            "ALSO_PICTURE": "Schuifregelaars voor helderheid, contrast en kleur in de speler",
+            "ALSO_LANGUAGE": "De speler onthoudt je audio- en ondertiteltaal"
+        }
     }
 }

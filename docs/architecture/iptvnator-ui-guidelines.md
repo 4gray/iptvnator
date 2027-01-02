@@ -1018,17 +1018,26 @@ and operates a timeline programme from the keyboard.
   `XtreamContentGateComponent` then replaces the live layout with an error view,
   so the shell keeps the rail unfolded (`isLiveContentBlocked`) and the rail
   withholds its hide chevron, rather than hiding the only way back.
-- Catalog on a touch tablet: between the same 641px and 1100px, and only
-  with `pointer: coarse` (`CATALOG_CATEGORIES_FOLD_QUERY`,
-  `CatalogCategoriesFoldService`), the categories rail of Movies and Series
-  folds too. The catalog's title becomes the dropdown
-  (`data-test-id="catalog-category-dropdown"`) that opens the same popover,
-  without the "show categories panel" footer: the fold follows the viewport
-  and nothing is stored. A title's details then take the whole content width.
-  A mouse-driven window of that width keeps the rail. Every view under a
-  folded rail needs its own way to the categories: the "No category selected"
-  view, which has no title, offers "Choose category" as its action.
-  `tablet-catalog-categories.e2e.ts` covers it.
+- Catalog rail fold: the categories rail of Movies and Series folds like the
+  live one, on the user's choice (`CatalogCategoriesFoldService`). The rail
+  header's hide chevron, `Cmd/Ctrl+B` and the popover's "show categories
+  panel" footer write `catalog-categories-rail` (`shown` / `hidden`), kept
+  apart from the live panel levels: a folded live rail still leaves the
+  channel list, a folded catalog rail leaves nothing beside the posters.
+  Without a stored choice the rail starts folded on a touch tablet in either
+  position (`CATALOG_CATEGORIES_FOLD_QUERY`: wider than `phone`,
+  `pointer: coarse`) and open in a mouse-driven window. Never at phone
+  width, where the rail is the drawer. While folded, the catalog's title is
+  the dropdown (`data-test-id="catalog-category-dropdown"`) that opens the
+  same popover, and takes focus when the chevron folds the rail. A title's
+  details then take the whole content width. Every view under a folded rail
+  needs its own way to the categories: the "No category selected" view,
+  which has no title, offers "Choose category" as its action. The rail
+  shows its hide chevron only while such a view is on screen
+  (`hasDropdownHost`): a title's own page has no way back, so it cannot
+  fold the rail there.
+  `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
+  cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
@@ -1663,6 +1672,15 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   versus saving new rows. Keep unselected detected sources in the kit's native
   disclosure with “Enable for this playlist”; after an action removes or disables
   its button, move focus to a remaining source action or the add-row action.
+- **Phone.** Below the phone width a form, list or picker dialog
+  (`dialogSize('md' | 'lg')`) is a full-screen dialog: the preset adds the
+  pane class `DIALOG_PHONE_FULL_PANEL` and the shell's stylesheet opens that
+  pane edge to edge, with the header clear of the status bar, the footer on
+  the bottom edge above the home indicator and the body as the only
+  scroller. A confirmation or a PIN prompt (`sm`) stays a small centred
+  window, and from the tablet width up every dialog is a window. A call site
+  that sets its own `panelClass` after the spread passes the class along, as
+  the programme dialog does; `phone-dialogs.e2e.ts` measures both widths.
 - **Shell.** A dialog's markup is `app-dialog-shell`
   (`@iptvnator/ui/dialog`, re-exported from `@iptvnator/ui/components`; its
   own project so `ui-epg`, which `ui-components` depends on, can use it):
@@ -1811,6 +1829,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   hairline, a 12px radius between the dialog's 16 and the menu's 10. The
   panel keeps its own anchor, width, z-index and entrance; the notice that
   replaces a panel whose deferred chunk failed to load shares the frame.
+- **What's new card.** `app-whats-new-card` takes the update notification's
+  corner and frame at 368px, with a 196px picture between the header and the
+  text. It never shows together with an update notice. Conditions and texts:
+  [release pipeline](release-pipeline.md#whats-new-cards).
 - **External player bar.** `app-external-playback-dock` is docked, not
   floating: a 64px strip on `--app-rail-bg` with one `--app-line-strong`
   hairline on top and no radius, gradient or shadow. The player name is a
@@ -2254,6 +2276,15 @@ the heading, one description and the host's content.
   among other rails. It comes last because it appears only after favorites
   load, and there it moves no rail already on screen (the launch journey
   guards layout shift).
+
+- **A drawing that fails to load is dropped.** `app-standby-view` removes the
+  mascot image on its `error` event (offline, server away) and keeps the waves
+  and the copy; `app-state-view` falls back to its icon tile. Never leave the
+  browser's broken-image box on screen.
+- **No sources in the source switcher.** With zero sources the popover hides
+  its search field and footer and shows a panel `app-state-view` ("No sources
+  yet") whose action opens Add source and takes the focus; "Nothing found" is
+  only for a search or filter without matches.
 
 ### Source Signal Screen
 

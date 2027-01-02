@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Funciones que aún estamos probando. Están desactivadas hasta que las actives y pueden cambiar o desaparecer.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Un mapa de cómo se conectan películas, series y personas, marcando lo que tienen tus fuentes. Empieza por cualquier título y sigue a actores, directores y títulos similares.",
+            "SERVER_AUDIO": "Sonido convertido en el servidor",
+            "SERVER_AUDIO_DESCRIPTION": "Cuando un canal en directo suena mudo porque el navegador no decodifica Dolby o DTS, el reproductor ofrece activar el sonido. Tu servidor convierte solo el sonido y deja la imagen intacta. El vídeo pasa por tu servidor.",
             "EXPERIMENTAL": "En pruebas",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opciones",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Añade un portal Stalker y luego inicia la copia con el botón de sincronización de su cabecera.",
                 "LIBRARY_RUNTIME_HINT": "La Biblioteca lee los catálogos guardados por la aplicación de escritorio.",
                 "LIBRARY_SOURCE": "Fuente Xtream o Stalker",
-                "LIBRARY_SOURCE_HINT": "Añade una fuente Xtream y deja que cargue sus películas y series. Una fuente Stalker participa cuando su catálogo está guardado localmente (el experimento de catálogos Stalker locales). Las fuentes M3U aún no forman parte de la Biblioteca."
+                "LIBRARY_SOURCE_HINT": "Añade una fuente Xtream y deja que cargue sus películas y series. Una fuente Stalker participa cuando su catálogo está guardado localmente (el experimento de catálogos Stalker locales). Las fuentes M3U aún no forman parte de la Biblioteca.",
+                "SERVER_AUDIO": "FFmpeg en tu servidor",
+                "SERVER_AUDIO_HINT": "La imagen de Docker incluye FFmpeg. En otro servidor, instala FFmpeg y reinicia el servidor."
             },
             "SPORTS": "Deportes",
             "SPORTS_DESCRIPTION": "Partidos encontrados en tu guía de TV, agrupados por canales: qué va en directo, qué es una repetición y dónde puedes verlo. Funciona solo con la guía, sin ningún servicio deportivo.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). El MPV integrado puede reproducirlo.",
             "TRY_BUILT_IN_PLAYER": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor web no admita su formato de audio (como Dolby o DTS). El reproductor integrado sí.",
             "TRY_EXTERNAL": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). Prueba MPV o VLC.",
+            "TRY_SERVER_AUDIO": "No se está decodificando audio. Es probable que el reproductor del navegador no pueda reproducir el formato de audio de este canal (como Dolby o DTS). Tu servidor puede convertirlo.",
+            "TURN_ON_SOUND": "Activar sonido",
+            "SERVER_AUDIO_FAILED": "El servidor no pudo convertir el sonido.",
             "SWITCH_TO_EMBEDDED_MPV": "Cambiar a MPV integrado"
         }
     },
@@ -3853,5 +3860,27 @@
         "COPY_NOT_CHECKED": "No se pudo comprobar",
         "SUBTITLES": "Subtítulos: {{language}}",
         "SWITCHER_NOTE": "Todas las fuentes juntas"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Novedades",
+        "CARD_HEADING": "Novedades de IPTVnator {{version}}",
+        "STEP": "{{current}} de {{total}}",
+        "NEXT": "Siguiente",
+        "DONE": "Listo",
+        "ALL_CHANGES": "Todos los cambios",
+        "ALSO": "También en esta versión",
+        "FULL_NOTES": "Notas de la versión completas",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Salta la intro con un clic",
+            "SKIP_INTRO_TEXT": "Durante la cabecera aparece un botón. Púlsalo, o pulsa la tecla S, y empieza el episodio.",
+            "PASTE_SOURCE_TITLE": "Añade una fuente con solo pegar",
+            "PASTE_SOURCE_TEXT": "Copia el mensaje completo de tu proveedor y pégalo. IPTVnator encuentra el enlace, el usuario y la contraseña.",
+            "COPIES_TITLE": "Todas las copias de una película",
+            "COPIES_TEXT": "La página de la película muestra qué fuentes tuyas la tienen y con qué calidad. Elige una y mírala.",
+            "THEMES_TITLE": "Dieciséis temas de color nuevos",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin y más, claros y oscuros. Elige uno en los ajustes.",
+            "ALSO_PICTURE": "Controles de brillo, contraste y color en el reproductor",
+            "ALSO_LANGUAGE": "El reproductor recuerda el idioma del audio y los subtítulos"
+        }
     }
 }

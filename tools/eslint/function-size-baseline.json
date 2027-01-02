@@ -284,14 +284,9 @@
             "Arrow function": [23]
         }
     },
-    "apps/web-backend/src/app/validated-http-client.ts": {
-        "complexity": {
-            "Async method 'get'": [21]
-        }
-    },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [294]
+            "Function 'createWebBackendApp'": [282]
         }
     },
     "apps/web-backend/src/main.ts": {

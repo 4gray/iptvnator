@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Hâlâ denediğimiz özellikler. Siz açana kadar kapalı kalırlar ve değişebilir ya da kaldırılabilirler.",
             "EXPLORE": "Keşfet",
             "EXPLORE_DESCRIPTION": "Filmlerin, dizilerin ve kişilerin nasıl bağlandığını, kaynaklarınızda neler olduğunu işaretleyerek gösteren bir harita. Herhangi bir yapımdan başlayıp oyuncuları, yönetmenleri ve benzer yapımları takip edin.",
+            "SERVER_AUDIO": "Sunucuda dönüştürülen ses",
+            "SERVER_AUDIO_DESCRIPTION": "Tarayıcı Dolby veya DTS sesi çözemediği için canlı bir kanal sessiz oynadığında, oynatıcı sesi açmayı önerir. Sunucunuz yalnızca sesi dönüştürür, görüntüye dokunmaz. Video sunucunuz üzerinden geçer.",
             "EXPERIMENTAL": "Deneysel",
             "OPEN_EXPLORE": "Keşfet’i aç",
             "OPTIONS": "Seçenekler",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın.",
                 "LIBRARY_RUNTIME_HINT": "Kitaplık, masaüstü uygulamasının kaydettiği katalogları okur.",
                 "LIBRARY_SOURCE": "Xtream veya Stalker kaynağı",
-                "LIBRARY_SOURCE_HINT": "Bir Xtream kaynağı ekleyin ve filmlerini ve dizilerini yüklemesine izin verin. Bir Stalker kaynağı, kataloğu yerel olarak kaydedildiğinde katılır (yerel Stalker katalogları deneyi). M3U kaynakları henüz Kitaplığa dahil değil."
+                "LIBRARY_SOURCE_HINT": "Bir Xtream kaynağı ekleyin ve filmlerini ve dizilerini yüklemesine izin verin. Bir Stalker kaynağı, kataloğu yerel olarak kaydedildiğinde katılır (yerel Stalker katalogları deneyi). M3U kaynakları henüz Kitaplığa dahil değil.",
+                "SERVER_AUDIO": "Sunucunuzda FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker imajında FFmpeg vardır. Başka bir sunucuda FFmpeg'i kurun ve sunucuyu yeniden başlatın."
             },
             "SPORTS": "Spor",
             "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. Gömülü MPV bunu oynatabilir.",
             "TRY_BUILT_IN_PLAYER": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa web oynatıcı büyük olasılıkla ses biçimini (Dolby veya DTS gibi) oynatamıyor. Yerleşik oynatıcı oynatabilir.",
             "TRY_EXTERNAL": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. MPV veya VLC’yi deneyin.",
+            "TRY_SERVER_AUDIO": "Ses çözülmüyor. Tarayıcı oynatıcısı büyük olasılıkla bu kanalın ses biçimini (Dolby veya DTS gibi) oynatamıyor. Sunucunuz onu dönüştürebilir.",
+            "TURN_ON_SOUND": "Sesi aç",
+            "SERVER_AUDIO_FAILED": "Sunucu sesi dönüştüremedi.",
             "SWITCH_TO_EMBEDDED_MPV": "Gömülü MPV’ye geç"
         }
     },
@@ -3853,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Denetlenemedi",
         "SUBTITLES": "Altyazı: {{language}}",
         "SWITCHER_NOTE": "Tüm kaynaklar birlikte"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Yenilikler",
+        "CARD_HEADING": "IPTVnator {{version}} yenilikleri",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "İleri",
+        "DONE": "Bitti",
+        "ALL_CHANGES": "Tüm değişiklikler",
+        "ALSO": "Bu sürümde ayrıca",
+        "FULL_NOTES": "Tüm sürüm notları",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Girişi tek tıkla atlayın",
+            "SKIP_INTRO_TEXT": "Açılış jeneriğinde bir düğme görünür. Ona veya S tuşuna basın, bölüm başlasın.",
+            "PASTE_SOURCE_TITLE": "Yapıştırarak kaynak ekleyin",
+            "PASTE_SOURCE_TEXT": "Sağlayıcınızın mesajının tamamını kopyalayıp yapıştırın. IPTVnator bağlantıyı, kullanıcı adını ve şifreyi bulur.",
+            "COPIES_TITLE": "Bir filmin tüm kopyaları",
+            "COPIES_TEXT": "Film sayfası hangi kaynaklarınızda olduğunu ve kalitesini gösterir. Birini seçip izleyin.",
+            "THEMES_TITLE": "On altı yeni renk teması",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin ve diğerleri, açık ve koyu. Ayarlar'dan birini seçin.",
+            "ALSO_PICTURE": "Oynatıcıda parlaklık, kontrast ve renk kaydırıcıları",
+            "ALSO_LANGUAGE": "Oynatıcı ses ve altyazı dilinizi hatırlar"
+        }
     }
 }

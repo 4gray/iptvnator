@@ -8,7 +8,12 @@
 
 <app-epg-progress-panel />
 
-<app-update-notification-panel />
+<app-update-notification-panel #updates />
+
+<app-whats-new-panel
+    [ready]="startup.complete()"
+    [blocked]="updates.isVisible()"
+/>
 
 @if (mountWindowControls) {
     <app-window-controls />
