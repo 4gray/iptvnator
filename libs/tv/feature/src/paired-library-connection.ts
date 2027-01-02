@@ -3,6 +3,7 @@ import {
     disconnectLibrary,
     LibraryError,
     resetProfileSyncConnection,
+    retainedSyncPreferences,
     sameVerifiedSyncConnection,
     ServerLibrary,
     type TvPairedDevice,
@@ -100,10 +101,12 @@ export async function connectPairedLibrary(
                 current.library,
                 settings
             );
-            const bound =
-                sameOwner && current.library?.profileSync
-                    ? { ...settings, profileSync: current.library.profileSync }
-                    : settings;
+            const bound = {
+                ...settings,
+                ...retainedSyncPreferences(
+                    sameOwner ? current.library : undefined
+                ),
+            };
             return {
                 ...(serverMode && !sameOwner
                     ? resetProfileSyncConnection(retained)

@@ -1,5 +1,11 @@
 {
     "words": {
+        "Could not save the startup preference.": "Başlangıç tercihi kaydedilemedi.",
+        "Home startup prefetch": "Ana ekran başlangıç ön yüklemesi",
+        "Prepare Continue Watching before profile selection": "Profil seçilmeden önce İzlemeye devam et bölümünü hazırla",
+        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Yalnızca bu TV’de, PIN olmayan uygun yetişkin profiller için ilk görünür sayfa hazırlanır. Kişisel izleme ilerlemesi, profil seçilene kadar gösterilmez. PIN’li, çocuk ve yerel ilerleme kullanan profiller asla önceden yüklenmez.",
+        "Turn startup prefetch off": "Başlangıç ön yüklemesini kapat",
+        "Allow startup prefetch on this TV": "Bu TV’de başlangıç ön yüklemesine izin ver",
         "Personal synchronization uses the selected server profile.": "Kişisel eşitleme, seçilen sunucu profilini kullanır.",
         "Connect to your server and choose how personal viewing data is shared.": "Sunucunuzu bağlayın ve kişisel izleme verilerinin nasıl paylaşılacağını seçin.",
         "Connect library and sync profiles": "Kitaplığı bağla ve profilleri eşitle",

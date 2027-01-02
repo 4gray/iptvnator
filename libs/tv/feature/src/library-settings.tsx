@@ -7,6 +7,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
 import { LibrarySharingSettings } from './library-sharing-settings';
+import { ResumePrefetchSettings } from './resume-prefetch-settings';
 import {
     ServerProfileSyncChoice,
     serverProfileSyncEnabled,
@@ -219,6 +220,7 @@ function SavedLibraryControls({
     serverMode: boolean;
     syncChoice?: ProfileSyncChoice;
 }) {
+    const syncAll = syncChoice === 'all';
     return (
         <>
             <p class="muted">
@@ -258,17 +260,15 @@ function SavedLibraryControls({
                 <button
                     type="button"
                     data-focus="library:personal-apply"
-                    disabled={
-                        syncChoice === 'all' &&
-                        (tv.library.busy || !!tv.playing)
-                    }
+                    disabled={syncAll && (tv.library.busy || !!tv.playing)}
                     onClick={() => void tv.library.setPersonalSync(syncChoice)}
                 >
-                    {syncChoice === 'all'
+                    {syncAll
                         ? 'Apply synchronization to all authorized profiles'
                         : 'Keep personal data on this TV'}
                 </button>
             )}
+            {serverMode && syncAll && <ResumePrefetchSettings tv={tv} />}
             <LibrarySharingSettings tv={tv} />
             <BrowsingSettings tv={tv} />
         </>

@@ -15,6 +15,7 @@ import {
     DEFAULT_PERSONAL_SCOPE,
 } from '@iptvnator/shared/interfaces/profiles';
 import { ServerLibrary } from './library';
+import { takePrefetchSelection } from './prefetch-profile-list';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
 import { checkpointFingerprint } from './playback-journal';
@@ -234,6 +235,9 @@ export class UserDataRepository {
                 this.serverClient && library.profileSync?.choice === 'all'
             );
             const verified = client.supportsPersonalSync(library.instanceId);
+            const prefetchSelection = verified
+                ? takePrefetchSelection(profile)
+                : undefined;
             check();
             // Commit the old player checkpoint before switching its owner.
             await checkpoint();
@@ -275,6 +279,7 @@ export class UserDataRepository {
                 this.defaultAuthorized = state ? undefined : library;
                 this.transition(state ? { profile, state } : undefined);
             });
+            return prefetchSelection;
         } finally {
             signal.removeEventListener('abort', cancel);
         }

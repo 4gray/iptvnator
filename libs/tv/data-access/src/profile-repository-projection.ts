@@ -129,6 +129,12 @@ export function namedEdit(
     next: UserData,
     progress?: Progress
 ) {
+    if (
+        next.library?.resumePrefetch !== before.library?.resumePrefetch ||
+        next.library?.resumePrefetchDisabled !==
+            before.library?.resumePrefetchDisabled
+    )
+        throw new Error('Return to Default to change startup prefetch.');
     const viewing = personal(next);
     const previous = personal(before);
     const localChanged = differs(viewing, previous, Object.keys(viewing));

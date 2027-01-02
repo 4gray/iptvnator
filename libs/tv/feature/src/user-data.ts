@@ -142,6 +142,8 @@ export function useUserData(
         data,
         namedProfile: named,
         activityWriter,
+        resumeSourceWarmup: session.resumeSourceWarmup,
+        resumePrefetch: session.resumePrefetch,
         ownsView: owns,
         viewSignal: view.abort.signal,
         playback,

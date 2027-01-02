@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ACTIVITY_RESUME_PREVIEW_MAX_LIMIT } from '@iptvnator/shared/interfaces/activity-sync';
 import {
     ActivityResumeLibrary,
@@ -15,7 +15,7 @@ import {
     type ResumePreviewPage,
     type TvActivityWriter,
 } from '@iptvnator/tv/data-access';
-import type { Source, UserData } from '@iptvnator/tv/util';
+import { identity, type Source, type UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { initialResumeDemand } from './continue-watching-rail';
 
@@ -31,7 +31,7 @@ export function useResumePreview(
     latest.current = { user, publish, complete, playing, writer };
     const more = useRef<(count?: number) => void>();
     const data = user.data;
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (
             !tvLibraryReadOptimizations() ||
             complete ||
@@ -74,16 +74,17 @@ export function useResumePreview(
             )
                 return;
             try {
-                const page = await readResumePage(
+                const page = await loadResumePage(
+                    user,
                     client,
                     source,
-                    library.instanceId,
-                    favoritePersonalScope(data),
                     count,
+                    current,
+                    owns,
                     controller.signal,
                     previous
                 );
-                if (owns() && sameActivitySource(current(), source))
+                if (page && owns() && sameActivitySource(current(), source))
                     pages.set(source.id, page);
             } catch {
                 pages.delete(source.id);
@@ -203,16 +204,55 @@ async function previewRow(
 ) {
     if (!page || !owns() || !sameActivitySource(current(), source)) return;
     try {
-        return {
+        const entries = await visibleResumeEntries(
+            current(),
             source,
-            entries: await visibleResumeEntries(
-                current(),
-                source,
-                page,
-                writer?.store
-            ),
-        };
+            page,
+            writer?.store
+        );
+        const artwork = new Map<string, string>();
+        for (const {
+            address: { content },
+        } of entries) {
+            const id =
+                content.kind === 'episode'
+                    ? identity(source, 'series', content.seriesId)
+                    : identity(source, 'movie', content.id);
+            const poster = page.artwork?.get(id);
+            if (poster) artwork.set(id, poster);
+        }
+        return { source, entries, artwork };
     } catch {
         return undefined;
     }
+}
+
+async function loadResumePage(
+    user: ReturnType<typeof useUserData>,
+    client: ActivityResumeLibrary,
+    source: Source,
+    count: number,
+    current: () => UserData,
+    owns: () => boolean,
+    signal: AbortSignal,
+    previous?: ResumePreviewPage
+) {
+    const early = !previous
+        ? await user.resumePrefetch?.take(source, current, signal)
+        : undefined;
+    if (!owns()) return;
+    if (early) return early;
+    const data = user.data;
+    return readResumePage(
+        client,
+        source,
+        data.library!.instanceId,
+        favoritePersonalScope(data),
+        count,
+        signal,
+        previous,
+        user.resumeSourceWarmup?.current
+            ? { source: user.resumeSourceWarmup.current, current }
+            : undefined
+    );
 }

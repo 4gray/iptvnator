@@ -794,6 +794,24 @@ outbox. After offline startup, a successful catalogue refresh retries failed
 profile discovery before restoring automatic sharing. Selecting a profile
 never initializes other profiles' storage.
 
+### Preparing Continue Watching before selection
+
+The Default profile in Server Client can separately allow this TV to prepare
+the first Continue Watching page at startup. The setting is off by default.
+It requires verified profile sync, consent to read progress in that profile
+and an eligible adult profile without a PIN. The chooser stays interactive.
+An inactive profile gets no new consent or viewing history from this read.
+Revoking sharing or replacing the paired owner invalidates the preference.
+
+The optional `activity-resume-prefetch-v1` route uses the server's scoped
+read authorization, including device enrollment in hosted mode. It checks
+profile revision, exact scope, PIN policy and source version before returning
+a bounded page. The TV keeps prepared progress in memory. Only the matching
+verified selection may consume it after rechecking the source. Direct image
+requests wait until selection. Any missing proof falls back to the ordinary
+selected-profile flow. The library read optimizations switch also disables
+preparation.
+
 ## Shared profile discovery (transport foundation)
 
 The TV's server-library client understands the existing `profiles-v1` capability

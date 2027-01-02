@@ -160,4 +160,8 @@ export { createDiagnosticsTimeFormatter } from './diagnostics-time';
 export * from './seek-scrub';
 export * from './track-language';
 
-export type { ProfileSyncGrant, ProfileSyncPreferences } from './profile-sync';
+export type {
+    ProfileSyncGrant,
+    ProfileSyncPreferences,
+    ResumePrefetchGrant,
+} from './profile-sync';

@@ -221,6 +221,61 @@ test('native resume preview checks fresh identity and capability before scoped r
     assert.equal((await fallback.result).returnValue,true);
 });
 
+test('native prefetch admits only paired bounded unprotected-profile revision shape',()=>{
+    const route='/v1/activity/sources/source%2Fid/resume-prefetch';
+    const id='01234567-0123-0123-0123-0123456789ab';
+    const valid={backend:origin+'/library',instanceId:'fixture',token,deviceKey:key,method:'GET',path:route+'?profileId='+id+'&profilesRevision=9&scope=profile%3A'+id+'&limit=12',ifMatch:'"source-generation"'};
+    const op=decodeOperation(valid);
+    assert.equal(op.resumePrefetch,true);
+    assert.equal(op.path,valid.path);
+    assert.equal(op.headers['If-Match'],valid.ifMatch);
+    assert.equal(op.headers['Cache-Control'],'no-store');
+    assert.equal(decodeOperation({...valid,path:route+'?profileId=default&profilesRevision=0&scope=shared&limit=32'}).resumePrefetch,true);
+    for(const bad of [
+        {...valid,token:undefined,deviceKey:undefined},
+        {...valid,ifMatch:undefined}, {...valid,ifMatch:'W/"v"'},
+        {...valid,path:valid.path+'&scope=shared'}, {...valid,path:valid.path+'&cursor=abc'},
+        {...valid,path:valid.path.replace('profilesRevision=9','profilesRevision=09')},
+        {...valid,path:valid.path.replace('profilesRevision=9','profilesRevision=9007199254740992')},
+        {...valid,path:valid.path.replace('limit=12','limit=33')},
+        {...valid,path:valid.path.replace('scope=profile%3A'+id,'scope=shared')},
+        {...valid,path:valid.path.replace('profileId='+id,'profileId=default')},
+        {...valid,method:'POST',body:'{}'}, {...valid,body:'{}'}
+    ])assert.throws(()=>decodeOperation(bad));
+});
+
+test('native prefetch needs all personal capabilities and exact identity before sending scope',async()=>{
+    const lane=libraryLaneFixture();
+    const preview={path:'/v1/activity/sources/source/resume-prefetch?profileId=default&profilesRevision=2&scope=shared&limit=12',ifMatch:'"source-generation"'};
+    const cap=['activity-resume-prefetch-v1','profiles-v1','favorites-v1','activity-v1','history-v1'];
+    for (const missing of cap) {
+        const partial=libraryLaneFixture();
+        const request=partial.start(preview);
+        partial.reply(partial.calls[0],'fixture',cap.filter(value=>value!==missing));
+        assert.equal((await request.result).returnValue,false);
+        assert.equal(partial.calls.length,1);
+    }
+    const older=lane.start(preview);
+    lane.reply(lane.calls[0],'fixture',['profiles-v1']);
+    assert.equal((await older.result).returnValue,false);
+    assert.equal(lane.calls.length,1);
+    const replaced=lane.start(preview);
+    lane.reply(lane.calls[1],'replaced',cap);
+    assert.equal((await replaced.result).returnValue,false);
+    assert.equal(lane.calls.length,2);
+    const request=lane.start(preview);
+    lane.reply(lane.calls[2],'fixture',cap);
+    assert.equal(lane.calls[3].path,preview.path);
+    assert.equal(lane.calls[3].headers['If-Match'],preview.ifMatch);
+    lane.calls[3].cb(null,{status:409,headers:{},body:'{}'});
+    assert.equal((await request.result).status,409);
+    const pending=lane.start(preview);
+    pending.cancel();
+    assert.equal((await pending.result).returnValue,false);
+    lane.reply(lane.calls[4],'fixture',cap);
+    assert.equal(lane.calls.length,5);
+});
+
 test('opt-in native HTTP reuses an exact origin connection but isolates original DNS host and retires idle sockets',async(t)=>{
     const http=require('http'),nativeHttp=require('./native-library-http.cjs').createNativeLibraryHttp(require('fs'),80);
     const ids=new Map(),sockets=new Set();

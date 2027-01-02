@@ -1,4 +1,4 @@
-import express, { Router } from 'express';
+import express, { Router, type Request } from 'express';
 import {
     ACTIVITY_RESUME_PREVIEW_MAX_LIMIT,
     parseActivityAddress,
@@ -8,8 +8,12 @@ import type { ServerStorage } from './server-storage';
 import { ServerActivityService } from './activity-service';
 import { StorageRequestError } from './storage-route-errors';
 import { scopeQuery } from './profile-scope-guard';
+import { resumePrefetch } from './activity-resume-prefetch';
 
-export function createActivityRouter(storage: ServerStorage): Router {
+export function createActivityRouter(
+    storage: ServerStorage,
+    prefetchAuthorize?: (req: Request) => Promise<boolean>
+): Router {
     const router = Router();
     const service = new ServerActivityService(storage);
     router.use('/activity', (req, res, next) => {
@@ -118,6 +122,7 @@ export function createActivityRouter(storage: ServerStorage): Router {
             throw error;
         }
     });
+    mountResumePrefetch(router, storage, service, prefetchAuthorize);
     router.use('/activity', express.json({ limit: 64 * 1024 }));
     router.post('/activity/read', (req, res) => {
         const address = parse(() => parseActivityAddress(req.body?.address));
@@ -145,6 +150,28 @@ export function createActivityRouter(storage: ServerStorage): Router {
         }
     });
     return router;
+}
+
+function mountResumePrefetch(
+    router: Router,
+    storage: ServerStorage,
+    service: ServerActivityService,
+    prefetchAuthorize?: (req: Request) => Promise<boolean>
+) {
+    if (prefetchAuthorize) {
+        router.get(
+            '/activity/sources/:id/resume-prefetch',
+            async (req, res) => {
+                if (!(await prefetchAuthorize(req)))
+                    throw new StorageRequestError(
+                        403,
+                        'prefetch_forbidden',
+                        'Profile prefetch requires paired access.'
+                    );
+                res.json(resumePrefetch(storage, service, req));
+            }
+        );
+    }
 }
 
 function parse<T>(read: () => T): T {

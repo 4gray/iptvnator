@@ -4,6 +4,8 @@ import {
     UserDataRepository,
     UserDataStorage,
     chooseProfileSync,
+    chooseResumePrefetch,
+    validResumePrefetchGrant,
     validProfileSyncGrant,
     applyProfileSync,
     ensureProfileSyncDevices,
@@ -11,47 +13,18 @@ import {
     activityWriteEnabled,
     historyWriteEnabled,
 } from '@iptvnator/tv/data-access';
-import { initialData, type UserData } from '@iptvnator/tv/util';
+
 import { fakeIndexedDb } from './fake-idb';
+import { a, aId, b, bId, server, signal } from './profile-runtime-fixture';
+
 import {
-    a,
-    aId,
-    b,
-    bId,
-    media,
-    server,
-    signal,
-} from './profile-runtime-fixture';
-import { source } from './favorites-fixture';
-
-const library = {
-    url: 'http://library.example/api',
-    instanceId: 'inst-1',
-    token: 'paired-device-owner-a',
-    lastSync: 0,
-    originals: {},
-};
-const local = (): UserData => ({
-    ...initialData(),
     library,
-    sources: [source],
-    favorites: [media('Local favorite')],
-});
-function requiredLibrary(data: UserData) {
-    assert.ok(data.library);
-    return data.library;
-}
-const synced = () => ({
-    ...local(),
-    library: chooseProfileSync(library, 'all', true),
-});
-const capabilities = [
-    'profiles-v1',
-    'favorites-v1',
-    'activity-v1',
-    'history-v1',
-];
-
+    local,
+    requiredLibrary,
+    synced,
+    capabilities,
+    setup,
+} from './server-profile-sync-fixture';
 function readOnly(scope: string) {
     return {
         url: library.url,
@@ -59,21 +32,6 @@ function readOnly(scope: string) {
         scope,
         generation: 'synthetic-read-only',
     };
-}
-
-async function setup(
-    t: Parameters<typeof fakeIndexedDb>[0],
-    data: UserData,
-    serverClient = true
-) {
-    fakeIndexedDb(t);
-    const storage = new UserDataStorage();
-    await storage.write(data);
-    const repo = new UserDataRepository(storage, () => undefined, serverClient);
-    await repo.load();
-    if (serverClient && data.library)
-        await repo.confirmDefaultSync(data.library, signal(), true);
-    return { storage, repo };
 }
 
 test('a first device grant preserves legacy read-only preferences on Default and a named profile', async (t) => {
@@ -363,4 +321,65 @@ test('active named profile capability revoke is fenced and does not rewrite inac
         (await storage.read()).favoritesConsent,
         defaults.favoritesConsent
     );
+});
+
+test('revoking sync retires prefetch and requires a separate fresh choice on reactivation', async (t) => {
+    const { storage, repo } = await setup(t, synced());
+    const toggle = (enabled: boolean) =>
+        repo.update((data) => ({
+            ...data,
+            library: chooseResumePrefetch(requiredLibrary(data), enabled),
+        }));
+    await toggle(true);
+    const first = validResumePrefetchGrant(repo.data.library);
+    assert.ok(first);
+    await repo.update((data) => ({
+        ...data,
+        library: chooseProfileSync(requiredLibrary(data), 'local', false, true),
+    }));
+    assert.equal(
+        validResumePrefetchGrant((await storage.read()).library),
+        undefined
+    );
+    await repo.update((data) => ({
+        ...data,
+        library: chooseProfileSync(requiredLibrary(data), 'all', true),
+    }));
+    assert.equal(
+        validResumePrefetchGrant((await storage.read()).library),
+        undefined
+    );
+    await toggle(true);
+    const active = validResumePrefetchGrant((await storage.read()).library);
+    assert.ok(active);
+    assert.notEqual(active.generation, first.generation);
+    assert.notEqual(active.grantGeneration, first.grantGeneration);
+    await toggle(false);
+    assert.equal(validResumePrefetchGrant(repo.data.library), undefined);
+    assert.equal((await storage.read()).library?.resumePrefetchDisabled, true);
+});
+
+test('only Default can change the device startup preference, preserving personal state', async (t) => {
+    server(t, undefined, capabilities);
+    const { storage, repo } = await setup(t, synced());
+    const defaults = await storage.read();
+    assert.equal(validResumePrefetchGrant(defaults.library), undefined);
+    await repo.update((data) => ({
+        ...data,
+        library: chooseResumePrefetch(requiredLibrary(data), true),
+    }));
+    const enabled = await storage.read();
+    assert.ok(validResumePrefetchGrant(enabled.library));
+    assert.deepEqual({ ...enabled, library: defaults.library }, defaults);
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    const selected = await storage.readProfileState(library, b);
+    await assert.rejects(
+        repo.update((data) => ({
+            ...data,
+            library: chooseResumePrefetch(requiredLibrary(data), false),
+        })),
+        /Return to Default/
+    );
+    assert.deepEqual(await storage.read(), enabled);
+    assert.deepEqual(await storage.readProfileState(library, b), selected);
 });

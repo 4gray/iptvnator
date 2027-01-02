@@ -8,6 +8,8 @@ import {
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { identity, type Source, type UserData } from '@iptvnator/tv/util';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
+import { LibraryError } from './library-error';
+import type { ResumeSourceWarmup } from './resume-source-warmup';
 import { sameLibrarySource } from './library-sources';
 import {
     MAX_ACTIVITY_ENTRIES,
@@ -57,6 +59,7 @@ export interface ResumePreviewPage {
     revision: string;
     incarnation: string;
     entries: ActivityEntry[];
+    artwork?: ReadonlyMap<string, string>;
     cursor?: string;
 }
 
@@ -148,15 +151,45 @@ function verifyResumeEntries(combined: ActivityEntry[]) {
         throw new Error('Invalid resume selection.');
 }
 
-/** Exact source document proof before first page; later cursor remains fenced by ETag/revision. */
+export interface ResumeSourceReader {
+    catalogueSource(
+        sourceId: string,
+        signal: AbortSignal,
+        coalesceRead?: boolean
+    ): Promise<{ source: Source; etag: string }>;
+}
+export async function readResumeSourceEtag(
+    client: ResumeSourceReader,
+    source: Source,
+    signal: AbortSignal,
+    coalesceRead = true
+) {
+    if (signal.aborted) throw new Error('Resume preview cancelled.');
+    const remote = await client.catalogueSource(
+        source.libraryId!,
+        signal,
+        coalesceRead
+    );
+    if (
+        signal.aborted ||
+        remote.source.libraryId !== source.libraryId ||
+        !sameLibrarySource(source, remote.source) ||
+        remote.source.password !== source.password ||
+        remote.source.userAgent !== source.userAgent ||
+        remote.source.referrer !== source.referrer ||
+        remote.source.origin !== source.origin ||
+        !/^"[\x21\x23-\x7e]{1,510}"$/.test(remote.etag)
+    )
+        throw new Error('Resume source changed.');
+    return remote.etag;
+}
+
+/** Exact source document before first page; later cursor remains fenced by ETag/revision.
+ * A warmed ETag is nonpersonal metadata, not an authorization decision. Native
+ * identity/capability preflight and server current If-Match still run normally. */
 export async function readResumePage(
-    client: {
+    client: ResumeSourceReader & {
         supportsResumePreview: ActivityResumeLibrary['supportsResumePreview'];
-        catalogueSource(
-            sourceId: string,
-            signal: AbortSignal,
-            coalesceRead?: boolean
-        ): Promise<{ source: Source; etag: string }>;
         resumePreview: ActivityResumeLibrary['resumePreview'];
     },
     source: Source,
@@ -164,48 +197,60 @@ export async function readResumePage(
     scope: PersonalScope,
     limit: number,
     signal: AbortSignal,
-    previous?: ResumePreviewPage
+    previous?: ResumePreviewPage,
+    warm?: { source: ResumeSourceWarmup; current: () => UserData }
 ) {
     if (signal.aborted) throw new Error('Resume preview cancelled.');
-    let etag = previous?.etag;
-    if (!etag) {
-        if (!(await client.supportsResumePreview(signal)) || signal.aborted)
-            throw new Error('Resume preview unavailable.');
-        const remote = await client.catalogueSource(
-            source.libraryId!,
+    if (
+        !previous &&
+        (!(await client.supportsResumePreview(signal)) || signal.aborted)
+    )
+        throw new Error('Resume preview unavailable.');
+    const warmed =
+        !previous && warm
+            ? await warm.source.take(warm.current, source, signal)
+            : undefined;
+    let etag =
+        previous?.etag ??
+        warmed ??
+        (await readResumeSourceEtag(client, source, signal));
+    const request = async () => {
+        if (signal.aborted) throw new Error('Resume preview cancelled.');
+        const value = await client.resumePreview(
+            source,
+            etag,
+            scope,
+            limit,
             signal,
-            true
+            previous?.cursor
         );
+        if (signal.aborted) throw new Error('Resume preview cancelled.');
+        return verifyResumePage(
+            value,
+            source,
+            instanceId,
+            scope,
+            etag,
+            limit,
+            previous
+        );
+    };
+    try {
+        return await request();
+    } catch (error) {
+        // Only a positively known stale source revision may retry the normal
+        // selected-source read. Authorization, mismatched replies and cancellation never retry.
         if (
-            remote.source.libraryId !== source.libraryId ||
-            !sameLibrarySource(source, remote.source) ||
-            remote.source.password !== source.password ||
-            remote.source.userAgent !== source.userAgent ||
-            remote.source.referrer !== source.referrer ||
-            remote.source.origin !== source.origin
+            !warmed ||
+            !warm?.source.canRetry(warm.current(), source, scope, signal) ||
+            signal.aborted ||
+            !(error instanceof LibraryError) ||
+            error.status !== 412
         )
-            throw new Error('Resume source changed.');
-        etag = remote.etag;
+            throw error;
+        etag = await readResumeSourceEtag(client, source, signal);
+        return request();
     }
-    if (signal.aborted) throw new Error('Resume preview cancelled.');
-    const value = await client.resumePreview(
-        source,
-        etag,
-        scope,
-        limit,
-        signal,
-        previous?.cursor
-    );
-    if (signal.aborted) throw new Error('Resume preview cancelled.');
-    return verifyResumePage(
-        value,
-        source,
-        instanceId,
-        scope,
-        etag,
-        limit,
-        previous
-    );
 }
 
 /** Do not let fast previews supersede durable pending commands, conflicts or

@@ -42,3 +42,5 @@ export {
     resolveSourcePreview,
     type PreviewAction,
 } from './source-preview-action';
+export { useInitialResumeGate } from './use-initial-resume-gate';
+export { useResumeSourceWarmup } from './use-resume-source-warmup';

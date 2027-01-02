@@ -3,19 +3,19 @@ import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
 import { LibraryError, libraryResponseError } from './library-error';
 import { readLibrarySources } from './library-read-sources';
-import type {
-    HistoryScope,
-    HistoryOperation,
+import {
+    HISTORY_SYNC_CAPABILITY,
+    type HistoryScope,
+    type HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
-import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { personalSyncCapabilities } from './server-profile-sync-capabilities';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
+import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
     type PersonalScope,
-    PROFILES_CAPABILITY,
     parseUnlockResponse,
     type ServerProfile,
     type ServerProfileList,
@@ -26,10 +26,18 @@ import type {
     TvAccessSession,
 } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
-import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
-import { validatedProfileList } from './validated-profile-list';
+import {
+    validatedProfileList,
+    verifiedProfileServer,
+    verifiedUnlockedProfile,
+} from './validated-profile-list';
+import {
+    rememberAuthenticatedPrefetchList,
+    rememberPrefetchSelection,
+    supportsResumePrefetch,
+} from './prefetch-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 import { verifiedLibraryInstance } from './verified-library-instance';
@@ -153,16 +161,7 @@ export class ServerLibrary {
         this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
             ? info.instanceId
             : undefined;
-        if (
-            !Array.isArray(info.capabilities) ||
-            !info.capabilities.includes(PROFILES_CAPABILITY)
-        )
-            return false;
-        if (info.auth === 'token' && !this.token && !this.access)
-            throw new LibraryError(
-                'Server access denied. Check the library access token.'
-            );
-        return true;
+        return verifiedProfileServer(info, !!this.token || !!this.access);
     }
 
     protected async profileRequest(
@@ -196,8 +195,16 @@ export class ServerLibrary {
     async listProfiles(
         signal: AbortSignal
     ): Promise<ServerProfileList | undefined> {
-        if (!(await this.identifyProfiles(signal))) return undefined;
-        return this.readProfiles(signal);
+        const info = await this.identifyProfiles(signal);
+        if (!info) return undefined;
+        const list = await this.readProfiles(signal);
+        if (!supportsResumePrefetch(info.capabilities)) return list;
+        return rememberAuthenticatedPrefetchList(list, {
+            url: this.url,
+            instanceId: this.expectedInstance,
+            token: this.token,
+            access: this.access,
+        });
     }
     private async readProfiles(signal: AbortSignal) {
         return validatedProfileList(
@@ -226,7 +233,7 @@ export class ServerLibrary {
         if (!list?.enabled || !profile || profile.kids)
             throw new LibraryError('This profile is not available on this TV.');
         this.requireProfileRequest(signal);
-        if (!profile.hasPin) return profile;
+        if (!profile.hasPin) return rememberPrefetchSelection(profile, list);
         if (!/^[0-9]{4,8}$/.test(pin))
             throw new LibraryError('Enter the profile PIN (4 to 8 digits).');
         // Native libraryRequest rechecks exact server identity and profiles capability
@@ -250,18 +257,8 @@ export class ServerLibrary {
             quickList,
             true
         );
-        if (!current?.enabled || current.revision !== list.revision)
-            throw new LibraryError('Server profiles changed. Choose again.');
         this.requireProfileRequest(signal);
-        const selected = current.profiles.find((item) => item.id === id);
-        if (
-            !selected ||
-            selected.kids ||
-            !selected.hasPin ||
-            selected.scope !== profile.scope
-        )
-            throw new LibraryError('Server profiles changed. Choose again.');
-        return selected;
+        return verifiedUnlockedProfile(current, list.revision, profile);
     }
     private selectionProfileList(
         signal: AbortSignal,

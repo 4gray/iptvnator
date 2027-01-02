@@ -1,5 +1,11 @@
 {
     "words": {
+        "Could not save the startup preference.": "Не удалось сохранить настройку предзагрузки.",
+        "Home startup prefetch": "Предзагрузка главного экрана при запуске",
+        "Prepare Continue Watching before profile selection": "Подготовить «Продолжить просмотр» до выбора профиля",
+        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Только на этом телевизоре подготавливается первая видимая страница для разрешённых взрослых профилей без PIN-кода. Личный прогресс показывается только после выбора профиля. Профили с PIN-кодом, детские профили и профили с локальным прогрессом никогда не предзагружаются.",
+        "Turn startup prefetch off": "Отключить предзагрузку при запуске",
+        "Allow startup prefetch on this TV": "Разрешить предзагрузку при запуске на этом телевизоре",
         "Personal synchronization uses the selected server profile.": "Личная синхронизация использует выбранный профиль сервера.",
         "Connect to your server and choose how personal viewing data is shared.": "Подключите сервер и выберите способ обмена личными данными просмотра.",
         "Connect library and sync profiles": "Подключить библиотеку и синхронизировать профили",

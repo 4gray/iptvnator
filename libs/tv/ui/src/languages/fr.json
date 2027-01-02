@@ -1,5 +1,11 @@
 {
     "words": {
+        "Could not save the startup preference.": "Impossible d’enregistrer la préférence de démarrage.",
+        "Home startup prefetch": "Préchargement de l’accueil au démarrage",
+        "Prepare Continue Watching before profile selection": "Préparer Reprendre le visionnement avant la sélection du profil",
+        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Sur ce téléviseur uniquement, préparez la première page visible pour les profils adultes admissibles sans code PIN. La progression personnelle ne s’affiche qu’après la sélection du profil. Les profils avec code PIN, les profils enfants et ceux utilisant la progression locale ne sont jamais préchargés.",
+        "Turn startup prefetch off": "Désactiver le préchargement au démarrage",
+        "Allow startup prefetch on this TV": "Autoriser le préchargement au démarrage sur ce téléviseur",
         "Personal synchronization uses the selected server profile.": "La synchronisation personnelle utilise le profil sélectionné sur le serveur.",
         "Connect to your server and choose how personal viewing data is shared.": "Connectez votre serveur et choisissez comment partager vos données de visionnement personnelles.",
         "Connect library and sync profiles": "Connecter la bibliothèque et synchroniser les profils",

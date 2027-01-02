@@ -10,8 +10,8 @@ export function useTvSharing(
     user: ReturnType<typeof useUserData>,
     playing: boolean
 ) {
-    const favoritesSync = useFavoritesSync(user, playing);
     const activitySync = useServerActivity(user, playing);
+    const favoritesSync = useFavoritesSync(user, playing);
     const historySync = useServerHistory(user, playing);
     return {
         favoritesSync,

@@ -11,6 +11,7 @@ import {
     resolveActivityEpisodes,
     loggedProviderGateway,
     sameActivityView,
+    sameActivitySource,
     type ActivitySnapshot,
 } from '@iptvnator/tv/data-access';
 import type { Media, UserData } from '@iptvnator/tv/util';
@@ -144,6 +145,8 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
         fullSnapshot,
         fullSettled,
         clear,
+        previewSettled: earlySnapshot !== undefined,
+        prefetchedArtwork: selectedArtwork(user.data, snapshot),
         replacePreview,
         latestSnapshot,
         replace,
@@ -155,4 +158,13 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
             [user.data, snapshot]
         ),
     };
+}
+
+function selectedArtwork(data: UserData, snapshot?: ActivitySnapshot) {
+    const posters = new Map<string, string>();
+    if (!snapshot || !sameActivityView(data, snapshot.started)) return posters;
+    for (const row of snapshot.sources)
+        if (sameActivitySource(data, row.source))
+            for (const [id, url] of row.artwork ?? []) posters.set(id, url);
+    return posters;
 }

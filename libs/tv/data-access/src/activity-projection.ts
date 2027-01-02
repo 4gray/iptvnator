@@ -33,6 +33,7 @@ export interface ActivitySnapshot {
     sources: {
         source: Source;
         entries: ActivityEntry[];
+        artwork?: ReadonlyMap<string, string>;
         resolvedEpisodes?: ResolvedActivityEpisodes;
     }[];
 }

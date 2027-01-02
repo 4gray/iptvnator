@@ -12,3 +12,12 @@ export interface ProfileSyncPreferences {
     activity?: 'local' | 'server' | 'write';
     history?: 'local' | 'server' | 'write';
 }
+
+/** Separate opt-in for preparing unprotected profile resume pages before choice. */
+export interface ResumePrefetchGrant {
+    url: string;
+    instanceId: string;
+    ownerBinding: string;
+    grantGeneration: string;
+    generation: string;
+}

@@ -307,13 +307,18 @@ export function fenceProfileSyncProjection(data: UserData): UserData {
 import { mergeLibrary, disconnectLibrary } from './library-sources';
 
 /** Retain preferences only for the already verified exact owner. */
-function retainedOwnerSettings(
+export function retainedSyncPreferences(
     library?: LibrarySettings
 ): Partial<LibrarySettings> {
     if (!library) return {};
     return {
         ...(library.profileSync ? { profileSync: library.profileSync } : {}),
-        ...(library.access ? { access: library.access } : {}),
+        ...(library.resumePrefetch !== undefined
+            ? { resumePrefetch: library.resumePrefetch }
+            : {}),
+        ...(library.resumePrefetchDisabled !== undefined
+            ? { resumePrefetchDisabled: library.resumePrefetchDisabled }
+            : {}),
     };
 }
 
@@ -335,7 +340,10 @@ export function mergeServerProfileLibrary(
     );
     const settings = {
         ...result.settings,
-        ...retainedOwnerSettings(sameOwner ? current.library : undefined),
+        ...retainedSyncPreferences(sameOwner ? current.library : undefined),
+        ...(sameOwner && current.library?.access
+            ? { access: current.library.access }
+            : {}),
         originals: same ? (current.library?.originals ?? {}) : {},
     };
     const retained = same ? current : disconnectLibrary(current);
