@@ -92,6 +92,8 @@ export class GlobalSearchRouteComponent {
     readonly waitingXtreamSources = computed(
         () => this.xtream?.waiting().length ?? 0
     );
+    /** A source's own search starts at three characters, this page at two. */
+    readonly canOpenSourceSearch = computed(() => this.term().length >= 3);
     readonly failedXtreamSources = computed(() =>
         this.xtreamGroups().filter(({ state }) => state === 'failed')
     );

@@ -317,7 +317,10 @@ export class SearchResultsComponent implements AfterViewInit {
         const excludeHidden = this.excludeHidden();
 
         if (this.isGlobalSearch) {
-            this.searchGlobal(this.searchTerm(), types, excludeHidden);
+            // A browser's page searches the portals itself.
+            if (this.hasSearchIndex) {
+                this.searchGlobal(this.searchTerm(), types, excludeHidden);
+            }
         } else {
             this.xtreamStore.searchContent({
                 term: this.searchTerm(),
@@ -386,7 +389,6 @@ export class SearchResultsComponent implements AfterViewInit {
                 : excludeHidden;
 
         if (
-            !this.hasSearchIndex ||
             trimmedTerm.length < this.minSearchLength ||
             effectiveTypes.length === 0
         ) {

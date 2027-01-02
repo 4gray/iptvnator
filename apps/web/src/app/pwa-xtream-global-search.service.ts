@@ -222,17 +222,21 @@ export class PwaXtreamGlobalSearchService {
             if (loaded.includes(type)) {
                 continue;
             }
+            // The whole catalog stays in memory, also the rows a lock or a
+            // category selection keeps out of the answer: count the total.
+            let held = 0;
             const rows = await this.dataSource.getContent(
                 playlistId,
                 credentials,
                 type,
                 undefined,
-                undefined,
+                (total) => (held = total),
                 { signal, includeHidden: true }
             );
             this.ownedRows.set(
                 playlistId,
-                (this.ownedRows.get(playlistId) ?? 0) + rows.length
+                (this.ownedRows.get(playlistId) ?? 0) +
+                    Math.max(held, rows.length)
             );
         }
     }

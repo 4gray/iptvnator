@@ -79,7 +79,7 @@
     </ng-container>
     <ng-container global-search-suffix>
         @for (group of xtreamGroups(); track group.playlistId) {
-            @if (group.more) {
+            @if (group.more && canOpenSourceSearch()) {
                 <div class="search-actions">
                     <a
                         mat-button

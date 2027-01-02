@@ -37,6 +37,7 @@ function context(
 describe('PwaXtreamGlobalSearchService', () => {
     let cache: Map<string, Row[]>;
     let remote: Map<string, Row[] | Error>;
+    let withheld: Set<string>;
     let dataSource: {
         hasContent: jest.Mock;
         getPlaylist: jest.Mock;
@@ -58,6 +59,7 @@ describe('PwaXtreamGlobalSearchService', () => {
     beforeEach(() => {
         cache = new Map();
         remote = new Map();
+        withheld = new Set();
         dataSource = {
             hasContent: jest.fn(async (id: string, type: string) =>
                 cache.has(`${id}-${type}`)
@@ -69,13 +71,21 @@ describe('PwaXtreamGlobalSearchService', () => {
                 password: 'secret',
             })),
             getContent: jest.fn(
-                async (id: string, _c: unknown, type: string) => {
+                async (
+                    id: string,
+                    _c: unknown,
+                    type: string,
+                    _p: unknown,
+                    onTotal?: (total: number) => void
+                ) => {
                     const answer = remote.get(`${id}-${type}`) ?? [];
                     if (answer instanceof Error) {
                         throw answer;
                     }
                     cache.set(`${id}-${type}`, answer);
-                    return answer;
+                    onTotal?.(answer.length);
+                    // A lock or a category selection withholds rows.
+                    return withheld.has(id) ? [] : answer;
                 }
             ),
             searchContent: jest.fn(
@@ -212,6 +222,16 @@ describe('PwaXtreamGlobalSearchService', () => {
         expect(dataSource.clearSessionCache).toHaveBeenCalledTimes(1);
         expect(group('a')?.state).toBe('done');
         expect(group('b')?.state).toBe('done');
+    });
+
+    it('counts the rows a source keeps in memory, not the rows it shows', async () => {
+        remote.set('a-movie', rows(PWA_XTREAM_GLOBAL_SEARCH_ROW_BUDGET + 1));
+        withheld.add('a');
+        await service.search(context([source('a')]));
+
+        await service.loadWaiting();
+
+        expect(dataSource.clearSessionCache).toHaveBeenCalledWith('a');
     });
 
     it('never releases a source the person opened themselves', async () => {

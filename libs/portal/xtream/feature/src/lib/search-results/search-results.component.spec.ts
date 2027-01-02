@@ -153,7 +153,9 @@ describe('SearchResultsComponent global search', () => {
             () => new SearchResultsComponent()
         );
 
-        await component.searchGlobal('matrix', ['movie'], false);
+        store.searchTerm.set('matrix');
+        component.executeSearch();
+        await Promise.resolve();
 
         expect(database.globalSearchContent).not.toHaveBeenCalled();
         expect(store.searchError()).toBe(false);
