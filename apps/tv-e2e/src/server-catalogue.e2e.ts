@@ -99,9 +99,17 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         peak = Math.max(peak, ++active);
         try {
             const result = await route.fetch();
-            if (new URL(result.url()).searchParams.get('kind') === 'series')
-                await seriesGate;
+            const kind = new URL(result.url()).searchParams.get('kind');
+            if (kind === 'series') await seriesGate;
             await new Promise((resolve) => setTimeout(resolve, 30));
+            if (kind === 'movie') {
+                const body = await result.json();
+                for (const [index, row] of body.items.entries()) {
+                    row.name = 'Synthetic film ' + (index + 1);
+                    row.stream_icon = '';
+                }
+                return await route.fulfill({ response: result, json: body });
+            }
             await route.fulfill({ response: result });
         } finally {
             active--;
