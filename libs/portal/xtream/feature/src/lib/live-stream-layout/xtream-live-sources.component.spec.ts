@@ -36,7 +36,10 @@ describe('XtreamLiveSourcesComponent', () => {
         setAutoSwitch: jest.fn(),
         priority: signal('stable'),
         setPriority: jest.fn(),
-        landedOn: signal<LiveChannelCopy | null>(null),
+        landedOn: signal<{
+            copy: LiveChannelCopy;
+            before: LiveChannelCopy | null;
+        } | null>(null),
         ownChannel: signal({ playlistId: 'harbor', xtreamId: 1 }),
         passportOf: (item: { playlistId: string } | null) =>
             item ? passports()[item.playlistId] : undefined,
@@ -172,7 +175,7 @@ describe('XtreamLiveSourcesComponent', () => {
     });
 
     it('says where a search landed and how the picture changed', () => {
-        backup.landedOn.set({ ...copy });
+        backup.landedOn.set({ copy, before: null });
         fixture.detectChanges();
         expect(info).toHaveBeenLastCalledWith('PORTALS.LIVE_BACKUP.SWITCHED', {
             source: 'Northline',
@@ -182,11 +185,26 @@ describe('XtreamLiveSourcesComponent', () => {
             harbor: passport('harbor', 1080),
             north: passport('north', 720),
         });
-        backup.landedOn.set({ ...copy });
+        backup.landedOn.set({ copy, before: null });
         fixture.detectChanges();
         expect(info).toHaveBeenLastCalledWith(
             'PORTALS.LIVE_BACKUP.SWITCHED_PICTURE',
             { source: 'Northline', now: '720p50', before: '1080p50' }
+        );
+
+        // From another copy the picture is compared with that copy's.
+        passports.update((known) => ({
+            ...known,
+            pier: passport('pier', 480),
+        }));
+        backup.landedOn.set({
+            copy,
+            before: { ...copy, playlistId: 'pier' },
+        });
+        fixture.detectChanges();
+        expect(info).toHaveBeenLastCalledWith(
+            'PORTALS.LIVE_BACKUP.SWITCHED_PICTURE',
+            { source: 'Northline', now: '720p50', before: '480p50' }
         );
     });
 

@@ -261,7 +261,10 @@ describe('XtreamLiveBackup', () => {
         await settle();
         expect(backup.activeKey()).toBe('pier:30');
         backup.onPlaybackStarted();
-        expect(backup.landedOn()?.playlistId).toBe('pier');
+        expect(backup.landedOn()).toMatchObject({
+            copy: { playlistId: 'pier' },
+            before: null,
+        });
 
         backup.setPriority('fast');
         expect(updateSettings).toHaveBeenLastCalledWith({

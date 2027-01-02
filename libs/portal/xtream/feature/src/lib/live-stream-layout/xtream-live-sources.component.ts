@@ -86,16 +86,21 @@ export class XtreamLiveSourcesComponent {
         // A search that landed on a copy says where, and what the picture
         // is now when both passports know it.
         effect(() => {
-            const copy = this.backup.landedOn();
-            if (copy) untracked(() => this.announce(copy));
+            const landed = this.backup.landedOn();
+            if (landed) {
+                untracked(() => this.announce(landed.copy, landed.before));
+            }
         });
     }
 
-    private announce(copy: LiveChannelCopy): void {
+    private announce(
+        copy: LiveChannelCopy,
+        previous: LiveChannelCopy | null
+    ): void {
         const backup = this.backup;
         const now = passportPictureLabel(backup.passportOf(copy)?.facts);
         const before = passportPictureLabel(
-            backup.passportOf(backup.ownChannel())?.facts
+            backup.passportOf(previous ?? backup.ownChannel())?.facts
         );
         const source = copy.playlistName;
         if (now && before && now !== before) {

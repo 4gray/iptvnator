@@ -117,7 +117,12 @@ export class XtreamLiveBackup {
     /** Key of the copy being opened. */
     readonly pendingKey = signal('');
     /** The copy a search found playing, for the message about the switch. */
-    readonly landedOn = signal<LiveChannelCopy | null>(null);
+    readonly landedOn = signal<{
+        copy: LiveChannelCopy;
+        /** The copy that was on when the search began; null for the own stream. */
+        before: LiveChannelCopy | null;
+    } | null>(null);
+    private searchedFrom: LiveChannelCopy | null = null;
     /** The playing channel on its own source. */
     readonly ownChannel = computed(() => this.channel());
 
@@ -254,6 +259,7 @@ export class XtreamLiveBackup {
         if (!baseUrl || this.copies().length === 0) return;
         // The copy that is on is not tried again: the viewer asks for another.
         const on = this.activeKey();
+        this.searchedFrom = this.activeCopy()?.copy ?? null;
         this.tried = new Set(on ? [on] : []);
         this.exhaustedFor.set('');
         this.searching.set(null);
@@ -287,7 +293,9 @@ export class XtreamLiveBackup {
         this.passports.started();
         const active = this.activeCopy();
         if (active) this.health.set(active.copy.playlistId, true);
-        if (active && this.searching()) this.landedOn.set({ ...active.copy });
+        if (active && this.searching()) {
+            this.landedOn.set({ copy: active.copy, before: this.searchedFrom });
+        }
         if (active || !this.searching()) this.endSearch();
     }
 
