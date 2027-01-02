@@ -52,3 +52,36 @@ test('@web @pwa @xtream the browser searches every Xtream source from one page',
     await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/vod\//);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
 });
+
+test('@web @pwa @mobile the search filters fold into two menus on a phone', async ({
+    page,
+    pwaMocks,
+}) => {
+    await interceptPwaProviderRequests(page);
+    await page.goto('/');
+    await addXtreamPortal(page, 'Search Source One', pwaMocks);
+    await page.locator('a[href="/workspace/search"]').first().click();
+
+    const results = page.locator('app-search-results');
+    await expect(results.getByRole('checkbox')).toHaveCount(5);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(results.getByRole('checkbox')).toHaveCount(0);
+
+    const types = page.locator('[data-test-id="search-filter-types"]');
+    await expect(types).toContainText('All types');
+    const title = await results
+        .getByRole('heading', { level: 1 })
+        .boundingBox();
+    const button = await types.boundingBox();
+    expect(Math.abs((title?.y ?? 0) - (button?.y ?? 0))).toBeLessThan(24);
+
+    await types.click();
+    await page.getByRole('menuitemcheckbox', { name: 'Live TV' }).click();
+    await page.keyboard.press('Escape');
+    await expect(types).toContainText('Movies, Series');
+
+    await page.locator('[data-test-id="search-filter-options"]').click();
+    await expect(
+        page.getByRole('menuitemcheckbox', { name: 'Group results by source' })
+    ).toHaveAttribute('aria-checked', 'true');
+});

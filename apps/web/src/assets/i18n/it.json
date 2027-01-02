@@ -2070,6 +2070,8 @@
             "GLOBAL_SEARCH_MORE_SERIES": "Altre serie da {{playlist}}",
             "GLOBAL_SEARCH_LOAD_SOURCES": "Cerca nelle altre sorgenti ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Prima vengono scaricati i loro cataloghi.",
+            "ALL_TYPES": "Tutti i tipi",
+            "OPTIONS": "Opzioni di ricerca",
             "GLOBAL_INITIAL_DESCRIPTION": "Inserisci un titolo o il nome di un canale per cercare nelle tue sorgenti.",
             "STALKER_INITIAL_DESCRIPTION": "Inserisci il titolo di un film o di una serie per cercare in questo portale.",
             "LOADING_MORE_RESULTS": "Caricamento di altri risultati..."

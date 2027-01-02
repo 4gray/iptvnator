@@ -1,0 +1,58 @@
+<button
+    type="button"
+    class="search-filter-menus__types"
+    mat-stroked-button
+    data-test-id="search-filter-types"
+    [matMenuTriggerFor]="typesMenu"
+>
+    @if (allTypes()) {
+        {{ 'PORTALS.SEARCH_VIEW.ALL_TYPES' | translate }}
+    } @else {
+        @for (type of checkedTypes(); track type.key; let last = $last) {
+            {{ type.labelKey | translate }}{{ last ? '' : ',' }}
+        }
+    }
+    <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+</button>
+<button
+    type="button"
+    mat-icon-button
+    data-test-id="search-filter-options"
+    [attr.aria-label]="'PORTALS.SEARCH_VIEW.OPTIONS' | translate"
+    [matMenuTriggerFor]="optionsMenu"
+>
+    <mat-icon>tune</mat-icon>
+</button>
+
+<mat-menu #typesMenu="matMenu" xPosition="before">
+    @for (type of types(); track type.key) {
+        <button
+            mat-menu-item
+            role="menuitemcheckbox"
+            [attr.aria-checked]="type.checked"
+            [disabled]="isLastChecked(type)"
+            (click)="$event.stopPropagation(); toggle(type, 'type')"
+        >
+            <mat-icon>{{
+                type.checked ? 'check_box' : 'check_box_outline_blank'
+            }}</mat-icon>
+            <span>{{ type.labelKey | translate }}</span>
+        </button>
+    }
+</mat-menu>
+
+<mat-menu #optionsMenu="matMenu" xPosition="before">
+    @for (option of options(); track option.key) {
+        <button
+            mat-menu-item
+            role="menuitemcheckbox"
+            [attr.aria-checked]="option.checked"
+            (click)="$event.stopPropagation(); toggle(option, 'option')"
+        >
+            <mat-icon>{{
+                option.checked ? 'check_box' : 'check_box_outline_blank'
+            }}</mat-icon>
+            <span>{{ option.labelKey | translate }}</span>
+        </button>
+    }
+</mat-menu>

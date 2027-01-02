@@ -30,6 +30,11 @@ import {
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
+import {
+    injectPhoneViewport,
+    SearchFilterMenuItem,
+    SearchFilterMenusComponent,
+} from './search-filter-menus.component';
 import { SearchFilters } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
@@ -69,6 +74,7 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
         MatCheckboxModule,
         MatIcon,
         MatProgressSpinner,
+        SearchFilterMenusComponent,
         SearchLayoutComponent,
         TranslatePipe,
     ],
@@ -535,6 +541,37 @@ export class SearchResultsComponent implements AfterViewInit {
         void this.router.navigate(navigation.link, {
             state: navigation.state,
         });
+    }
+
+    /** A phone swaps the rows of checkboxes for two menus. */
+    readonly compactFilters = injectPhoneViewport();
+    readonly filterMenuTypes = computed<SearchFilterMenuItem[]>(() =>
+        this.filterConfig.map(({ key, translationKey }) => ({
+            key,
+            labelKey: translationKey,
+            checked: this.filters()[key],
+        }))
+    );
+    readonly filterMenuOptions = computed<SearchFilterMenuItem[]>(() => [
+        {
+            key: 'visible',
+            labelKey: 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY',
+            checked: this.excludeHidden(),
+        },
+        ...(this.isGlobalSearch
+            ? [
+                  {
+                      key: 'group',
+                      labelKey: 'PORTALS.SEARCH_VIEW.GROUP_BY_PLAYLIST',
+                      checked: this.groupByPlaylist(),
+                  },
+              ]
+            : []),
+    ]);
+
+    updateOption(key: string, value: boolean): void {
+        if (key === 'group') this.toggleGroupByPlaylist(value);
+        else this.toggleExcludeHidden(value);
     }
 
     /** History Back; the portal's default section when it opened the session. */

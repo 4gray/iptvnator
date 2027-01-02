@@ -571,6 +571,29 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(store.searchContent).toHaveBeenCalledTimes(1);
     });
 
+    it('feeds the phone menus and applies their choices', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+        expect(component.compactFilters()).toBe(false);
+        expect(component.filterMenuTypes().map(({ key }) => key)).toEqual([
+            'live',
+            'movie',
+            'series',
+        ]);
+        const keys = () => component.filterMenuOptions().map(({ key }) => key);
+        expect(keys()).toEqual(
+            component.isGlobalSearch ? ['visible', 'group'] : ['visible']
+        );
+
+        const before = component.excludeHidden();
+        component.updateOption('visible', !before);
+        expect(component.filterMenuOptions()[0].checked).toBe(!before);
+        component.updateOption('group', false);
+        expect(component.groupByPlaylist()).toBe(false);
+        localStorage.clear();
+    });
+
     it('changes the reset identity on filter-only transitions', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const component = TestBed.runInInjectionContext(

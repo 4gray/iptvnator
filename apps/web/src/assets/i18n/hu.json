@@ -2070,6 +2070,8 @@
             "GLOBAL_SEARCH_MORE_SERIES": "További sorozatok innen: {{playlist}}",
             "GLOBAL_SEARCH_LOAD_SOURCES": "Keresés a többi forrásban ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Előbb letöltődik a katalógusuk.",
+            "ALL_TYPES": "Minden típus",
+            "OPTIONS": "Keresési beállítások",
             "GLOBAL_INITIAL_DESCRIPTION": "Írjon be egy címet vagy csatornanevet a forrásaiban való kereséshez.",
             "STALKER_INITIAL_DESCRIPTION": "Adja meg annak a filmnek vagy sorozatnak a címét, amelyet ezen a portálon keres.",
             "LOADING_MORE_RESULTS": "További találatok betöltése…"

@@ -19,6 +19,7 @@
     "
     [hideEmpty]="isGlobalSearch && additionalSearchFailed()"
     (retryClick)="executeSearch()"
+    [compactHeader]="compactFilters()"
     [backAvailable]="backAvailable"
     [showResultsCount]="!isGlobalSearch || !groupByPlaylist()"
     [minSearchLength]="minSearchLength"
@@ -32,7 +33,7 @@
 >
     <!-- Type filters -->
     <ng-container filters>
-        @if (!isGlobalSearch) {
+        @if (!isGlobalSearch && !compactFilters()) {
             @for (filter of filterConfig; track filter.key) {
                 <mat-checkbox
                     [ngModel]="filters()[filter.key]"
@@ -45,7 +46,14 @@
     </ng-container>
 
     <ng-container header-actions>
-        @if (!isGlobalSearch) {
+        @if (compactFilters()) {
+            <app-search-filter-menus
+                [types]="filterMenuTypes()"
+                [options]="filterMenuOptions()"
+                (typeChange)="updateFilter($any($event.key), $event.value)"
+                (optionChange)="updateOption($event.key, $event.value)"
+            />
+        } @else if (!isGlobalSearch) {
             <mat-checkbox
                 [ngModel]="excludeHidden()"
                 (ngModelChange)="toggleExcludeHidden($event)"
@@ -56,7 +64,7 @@
     </ng-container>
 
     <ng-container subheader>
-        @if (isGlobalSearch) {
+        @if (isGlobalSearch && !compactFilters()) {
             <div class="global-search-subheader">
                 <div class="global-search-controls">
                     <div class="global-search-filters">

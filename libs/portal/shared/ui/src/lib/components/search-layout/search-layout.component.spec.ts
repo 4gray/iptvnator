@@ -105,6 +105,16 @@ describe('SearchLayoutComponent', () => {
         expect(image()).toBeUndefined();
     });
 
+    it('marks the header compact on request', () => {
+        const header = () => fixture.nativeElement.querySelector('.header');
+        fixture.detectChanges();
+        expect(header().classList).not.toContain('header--compact');
+
+        fixture.componentRef.setInput('compactHeader', true);
+        fixture.detectChanges();
+        expect(header().classList).toContain('header--compact');
+    });
+
     it('words a single result in the singular', () => {
         fixture.componentRef.setInput('searchTerm', 'matrix');
         fixture.componentRef.setInput('resultsCount', 1);

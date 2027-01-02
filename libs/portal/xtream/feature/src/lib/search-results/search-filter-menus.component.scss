@@ -1,0 +1,10 @@
+:host {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.search-filter-menus__types {
+    min-width: 0;
+}
