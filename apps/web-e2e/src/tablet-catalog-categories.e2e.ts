@@ -58,8 +58,10 @@ test('@mobile @xtream a touch tablet picks movie categories from the catalog tit
     await cards.first().tap();
     const detail = page.locator('app-portal-detail-shell');
     await expect(detail.locator('h1')).toBeVisible();
-    const box = await detail.boundingBox();
-    expect(box!.width).toBeGreaterThan(700);
+    // The shell swaps in as the details load, so its box is polled.
+    await expect
+        .poll(async () => (await detail.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(700);
 });
 
 test('@mobile @xtream a touch tablet can pin the categories rail and fold it again', async ({

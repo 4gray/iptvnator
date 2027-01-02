@@ -103,6 +103,8 @@ interface TmdbDetailsBase {
     backdrop_path?: string | null;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
+    /** Appended `images`, filtered by `include_image_language`. */
+    images?: { logos?: TmdbLogoImage[] };
     recommendations?: { results?: TmdbSearchResult[] };
     /** Present on both /movie and /tv details payloads */
     production_countries?: { iso_3166_1?: string; name?: string }[];
@@ -113,6 +115,14 @@ interface TmdbDetailsBase {
      * what a clickable country facet must be built from.
      */
     origin_country?: string[];
+}
+
+/** One title logo (wordmark) from a details payload's `images.logos`. */
+export interface TmdbLogoImage {
+    file_path?: string | null;
+    /** Language of the lettering; null for a logo without words. */
+    iso_639_1?: string | null;
+    vote_average?: number;
 }
 
 interface TmdbClassificationResponse<T> {

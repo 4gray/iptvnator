@@ -28,6 +28,7 @@ class StubWebPlayerViewComponent {
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
+    readonly revealSourceList = input<() => void>();
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();

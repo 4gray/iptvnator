@@ -473,6 +473,27 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         expect(sharedControls(fixture)?.isFullscreen()).toBe(true);
     });
 
+    it('reveals movie sources only after leaving fullscreen successfully', async () => {
+        const { fixture, component } = render();
+        const reveal = vi.fn();
+        fixture.componentRef.setInput('revealSourceList', reveal);
+        fullscreenElement = root(fixture);
+        document.dispatchEvent(new Event('fullscreenchange'));
+        const exit = vi
+            .spyOn(component, 'toggleFullscreen')
+            .mockResolvedValueOnce(undefined)
+            .mockImplementationOnce(async () => {
+                fullscreenElement = null;
+                document.dispatchEvent(new Event('fullscreenchange'));
+            });
+
+        await component.tryAnotherSource();
+        expect(exit).toHaveBeenCalledOnce();
+        expect(reveal).not.toHaveBeenCalled();
+        await component.tryAnotherSource();
+        expect(reveal).toHaveBeenCalledOnce();
+    });
+
     it('owns fullscreen on the host-supplied target instead of its own root', async () => {
         const { fixture, component } = render();
         const target = document.createElement('div');

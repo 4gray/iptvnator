@@ -81,12 +81,8 @@ export class VodMultiSourceUiService {
     private readonly playbackFailed = signal(false);
 
     /**
-     * Cleared on every start; set by the first timeupdate.
-     *
-     * `inlinePlayback()` is the REQUEST to play — it is non-null while the
-     * engine is still opening the stream, and stays non-null after it fails.
-     * A timeupdate is the engine reporting that it is producing frames, which
-     * is the only evidence the page has that something is really playing.
+     * A request stays mounted while opening and after failure. Wait for a
+     * playing tick and keep that evidence through a pause or a seek.
      */
     private readonly inlineTimeSeen = signal(false);
 
@@ -343,9 +339,14 @@ export class VodMultiSourceUiService {
     }
 
     handleInlineTimeUpdate(event: PlaybackPositionUpdate): void {
-        // The engine is producing time, so whatever failed before is over.
-        this.playbackFailed.set(false);
-        this.inlineTimeSeen.set(true);
+        // Embedded MPV also emits snapshots while loading and on error.
+        // Engines unable to report playing still use the first time update.
+        if (event.playbackFailed) {
+            this.inlineTimeSeen.set(false);
+        } else if (event.playing !== false) {
+            this.playbackFailed.set(false);
+            this.inlineTimeSeen.set(true);
+        }
         const settled = this.bindings()?.acceptTimeUpdate(event) === true;
 
         // Ahead of the service's 15s persistence throttle, so a source switch

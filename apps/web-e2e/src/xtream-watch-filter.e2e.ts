@@ -27,7 +27,9 @@ test('@web @pwa @xtream @persistence filters movies after manual marks and detai
     request,
 }) => {
     test.setTimeout(120_000);
-    await request.post(`${MOCK_SERVER}/reset?username=minimal&password=minimal`);
+    await request.post(
+        `${MOCK_SERVER}/reset?username=minimal&password=minimal`
+    );
     await configureMockProviderBackend(page);
     await interceptXtreamRequests(page);
     await page.goto('/');
@@ -71,16 +73,14 @@ test('@web @pwa @xtream @persistence filters movies after manual marks and detai
                     )
                 )
         );
-        const closeDrawer = page.locator(
-            '[data-test-id="context-drawer-close"]'
+        // The drawer's close control is for assistive tech: it has no
+        // visible row, so the test dismisses the drawer from the keyboard.
+        const openDrawer = page.locator(
+            'app-workspace-shell-context-sidebar.drawer-open'
         );
-        if (
-            await page
-                .locator('app-workspace-shell-context-sidebar.drawer-open')
-                .count()
-        ) {
-            await closeDrawer.click();
-            await expect(closeDrawer).toBeHidden();
+        if (await openDrawer.count()) {
+            await page.keyboard.press('Escape');
+            await expect(openDrawer).toHaveCount(0);
         }
         for (const theme of ['light', 'dark']) {
             await page.evaluate((value) => {

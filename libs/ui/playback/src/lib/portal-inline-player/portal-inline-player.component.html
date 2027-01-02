@@ -125,6 +125,9 @@
                     [startTime]="startTime()"
                     [seriesNavigation]="seriesNavigation()"
                     [alternativeSources]="alternativeSources()"
+                    [revealSourceList]="
+                        allSources().length > 1 ? revealSourceList : undefined
+                    "
                     (alternativeSourceRequested)="
                         alternativeSourceRequested.emit($event)
                     "

@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    input,
+    output,
+} from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 
 /** External-player launch feedback carried by the primary button. */
@@ -16,6 +21,9 @@ export type DetailActionButtonState = 'idle' | 'launching' | 'stop';
     templateUrl: './detail-action-button.component.html',
     styleUrl: './detail-action-button.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.detail-action--primary]': "variant() === 'primary'",
+    },
 })
 export class DetailActionButtonComponent {
     readonly variant = input<'primary' | 'secondary'>('primary');

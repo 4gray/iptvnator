@@ -89,6 +89,10 @@ test.describe('workspace header on a phone', () => {
 
         await page.setViewportSize(PHONE);
         await expectHeaderFits(page);
+        // One word fits the phone's field; the scoped sentence would be cut.
+        await expect(
+            page.locator('#workspace-shell-search-input')
+        ).toHaveAttribute('placeholder', 'Search');
 
         const trigger = page.locator('[data-test-id="header-overflow-menu"]');
         await expect(trigger).toBeVisible();

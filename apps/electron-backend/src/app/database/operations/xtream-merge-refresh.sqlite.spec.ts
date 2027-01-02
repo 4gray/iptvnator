@@ -26,6 +26,10 @@ describe('Xtream refresh that merges into the saved rows', () => {
             'genre-fill',
             'fills the genres of a catalog saved before they were stored',
         ],
+        [
+            'raw-category-fill',
+            'fills the raw category IDs of an older catalog without rewriting titles',
+        ],
         ['live-order', 'lists channels in the order of the new answer'],
     ])(
         '%s: %s',

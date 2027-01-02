@@ -147,6 +147,13 @@ Conventions the gate relies on:
   the whole project (`src/**/*.ts` and the root Playwright configs): the
   journey harness, the benchmark harness and its specs, and the Electron E2E
   specs, with no baseline or ignore list.
+- Generated (property-based) specs use `fast-check` and are named
+  `*.property.spec.ts`: title keys (`shared-interfaces`), the XMLTV fast path
+  against SAX (`shared-epg-parser`), and the M3U writer round trip with channel
+  prefixes (`m3u-utils`). Each keeps a fixed `seed`, so CI is repeatable.
+  `fc.assert` returns a promise even for a synchronous property: always
+  `await` it, or a failing property passes. When one fails, copy the printed
+  counterexample into an ordinary example test next to the fix.
 - Type test doubles instead of casting to `any`: `jest.Mocked<T>`,
   `InstanceType<typeof SomeStore>` for signal stores, and
   `Object.defineProperty` or a writable mapped type for read-only capability

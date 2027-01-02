@@ -3,23 +3,19 @@ import {
     CatalogSortPreferences,
     type CategoryProjections,
     LatestRequest,
-    loadHomeCatalogues,
     Media,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import {
-    exceedsSizeLimit,
-    tvLibraryReadOptimizations,
-} from '@iptvnator/tv/data-access';
+import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+import { loadHome, type SetHome, useHomeSnapshot } from './use-home-snapshot';
 import { useProgrammeGuide } from './use-programme-guide';
 import {
     movieDescriptionOptimizationEnabled,
     useMovieDescription,
 } from './use-movie-description';
-const EMPTY_HOME: Media[] = [];
 
 // The viewer may have moved down to an old result while a search was pending.
 function restoreReplacedResultFocus() {
@@ -45,115 +41,19 @@ function finishCatalogueFocus(pending: string, finish: () => void) {
     finish();
 }
 
-async function homeTitles(
-    client: ProviderClient,
-    signal: AbortSignal,
-    selections: CategoryProjections
-) {
-    const failures: unknown[] = [];
-    const lists = await loadHomeCatalogues(client, signal, (kind) =>
-        client
-            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
-            .then((c) => c.items.slice(0, 12))
-            .catch((error) => {
-                failures.push(error);
-                return [];
-            })
-    );
-    if (failures.length === 3)
-        throw failures.every(exceedsSizeLimit)
-            ? failures[0]
-            : new Error('Catalog unavailable');
-    return [...lists[0], ...lists[1], ...lists[2]];
-}
-/** The home backdrop is optional and cannot block the rail or movie detail. */
-async function enrichHomeHero(
-    client: ProviderClient,
-    items: Media[],
-    signal: AbortSignal,
-    owns: () => boolean,
-    setHome: (items: Media[]) => void
-) {
-    const hero = items.find((item) => item.kind === 'movie');
-    if (!hero) return;
-    try {
-        const detail = await client.details(hero, signal);
-        if (
-            owns() &&
-            detail.id === hero.id &&
-            detail.sourceId === hero.sourceId &&
-            detail.providerId === hero.providerId &&
-            detail.kind === hero.kind
-        )
-            setHome(
-                items.map((item) =>
-                    item.id === detail.id
-                        ? {
-                              ...item,
-                              ...detail,
-                              poster: detail.poster || item.poster,
-                              backdrop: detail.backdrop || item.backdrop,
-                          }
-                        : item
-                )
-            );
-    } catch {
-        /* Optional home enhancement. */
-    }
-}
-
-// Retain Home across detail/back only while the original library read
-// optimization is enabled; both paths require the current profile/category key.
-function useHomeSnapshot(
-    sourceId: string,
-    ready: number,
-    view: Route['view'],
-    selectionKey: string,
-    selectionReady: boolean,
-    owner?: AbortSignal
-) {
-    const [retainHome] = useState(tvLibraryReadOptimizations);
-    const key = JSON.stringify([
-        sourceId,
-        ready,
-        retainHome ? null : view,
-        selectionKey,
-        selectionReady,
-    ]);
-    const [state, setState] = useState<{
-        key: string;
-        value: Media[];
-        owner?: AbortSignal;
-    }>({ key: '', value: [] });
-    return {
-        key,
-        home:
-            state.key === key &&
-            state.owner === owner &&
-            !owner?.aborted &&
-            selectionReady
-                ? state.value
-                : EMPTY_HOME,
-        setHome: (value: Media[]) => setState({ key, value, owner }),
-    };
-}
-
 async function loadBrowse(
     route: Route,
     client: ProviderClient,
     signal: AbortSignal,
     selections: CategoryProjections,
     owns: () => boolean,
-    setHome: (items: Media[]) => void,
+    progressive: boolean,
+    setHome: SetHome,
     setSelected: (item: Media) => void,
     setEpisodes: (items: Media[]) => void
 ) {
     if (route.view === 'home') {
-        const items = await homeTitles(client, signal, selections);
-        if (owns()) {
-            setHome(items);
-            void enrichHomeHero(client, items, signal, owns, setHome);
-        }
+        await loadHome(client, signal, selections, owns, progressive, setHome);
     } else if (route.view === 'detail' && route.item) {
         const detail = await client.details(route.item, signal);
         if (!owns()) return;
@@ -231,7 +131,7 @@ export function useContent(
     selectionReady = true,
     owner?: AbortSignal
 ) {
-    const { home, setHome, key } = useHomeSnapshot(
+    const { home, setHome, key, retainHome } = useHomeSnapshot(
         sourceId,
         ready,
         route.view,
@@ -288,6 +188,7 @@ export function useContent(
                     job.signal,
                     selections,
                     owns,
+                    retainHome,
                     setHome,
                     setSelected,
                     setEpisodes

@@ -1,4 +1,5 @@
 import { pickAggregateRole } from './tmdb-aggregate-role';
+import { pickTmdbLogo } from './tmdb-logo';
 import { TmdbDetails, TmdbTvDetails } from './tmdb.types';
 
 /**
@@ -27,7 +28,8 @@ import { TmdbDetails, TmdbTvDetails } from './tmdb.types';
  * Everything else is passed through untouched — payloads still hold
  * whatever a later phase might want without a refetch.
  */
-export function trimDetailsForCache(details: TmdbDetails): TmdbDetails {
+export function trimDetailsForCache(source: TmdbDetails): TmdbDetails {
+    const details = trimImages(source);
     const aggregate = (details as TmdbTvDetails).aggregate_credits;
     if (!aggregate) {
         return details;
@@ -44,4 +46,15 @@ export function trimDetailsForCache(details: TmdbDetails): TmdbDetails {
     });
 
     return { ...details, aggregate_credits: { cast } } as TmdbDetails;
+}
+
+/**
+ * Of the appended images only the logo the page shows is read: the poster
+ * and backdrop lists (dozens of entries each) and the other logos go. The
+ * key is always written, so a row reads as fetched with images even when
+ * the answer carried none.
+ */
+function trimImages(details: TmdbDetails): TmdbDetails {
+    const logo = pickTmdbLogo(details);
+    return { ...details, images: { logos: logo ? [logo] : [] } };
 }

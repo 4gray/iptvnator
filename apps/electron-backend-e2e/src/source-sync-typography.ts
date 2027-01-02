@@ -19,10 +19,11 @@ export async function expectSourceNoticeTypography(
         await applyTheme(page, theme);
         for (const width of [1280, 390]) {
             await page.setViewportSize({ width, height: 800 });
-            const closeDrawer = page
-                .locator('app-workspace-shell-context-sidebar.drawer-open')
-                .getByTestId('context-drawer-close');
-            if (await closeDrawer.isVisible()) await closeDrawer.click();
+            // The drawer's close control is visually hidden until focused.
+            const openDrawer = page.locator(
+                'app-workspace-shell-context-sidebar.drawer-open'
+            );
+            if (await openDrawer.count()) await page.keyboard.press('Escape');
             await expect(message).toHaveCSS('font-size', '13px');
             await expect(message).toHaveCSS('font-weight', '400');
             await expect(message).toHaveCSS('line-height', '20px');

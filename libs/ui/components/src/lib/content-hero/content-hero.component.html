@@ -142,7 +142,23 @@
                     </p>
                 }
 
-                <h1 class="details__title">{{ formattedTitle() }}</h1>
+                @if (shownLogoUrl(); as logo) {
+                    <!-- Decorative: the heading below carries the name. -->
+                    <img
+                        class="details__logo"
+                        data-test-id="detail-logo"
+                        [src]="logo"
+                        (error)="onLogoError()"
+                        alt=""
+                    />
+                }
+
+                <h1
+                    class="details__title"
+                    [class.details__title--with-logo]="!!shownLogoUrl()"
+                >
+                    {{ formattedTitle() }}
+                </h1>
 
                 <!-- Tags Slot -->
                 <div class="details__tags">
