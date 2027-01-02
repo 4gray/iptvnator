@@ -54,6 +54,7 @@ import org.tvshell.iptvnator.server.TvShellServer;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Full-screen WebView showing the bundled IPTVnator PWA from the embedded
@@ -112,6 +113,7 @@ public class MainActivity extends ComponentActivity {
     private String lastNativePlaybackRequestId;
     private Bundle nativePlaybackContent;
     private NativePlaybackCheckpoints nativePlaybackCheckpoints;
+    private InlinePlayerLayer inlinePlayer;
     private boolean nativePlaybackDocumentCurrent;
     private Runnable pendingNativePlaybackResult;
     private String externalPlaybackId;
@@ -241,6 +243,8 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        inlinePlayer = new InlinePlayerLayer(this, root, webView, this::completeInlinePlayback);
+        acceptInlinePlaybackMode(getIntent());
         root.addView(webView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -358,6 +362,7 @@ public class MainActivity extends ComponentActivity {
                 if (serverInspection != null) serverInspection.cancel();
                 if (accessBridge != null) { accessBridge.close(); accessBridge = null; }
                 fileChooser.cancel();
+                if (inlinePlayer != null) inlinePlayer.finish(false);
                 boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
                 long now = SystemClock.uptimeMillis();
                 if (crashed || resumed) {
@@ -443,6 +448,18 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    /**
+     * Stand switch: {@code adb shell am start -n <app>/.ui.MainActivity --es inlinePlayback under}
+     * ("over", "under" or "off"). Only a debuggable build or one with WebView debugging turned on listens.
+     */
+    private void acceptInlinePlaybackMode(Intent intent) {
+        String mode = intent == null ? null : intent.getStringExtra("inlinePlayback");
+        if (mode == null || !(prefs.webDebug() || isDebugBuild())) return;
+        intent.removeExtra("inlinePlayback");
+        prefs.setInlinePlayback(mode);
+        updateNativePlaybackAvailability();
+    }
+
     private boolean isDebugBuild() {
         return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
@@ -460,6 +477,7 @@ public class MainActivity extends ComponentActivity {
             recreate();
             return;
         }
+        if (inlinePlayer != null) inlinePlayer.finish(false); // its page is going away
         errorPanel.setVisibility(View.GONE);
         splash.setVisibility(View.VISIBLE);
         pageReady = false;
@@ -711,6 +729,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        acceptInlinePlaybackMode(intent);
         if (Intent.ACTION_VIEW.equals(intent.getAction())) acceptAccessCallback(intent);
         else acceptSettingsPairing(intent);
     }
@@ -828,6 +847,7 @@ public class MainActivity extends ComponentActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
         int action = event.getAction();
+        if (inlinePlayer != null && inlinePlayer.dispatchKeyEvent(event)) return true;
         if (customView == null && errorPanel.getVisibility() == View.VISIBLE) {
             // The WebView underneath stays focusable: keys must land on the panel's buttons.
             View focus = getCurrentFocus();
@@ -995,6 +1015,7 @@ public class MainActivity extends ComponentActivity {
     private void updateNativePlaybackAvailability() {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
+            + ";window.iptvnatorAndroidInlinePlayback=" + JSONObject.quote(prefs.inlinePlayback())
             + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
@@ -1012,6 +1033,9 @@ public class MainActivity extends ComponentActivity {
         nativePlaybackDocumentCurrent = true;
         if (externalDialog != null) externalDialog.dismiss();
         hideCustomView();
+        Object inlineRect = payload instanceof Map<?, ?> ? ((Map<?, ?>) payload).get("inline") : null;
+        if (inlinePlayer != null && !prefs.inlinePlayback().isEmpty() && inlineRect instanceof List<?>
+            && inlinePlayer.start(id, prefs.inlinePlayback(), intent, (List<?>) inlineRect)) return;
         startActivityForResult(intent.putExtra("requestId", id)
             .putExtra("checkpointContent", nativePlaybackContent), NATIVE_PLAYBACK_REQUEST);
     }
@@ -1035,8 +1059,36 @@ public class MainActivity extends ComponentActivity {
         result.run();
     }
 
+    void setNativeBounds(String id, List<?> rect) {
+        if (inlinePlayer != null) inlinePlayer.setBounds(id, rect);
+    }
+
+    void setNativeFullscreen(String id, boolean fullscreen) {
+        if (inlinePlayer != null && resumed) inlinePlayer.setFullscreen(id, fullscreen);
+    }
+
+    /** The inline layer ended: the page gets the same result as from the player screen. */
+    private void completeInlinePlayback(String id, Intent result) {
+        if (!id.equals(nativePlaybackId)) return;
+        Bundle content = nativePlaybackContent;
+        nativePlaybackId = null;
+        nativePlaybackContent = null;
+        nativePlaybackCheckpoints.saveResult(content, id, result);
+        if (nativePlaybackDocumentCurrent) {
+            pendingNativePlaybackResult = () -> replyToNativePlayback(id, result);
+        }
+        if (resumed) {
+            deliverNativePlaybackResult();
+            deliverNativePlaybackCheckpoint();
+        }
+    }
+
     /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
     void finishNative(String id) {
+        if (inlinePlayer != null && inlinePlayer.owns(id)) {
+            inlinePlayer.finish(true);
+            return;
+        }
         if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id))
             finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
@@ -1044,6 +1096,10 @@ public class MainActivity extends ComponentActivity {
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;
+        if (inlinePlayer != null && inlinePlayer.owns(id)) {
+            inlinePlayer.finish(false);
+            return;
+        }
         NativePlayerActivity.revokeCheckpoint(id);
         finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
@@ -1425,6 +1481,7 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         webView.onResume();
+        inlinePlayer.onResume();
         js("window.__tvShell && typeof window.__tvShell.setForeground === 'function' && window.__tvShell.setForeground(true)");
         updateNativePlaybackAvailability();
         deliverNativePlaybackResult();
@@ -1457,6 +1514,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (inlinePlayer != null) inlinePlayer.onPause();
         if (serverInspection != null) serverInspection.cancel();
         handler.removeCallbacks(readyWatchdog); // startup time in the background does not count
         if (webView != null) {
@@ -1546,6 +1604,8 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     protected void onStop() {
+        // Like the player screen, a hidden app ends the session and keeps its position.
+        if (inlinePlayer != null && !isChangingConfigurations()) inlinePlayer.finish(true);
         cancelConnection();
         libraryQrScanner.cancel();
         pairing.cancel();
@@ -1561,6 +1621,7 @@ public class MainActivity extends ComponentActivity {
         if (accessBridge != null) accessBridge.close();
         handler.removeCallbacks(readyWatchdog);
         handler.removeCallbacks(loadRetry);
+        if (inlinePlayer != null) inlinePlayer.finish(false);
         if (webView != null) {
             webView.loadUrl("about:blank");
             root.removeView(webView); // destroy() must not run on an attached WebView

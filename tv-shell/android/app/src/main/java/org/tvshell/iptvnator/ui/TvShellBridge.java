@@ -54,6 +54,15 @@ final class TvShellBridge {
                 String playbackId = stringAt(args, 1);
                 if (playbackId != null) activity.stopNative(playbackId);
                 break;
+            case "nativeBounds":
+                // ['nativeBounds', id, [x, y, width, height, viewportWidth, pageColor]]
+                if (args.size() == 3 && stringAt(args, 1) != null && args.get(2) instanceof List<?>)
+                    activity.setNativeBounds(stringAt(args, 1), (List<?>) args.get(2));
+                break;
+            case "nativeFullscreen":
+                if (args.size() == 3 && stringAt(args, 1) != null && args.get(2) instanceof Boolean)
+                    activity.setNativeFullscreen(stringAt(args, 1), (Boolean) args.get(2));
+                break;
             case "checkExternalPlayback":
                 String checkId = stringAt(args, 1);
                 String checkUrl = stringAt(args, 2);

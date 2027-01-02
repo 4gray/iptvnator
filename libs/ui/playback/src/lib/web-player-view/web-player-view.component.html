@@ -296,6 +296,16 @@
                 >{{ androidLinkStatus | translate }}</span
             >
         }
+        @if (androidPlayback.inline.active()) {
+            <button
+                mat-flat-button
+                type="button"
+                data-test-id="android-inline-fullscreen"
+                (click)="androidPlayback.inline.enterFullscreen()"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.ENTER_FULLSCREEN' | translate }}
+            </button>
+        }
         @if (androidPlayback.suspended()) {
             <button
                 mat-flat-button

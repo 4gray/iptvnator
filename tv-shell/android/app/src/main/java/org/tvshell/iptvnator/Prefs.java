@@ -87,6 +87,15 @@ public class Prefs {
         prefs.edit().putBoolean(KEY_NATIVE_PLAYBACK, enabled).apply();
     }
 
+    /** Experimental stand: "over" or "under" plays the built-in player inside the page, "" in its own screen. */
+    public String inlinePlayback() {
+        return prefs.getString("inline_playback", "");
+    }
+
+    public void setInlinePlayback(String mode) {
+        prefs.edit().putString("inline_playback", "over".equals(mode) || "under".equals(mode) ? mode : "").apply();
+    }
+
     /** Offer the external player when the browser player cannot play a stream. */
     public boolean promptExternalOnError() {
         return prefs.getBoolean(KEY_PROMPT_ON_ERROR, true);

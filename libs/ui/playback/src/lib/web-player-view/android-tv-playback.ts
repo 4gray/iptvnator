@@ -36,6 +36,7 @@ import {
     type AndroidPlaybackSession,
 } from './android-native-playback-result';
 import { AndroidWebPlaybackRetry } from './android-web-playback-retry';
+import { AndroidInlineSurface } from './android-inline-surface';
 
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
@@ -64,6 +65,8 @@ export class AndroidTvPlayback {
     );
     readonly suspended = computed(() => this.ownedSession() !== null);
     readonly pending = computed(() => this.ownedSession()?.pending ?? false);
+    /** Experimental stand: Media3 inside the page rectangle. */
+    readonly inline = new AndroidInlineSurface(this.window, this.pending);
     readonly refreshingLink = computed(
         () => this.pending() && this.ownedSession()?.refresh !== undefined
     );
@@ -231,11 +234,11 @@ export class AndroidTvPlayback {
                         playback: current,
                         startTime,
                         captions,
+                        // A temporary portal link needs the player screen's lease.
+                        inline: this.inline.open(id, surface, !resolver),
                     });
-                    if (message.length > 64 * 1024) {
-                        this.handleUnavailable();
-                        return;
-                    }
+                    if (message.length > 64 * 1024)
+                        return this.handleUnavailable();
                     window.iptvnatorAndroidCheckpointRequestId = id;
                     bridge.postMessage(message);
                     this.profile.postedId = id;

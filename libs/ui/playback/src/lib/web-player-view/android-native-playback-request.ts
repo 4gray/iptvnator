@@ -13,6 +13,8 @@ export type AndroidPlaybackWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
     iptvnatorAndroidScopedCheckpoints?: boolean;
+    /** Experimental stand: 'over' or 'under' plays Media3 inside the page. */
+    iptvnatorAndroidInlinePlayback?: string;
 };
 
 export function stopAndroidNativePlayback(
@@ -133,6 +135,7 @@ export function createAndroidNativePlaybackMessage(options: {
     captions: boolean;
     volume: number;
     audibleVolume: number;
+    inline?: readonly (number | string)[] | null;
 }): string {
     const {
         playback,
@@ -144,6 +147,7 @@ export function createAndroidNativePlaybackMessage(options: {
         captions,
         volume,
         audibleVolume,
+        inline,
     } = options;
     const extension = getPlaybackMediaExtensionFromUrl(playback.streamUrl);
     const contentInfo = live ? undefined : playback.contentInfo;
@@ -176,6 +180,7 @@ export function createAndroidNativePlaybackMessage(options: {
             captions,
             volume,
             audibleVolume,
+            ...(inline ? { inline } : {}),
             // Only resume metadata crosses this bridge alongside the stream request.
             checkpoint: contentInfo && {
                 profile,
