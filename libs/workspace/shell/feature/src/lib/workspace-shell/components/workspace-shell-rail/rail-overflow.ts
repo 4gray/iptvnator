@@ -25,6 +25,12 @@ export interface RailOverflowInput {
     overflow: number;
     /** Free height between the last link and the footer. */
     spare: number;
+    /**
+     * Height that returns with the first link besides its slot: the divider
+     * and gaps of a group the menu emptied. Without it that group came back
+     * a few pixels too tall and left again, on every render.
+     */
+    chrome?: number;
 }
 
 /**
@@ -51,7 +57,8 @@ export function resolveRailOverflowCount(input: RailOverflowInput): number {
     if (current === 0) {
         return 0;
     }
-    const room = input.spare - RAIL_OVERFLOW_HYSTERESIS_PX;
+    const room =
+        input.spare - RAIL_OVERFLOW_HYSTERESIS_PX - (input.chrome ?? 0);
     // Without the menu its trigger leaves too.
     if (room + slot >= current * slot) {
         return 0;

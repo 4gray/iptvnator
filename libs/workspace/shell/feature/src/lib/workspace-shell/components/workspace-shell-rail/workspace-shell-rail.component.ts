@@ -94,6 +94,13 @@ export class WorkspaceShellRailComponent {
     private readonly footer = viewChild<ElementRef<HTMLElement>>('footer');
     /** Bumped when the window changes the rail's height. */
     private readonly railResized = signal(0);
+    /** Focus was inside the rail when the last count change was made. */
+    private focusWasInRail = false;
+    /**
+     * Divider and gaps of the source tools group, as last seen: they return
+     * with its first link.
+     */
+    private toolsGroupChrome = 12;
     /** How many links the last measurement moved into the "More" menu. */
     private readonly overflowCount = signal(0);
     /**
@@ -141,8 +148,12 @@ export class WorkspaceShellRailComponent {
                 this.primaryContextLinks();
                 this.labelled();
                 const count = this.overflowCount();
+                this.keepFocusInRail();
                 const next = this.measureOverflow(count);
                 if (next !== count) {
+                    const rail = this.rail()?.nativeElement;
+                    this.focusWasInRail =
+                        !!rail && rail.contains(document.activeElement);
                     this.overflowCount.set(next);
                 }
             },
@@ -154,9 +165,11 @@ export class WorkspaceShellRailComponent {
             afterRenderEffect({
                 read: () => {
                     const rail = this.rail()?.nativeElement;
+                    const footer = this.footer()?.nativeElement;
                     observer.disconnect();
-                    if (rail) {
-                        observer.observe(rail);
+                    // The footer grows when the profile button arrives.
+                    for (const element of [rail, footer]) {
+                        if (element) observer.observe(element);
                     }
                 },
             });
@@ -177,6 +190,22 @@ export class WorkspaceShellRailComponent {
         return isRailLinkActive(this.router, link, this.selectedSection());
     }
 
+    /**
+     * A link or the trigger that held focus can leave the rail when the
+     * count changes; focus then goes to the trigger, or to the last link.
+     */
+    private keepFocusInRail(): void {
+        if (!this.focusWasInRail) return;
+        this.focusWasInRail = false;
+        const rail = this.rail()?.nativeElement;
+        if (!rail || rail.contains(document.activeElement)) return;
+        const links = rail.querySelectorAll<HTMLElement>('.portal-rail-link');
+        (
+            rail.querySelector<HTMLElement>('.rail-overflow') ??
+            links[links.length - 1]
+        )?.focus();
+    }
+
     /** The phone's rail is a bar that scrolls sideways: nothing moves. */
     private measureOverflow(current: number): number {
         const rail = this.rail()?.nativeElement;
@@ -190,7 +219,21 @@ export class WorkspaceShellRailComponent {
         const before =
             rail.querySelector('.rail-overflow') ??
             footer.previousElementSibling;
+        const tools = this.secondaryContextLinks().length;
+        const divider = rail.querySelector<HTMLElement>(
+            '.rail-context-region .rail-divider'
+        );
+        if (divider) {
+            const style = getComputedStyle(divider);
+            const region = divider.parentElement;
+            this.toolsGroupChrome =
+                divider.offsetHeight +
+                parseFloat(style.marginTop) +
+                parseFloat(style.marginBottom) +
+                2 * (region ? parseFloat(getComputedStyle(region).rowGap) : 0);
+        }
         return resolveRailOverflowCount({
+            chrome: tools > 0 && !divider ? this.toolsGroupChrome : 0,
             candidates: this.yieldingLinks().length,
             current,
             slot: link.offsetHeight + gap,

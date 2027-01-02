@@ -53,6 +53,21 @@ describe('resolveRailOverflowCount', () => {
             })
         ).toBe(0);
     });
+
+    it('counts the chrome of a group that returns with its links', () => {
+        // Two tools left with their divider (11px). The rail overflowed by
+        // 1px, so hiding them freed 2 slots + 11px, less the trigger's slot.
+        const open = { ...base, candidates: 2, current: 2, chrome: 11 };
+        const spare = 2 * SLOT + 11 - SLOT - 1;
+        expect(resolveRailOverflowCount({ ...open, spare })).toBe(2);
+        expect(resolveRailOverflowCount({ ...open, spare, chrome: 0 })).toBe(0);
+        expect(
+            resolveRailOverflowCount({
+                ...open,
+                spare: SLOT + 11 + RAIL_OVERFLOW_HYSTERESIS_PX,
+            })
+        ).toBe(0);
+    });
 });
 
 describe('splitRailLinks', () => {
