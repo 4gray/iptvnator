@@ -534,6 +534,22 @@ describe('DashboardHeroComponent', () => {
         drag([200, 200], [205, 202]);
         drag([10, 200], [200, 200]);
         expect(activeTitle()).toBe('First');
+
+        // A lift without a tracked start, and a pinch with two fingers.
+        section.dispatchEvent(touch('touchend', 120, 200));
+        const pinch = touch('touchstart', 300, 200);
+        Object.assign(pinch, { touches: [{}, {}] });
+        section.dispatchEvent(pinch);
+        section.dispatchEvent(touch('touchend', 120, 200));
+        fixture.detectChanges();
+        expect(activeTitle()).toBe('First');
+
+        // Right to left, the next slide comes from the other side.
+        section.style.direction = 'rtl';
+        drag([120, 200], [300, 200]);
+        expect(activeTitle()).toBe('Second');
+        drag([300, 200], [120, 200]);
+        expect(activeTitle()).toBe('First');
     });
 
     it('pauses the rotation while the document is hidden', () => {
