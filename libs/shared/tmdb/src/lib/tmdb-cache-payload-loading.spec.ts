@@ -28,7 +28,9 @@ it('keeps cache trimming on the core entry without loading credit presentation h
 
         const trimmed = trimDetailsForCache(details) as TmdbTvDetails;
 
-        expect(trimmed.aggregate_credits?.cast?.[0].roles).toEqual([leadRole]);
+        expect(trimmed.aggregate_credits?.cast?.[0].roles).toEqual([
+            leadRole,
+        ]);
         expect(details.aggregate_credits?.cast?.[0].roles).toHaveLength(2);
         expect(loadCredits).not.toHaveBeenCalled();
 
