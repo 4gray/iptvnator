@@ -340,6 +340,13 @@
     button ::ng-deep .mat-mdc-button-touch-target {
         width: 100%;
         height: 100%;
+
+        // A finger needs more than 28px. Neighbours share the overlap, which
+        // still leaves each more room than the button itself.
+        @media (pointer: coarse) {
+            width: controls.$touch-target-size;
+            height: controls.$touch-target-size;
+        }
     }
 }
 

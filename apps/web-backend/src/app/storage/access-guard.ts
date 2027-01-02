@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { SERVER_ACCESS_CHALLENGE } from '@iptvnator/shared/interfaces';
+import { AUDIO_CONVERSION_PLAY_PATH } from '../audio-conversion/audio-conversion-path';
 import { isHostedWorkerRequest } from '../hosted-ingress';
 
 /** Routes a browser must reach before it has a token. */
@@ -20,7 +21,14 @@ export function createAccessGuard(
     const expected = digest(token);
 
     return async (req, res, next) => {
-        if (req.method === 'OPTIONS' || PUBLIC_PATHS.has(req.path)) {
+        if (
+            req.method === 'OPTIONS' ||
+            PUBLIC_PATHS.has(req.path) ||
+            // A media element cannot send the token; its ticket,
+            // issued behind this guard, is the credential.
+            (req.method === 'GET' &&
+                req.path.startsWith(AUDIO_CONVERSION_PLAY_PATH))
+        ) {
             next();
             return;
         }

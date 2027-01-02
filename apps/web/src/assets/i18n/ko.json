@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
             "EXPLORE": "탐색",
             "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
+            "SERVER_AUDIO": "서버에서 변환한 소리",
+            "SERVER_AUDIO_DESCRIPTION": "브라우저가 Dolby나 DTS를 디코딩하지 못해 실시간 채널이 소리 없이 재생되면 플레이어가 소리 켜기를 제안합니다. 서버는 소리만 변환하고 화면은 그대로 둡니다. 영상은 서버를 거쳐 전달됩니다.",
             "EXPERIMENTAL": "실험적",
             "OPEN_EXPLORE": "탐색 열기",
             "OPTIONS": "옵션",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요.",
                 "LIBRARY_RUNTIME_HINT": "라이브러리는 데스크톱 앱이 저장한 카탈로그를 읽습니다.",
                 "LIBRARY_SOURCE": "Xtream 또는 Stalker 소스",
-                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다."
+                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다.",
+                "SERVER_AUDIO": "서버의 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 이미지에는 FFmpeg가 들어 있습니다. 다른 서버에서는 FFmpeg를 설치하고 서버를 다시 시작하세요."
             },
             "SPORTS": "스포츠",
             "SPORTS_DESCRIPTION": "편성표에서 찾은 경기를 채널별로 묶어 보여 줍니다. 무엇이 생중계이고 무엇이 재방송인지, 어디서 볼 수 있는지 알 수 있습니다. 스포츠 서비스 없이 편성표만으로 작동합니다.",
@@ -1465,7 +1469,11 @@
         "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. 내장 MPV로 재생할 수 있습니다.",
+            "TRY_BUILT_IN_PLAYER": "오디오가 디코딩되지 않습니다. 이 동영상에 소리가 있어야 한다면 웹 플레이어가 해당 오디오 형식(Dolby, DTS 등)을 재생하지 못하는 것 같습니다. 내장 플레이어는 재생할 수 있습니다.",
             "TRY_EXTERNAL": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. MPV 또는 VLC를 사용해 보세요.",
+            "TRY_SERVER_AUDIO": "디코딩되는 오디오가 없습니다. 브라우저 플레이어가 이 채널의 오디오 형식(Dolby, DTS 등)을 재생하지 못하는 것 같습니다. 서버에서 변환할 수 있습니다.",
+            "TURN_ON_SOUND": "소리 켜기",
+            "SERVER_AUDIO_FAILED": "서버가 소리를 변환하지 못했습니다.",
             "SWITCH_TO_EMBEDDED_MPV": "내장 MPV로 전환"
         }
     },
@@ -3255,6 +3263,18 @@
         "PAIR_SCAN": "'Connectivity(연결)' 메뉴에서 QR 아이콘을 눌러 이 코드를 스캔하십시오. 휴대폰 카메라로 코드를 스캔한 뒤, 열리는 링크를 IPTVnator 앱에서 실행하여 접속을 요청할 수도 있습니다. 두 기기 모두 동일한 네트워크에 연결되어 있어야 합니다."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "네트워크의 서버",
+        "FIND_HINT": "홈 네트워크에서 실행 중인 IPTVnator 서버를 찾습니다.",
+        "FIND": "네트워크에서 찾기",
+        "FINDING": "네트워크 검색 중…",
+        "FOUND_COUNT": "찾은 서버: {{count}}",
+        "FIND_EMPTY": "서버를 찾지 못했습니다. 서버가 실행 중이고 같은 네트워크에 있는지 확인하거나 주소를 입력하세요.",
+        "FIND_EMPTY_MAC": "macOS에서 로컬 네트워크 접근을 요청하면 허용한 후 다시 검색하세요.",
+        "FIND_ADDED": "이미 추가됨",
+        "FIND_MOVED": "{{address}} 주소로 저장되어 있지만 응답하지 않습니다.",
+        "FIND_TOKEN": "액세스 토큰이 필요합니다.",
+        "FIND_PAIRED_ONLY": "다른 컴퓨터의 IPTVnator입니다. 페어링된 브라우저와 Android 기기만 허용하므로 데스크톱 앱에서는 연결할 수 없습니다.",
+        "FIND_USE_ADDRESS": "이 주소 사용",
         "ACTIVE": "사용 중",
         "USE_LOCAL": "로컬 라이브러리 사용",
         "ADD": "서버 추가",
@@ -3840,5 +3860,27 @@
         "COPY_NOT_CHECKED": "확인할 수 없음",
         "SUBTITLES": "자막: {{language}}",
         "SWITCHER_NOTE": "모든 소스를 함께"
+    },
+    "WHATS_NEW": {
+        "TITLE": "새로운 내용",
+        "CARD_HEADING": "IPTVnator {{version}}의 새로운 기능",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "다음",
+        "DONE": "완료",
+        "ALL_CHANGES": "모든 변경 사항",
+        "ALSO": "이 버전의 다른 변경 사항",
+        "FULL_NOTES": "전체 릴리스 노트",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "클릭 한 번으로 인트로 건너뛰기",
+            "SKIP_INTRO_TEXT": "오프닝이 나오는 동안 버튼이 표시됩니다. 버튼이나 S 키를 누르면 본편이 시작됩니다.",
+            "PASTE_SOURCE_TITLE": "붙여넣기 한 번으로 소스 추가",
+            "PASTE_SOURCE_TEXT": "제공업체가 보낸 메시지 전체를 복사해 붙여넣으세요. IPTVnator가 링크, 아이디, 비밀번호를 찾습니다.",
+            "COPIES_TITLE": "영화의 모든 사본 보기",
+            "COPIES_TEXT": "영화 페이지에 그 영화가 있는 소스와 화질이 표시됩니다. 하나를 골라 시청하세요.",
+            "THEMES_TITLE": "새로운 색상 테마 16개",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin 등 밝은 테마와 어두운 테마가 있습니다. 설정에서 고르세요.",
+            "ALSO_PICTURE": "플레이어의 밝기, 대비, 색상 슬라이더",
+            "ALSO_LANGUAGE": "플레이어가 오디오와 자막 언어를 기억"
+        }
     }
 }

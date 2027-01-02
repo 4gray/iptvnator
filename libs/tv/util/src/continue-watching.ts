@@ -5,7 +5,7 @@ import { seriesAction } from './series-continuity';
 /** A series contributes its latest episode only, even if older episodes are unfinished. */
 export function continueWatching(
     data: UserData,
-    limit = 8,
+    limit = Number.POSITIVE_INFINITY,
     lists = new Map<string, Media[]>()
 ): Progress[] {
     const seen = new Set<string>();

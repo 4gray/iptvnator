@@ -4,15 +4,22 @@
     display: block;
     background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
     border-top: 1px solid var(--mat-sys-outline-variant);
-    // The home indicator sits below the bar, never on top of a tab.
+    // The home indicator sits below the bar, never on top of a tab: its
+    // strip also takes the swipes that switch and close apps, and the
+    // screen's rounded corners would cut into the outer tabs. The inset is
+    // non-zero only because index.html asks for `viewport-fit=cover`.
     padding-bottom: env(safe-area-inset-bottom);
+    // The sides matter on a phone held sideways in a narrow split view.
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
 
 .tab-bar {
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
-    height: 60px;
+    // Published by apps/web/src/styles.scss for the toasts above the bar.
+    height: var(--app-tab-bar-height, 60px);
     padding: 0 var(--app-space-1);
 }
 

@@ -1774,8 +1774,13 @@ radio use the portal for browsing.
   A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
   read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
   a page an earlier pass had stored, and after two pages in a row of known
-  titles the pass ends when the copy plus the new titles is exactly as large
-  as the portal's `total_items`. It is then saved with `keepUnseen`, which
+  titles the pass ends when the portal's `total_items` has grown by exactly
+  the new titles since the last pass. The count is compared with the stored
+  `total` of that pass, not with the size of the copy, because portals count
+  titles their list never delivers (a repeated id, a hidden title) and a
+  complete copy then stays a few titles short for good; a copy more than 1%
+  (and more than 10 titles) short of its count is not trusted and is read in
+  full. It is then saved with `keepUnseen`, which
   moves the unseen titles into the pass instead of deleting them and leaves
   `completed_at` at the last FULL pass (the state's `checkedAt`, its
   `updated_at`, is what the sync panel shows for a finished copy). Any other

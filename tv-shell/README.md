@@ -279,7 +279,9 @@ player** to compare the two engines on the same stream.
 The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
-decode AC-3 when the device cannot handle it. For live Stalker and Ministra
+decode AC-3, E-AC-3 and DTS when the device cannot handle them. When the web
+player shows a picture but decodes no sound, its notice offers **Open in
+built-in player** if Media3 is enabled and can take the stream. For live Stalker and Ministra
 channels with temporary links, IPTVnator asks the portal for a fresh link
 when opening Media3 or returning to the web player. This works from Live TV,
 Favorites and Recently Viewed. A live HLS stream needs a usable manifest

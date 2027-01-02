@@ -1,8 +1,11 @@
+import { SqliteActivityServerStore } from '@iptvnator/shared/database/activity-sync';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type {
     ActivitySourceContext,
     ActivityListResponse,
     ActivityApplyResult,
+    ActivityResumePreviewResponse,
+    PersonalScope,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { createWebBackendApp } from '../web-backend-app';
 import {
@@ -38,6 +41,227 @@ const headers = (instanceId: string) => ({
 });
 
 describe('activity HTTP API', () => {
+    it('keeps a busy preview store retryable without exposing its error message', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const preview = jest
+                .spyOn(SqliteActivityServerStore.prototype, 'resumePreview')
+                .mockImplementationOnce(() => {
+                    throw Object.assign(new Error('synthetic detail'), {
+                        code: 'SQLITE_BUSY',
+                    });
+                });
+            try {
+                await withServer(app(storage), async (url) => {
+                    const response = await fetch(
+                        `${url}/v1/activity/sources/source/resume-preview?scope=shared&limit=1`,
+                        {
+                            headers: {
+                                ...headers(storage.database.instanceId),
+                                'if-match': storage.revisions.etag('source'),
+                            },
+                        }
+                    );
+                    expect(response.status).toBe(503);
+                    const body = await response.json();
+                    expect(body).toMatchObject({ code: 'storage_busy' });
+                    expect(JSON.stringify(body)).not.toContain(
+                        'synthetic detail'
+                    );
+                });
+            } finally {
+                preview.mockRestore();
+            }
+        }));
+
+    it('rejects stale previews before initializing the source context', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const context = () =>
+                storage.database.sqlite
+                    .prepare(
+                        'SELECT incarnation FROM activity_source_context WHERE source_id = ?'
+                    )
+                    .get('source');
+            expect(context()).toBeUndefined();
+            await withServer(app(storage), async (url) => {
+                const path = `${url}/v1/activity/sources/source/resume-preview?scope=shared&limit=1`;
+                const auth = headers(storage.database.instanceId);
+                const rejected = await fetch(path, {
+                    headers: { ...auth, 'if-match': '"stale"' },
+                });
+                expect(rejected.status).toBe(412);
+                expect(context()).toBeUndefined();
+                const valid = {
+                    ...auth,
+                    'if-match': storage.revisions.etag('source'),
+                };
+                const invalid = await fetch(path + '&cursor=abc', {
+                    headers: valid,
+                });
+                expect(invalid.status).toBe(400);
+                expect((await fetch(path, { headers: valid })).status).toBe(
+                    200
+                );
+                expect(context()).toBeDefined();
+            });
+        }));
+
+    it('serves revision-fenced resume pages and honors latest resets before filtering', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const service = new ServerActivityService(storage);
+            const context = service.context('source');
+            const instanceId = storage.database.instanceId;
+            const put = (
+                id: string,
+                seriesId: string,
+                date: string,
+                position: number,
+                watched = false,
+                scope: PersonalScope = 'shared'
+            ) =>
+                service.states.apply(
+                    {
+                        instanceId,
+                        scope,
+                        sourceId: 'source',
+                        sourceIncarnation: context.sourceIncarnation,
+                        content: {
+                            provider: 'xtream',
+                            kind: 'episode',
+                            id,
+                            seriesId,
+                        },
+                    },
+                    {
+                        kind: 'import',
+                        operationId: 'test-' + id,
+                        deviceId: 'test',
+                        expectedRevision: 0,
+                        watched,
+                        resume: position ? { positionSeconds: position } : null,
+                        positionMetadata: {
+                            contentXtreamId: Number(id),
+                            playedAt: date,
+                        },
+                    }
+                );
+            put('1', 'a', '2026-01-01T00:00:00.000Z', 10);
+            put('2', 'a', '2026-01-02T00:00:00.000Z', 0);
+            put('3', 'b', '2026-01-03T00:00:00.000Z', 20);
+            put('9', 'b', '2026-01-03T00:00:00.000Z', 21);
+            put('4', 'c', '2026-01-04T00:00:00.000Z', 30);
+            put('5', 'd', '2026-01-05T00:00:00.000Z', 40, true);
+            put('6', 'd', '2026-01-01T00:00:00.000Z', 10);
+            put('10', 'e', '2026-01-09T00:00:00.000Z', 40);
+            put('11', 'e', '2025-01-01T00:00:00.000Z', 0);
+            storage.profiles.household.setEnabled(true);
+            const profile = storage.profiles.create({
+                name: 'Synthetic',
+                pinHash: null,
+            });
+            put('8', 'c', '2026-01-07T00:00:00.000Z', 50, false, profile.scope);
+            await withServer(app(storage), async (url) => {
+                const endpoint = `${url}/v1/activity/sources/source/resume-preview`;
+                const etag = storage.revisions.etag('source');
+                const auth = { ...headers(instanceId), 'if-match': etag };
+                const path = `${endpoint}?scope=shared&limit=1`;
+                expect((await fetch(path)).status).toBe(401);
+                expect(
+                    (await fetch(path, { headers: headers(instanceId) })).status
+                ).toBe(412);
+                expect(
+                    (await fetch(`${endpoint}?limit=1`, { headers: auth }))
+                        .status
+                ).toBe(400);
+                expect(
+                    (
+                        await fetch(`${endpoint}?scope=shared&limit=33`, {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(400);
+                const first = (await (
+                    await fetch(path, { headers: auth })
+                ).json()) as ActivityResumePreviewResponse;
+                expect(first).toMatchObject({
+                    instanceId,
+                    scope: 'shared',
+                    sourceEtag: etag,
+                    context,
+                });
+                expect(first.entries.map((e) => e.address.content.id)).toEqual([
+                    '4',
+                ]);
+                const cursor = first.cursor;
+                expect(cursor).toBeDefined();
+                if (!cursor) throw new Error('Expected resume cursor');
+                const nextPath = `${path}&cursor=${encodeURIComponent(cursor)}`;
+                const second = (await (
+                    await fetch(nextPath, { headers: auth })
+                ).json()) as ActivityResumePreviewResponse;
+                expect(second.entries.map((e) => e.address.content.id)).toEqual(
+                    ['3']
+                );
+                expect(second.revision).toBe(first.revision);
+                expect(second.cursor).toBeUndefined();
+                const otherPath = `${endpoint}?scope=${encodeURIComponent(profile.scope)}&limit=1`;
+                const other = (await (
+                    await fetch(otherPath, { headers: auth })
+                ).json()) as ActivityResumePreviewResponse;
+                expect(other.entries.map((e) => e.address.content.id)).toEqual([
+                    '8',
+                ]);
+                expect(
+                    (
+                        await fetch(
+                            `${otherPath}&cursor=${encodeURIComponent(cursor)}`,
+                            { headers: auth }
+                        )
+                    ).status
+                ).toBe(409);
+                storage.profiles.household.setEnabled(false);
+                expect((await fetch(otherPath, { headers: auth })).status).toBe(
+                    409
+                );
+                put('7', 'b', '2026-01-06T00:00:00.000Z', 0);
+                expect((await fetch(nextPath, { headers: auth })).status).toBe(
+                    409
+                );
+                storage.playlists.upsert(
+                    { ...source, title: 'changed' },
+                    { keepPayload: false }
+                );
+                storage.revisions.bump('source');
+                expect((await fetch(path, { headers: auth })).status).toBe(412);
+                const updatedAuth = {
+                    ...auth,
+                    'if-match': storage.revisions.etag('source'),
+                };
+                expect(
+                    (await fetch(nextPath, { headers: updatedAuth })).status
+                ).toBe(409);
+                storage.playlists.upsert(
+                    { ...source, username: 'new-account' },
+                    { keepPayload: false }
+                );
+                storage.revisions.bump('source');
+                const reincarnated = (await (
+                    await fetch(path, {
+                        headers: {
+                            ...auth,
+                            'if-match': storage.revisions.etag('source'),
+                        },
+                    })
+                ).json()) as ActivityResumePreviewResponse;
+                expect(reincarnated.context.sourceIncarnation).not.toBe(
+                    context.sourceIncarnation
+                );
+                expect(reincarnated.entries).toEqual([]);
+            });
+        }));
+
     it('requires authentication and a verified instance without importing legacy activity', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
@@ -56,6 +280,9 @@ describe('activity HTTP API', () => {
                     await fetch(`${url}/v1/instance`)
                 ).json()) as ServerInstanceInfo;
                 expect(instance.capabilities).toContain('activity-v1');
+                expect(instance.capabilities).toContain(
+                    'activity-resume-preview-v1'
+                );
                 const list = (await (
                     await fetch(`${url}/v1/activity/sources/source/items`, {
                         headers: headers(storage.database.instanceId),

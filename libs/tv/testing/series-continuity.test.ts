@@ -110,6 +110,7 @@ test('server Home discovers the next episode when synced activity completes a lo
         route: { view: 'home' },
         home: [parent],
         favoriteItems: () => [],
+        favoritesSync: { projectionEntries: {} },
         guideClient: {
             serverBrowsing: true,
             details: async () => {

@@ -62,8 +62,8 @@ describe('EpgProgrammeDialogService', () => {
         const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
 
         expect(pane?.style.width).toBe('560px');
-        expect(pane?.classList).toContain(
-            EPG_PROGRAMME_DIALOG_CONFIG.panelClass
+        expect(Array.from(pane?.classList ?? [])).toEqual(
+            expect.arrayContaining([...EPG_PROGRAMME_DIALOG_CONFIG.panelClass])
         );
     });
 

@@ -1,0 +1,93 @@
+@switch (art()) {
+    @case ('skip-intro') {
+        <div class="player">
+            <svg
+                class="player__scene"
+                viewBox="0 0 368 196"
+                preserveAspectRatio="xMidYMid slice"
+                focusable="false"
+            >
+                <rect width="368" height="196" fill="#1b2a4a" />
+                <rect y="70" width="368" height="60" fill="#5b4a78" />
+                <rect y="98" width="368" height="40" fill="#c9776b" />
+                <circle cx="122" cy="106" r="24" fill="#ffd9a0" />
+                <path
+                    d="M0 128 70 92l46 30 62-44 70 48 52-28 68 36v62H0Z"
+                    fill="#2c2f55"
+                />
+                <path d="M0 152q60-26 124-8t122-6 122 4v54H0Z" fill="#141a33" />
+            </svg>
+            <span class="player__skip">
+                {{ 'EMBEDDED_MPV.PLAYER.SKIP_INTRO' | translate }}
+                <mat-icon>skip_next</mat-icon>
+            </span>
+            <span class="player__bar"><span></span></span>
+        </div>
+    }
+    @case ('paste-source') {
+        <div class="paste">
+            <div class="paste__message" dir="ltr">
+                <span>http://tv.example:8080</span>
+                <span>demo-user</span>
+                <span>demo-pass</span>
+            </div>
+            <div class="paste__result">
+                <mat-icon>cloud</mat-icon>
+                <span class="paste__name">
+                    <strong>{{
+                        'DIALOGS.SOURCE_KIND.XTREAM' | translate
+                    }}</strong>
+                    <span dir="ltr">tv.example</span>
+                </span>
+                <span class="paste__add">{{
+                    'WORKSPACE.SOURCES.ADD_SOURCE' | translate
+                }}</span>
+            </div>
+        </div>
+    }
+    @case ('copies') {
+        <div class="copies">
+            <svg class="copies__poster" viewBox="0 0 76 114" focusable="false">
+                <rect width="76" height="114" fill="#16324a" />
+                <circle cx="38" cy="44" r="17" fill="#f2c27b" />
+                <path d="M0 74 24 50l18 18 14-12 20 20v38H0Z" fill="#2f6b6d" />
+                <path d="M0 88q20-10 40-2t36-2v30H0Z" fill="#0d2233" />
+                <rect x="14" y="96" width="48" height="5" rx="2" fill="#fff" />
+            </svg>
+            <div class="copies__list">
+                @for (copy of copies; track copy.source) {
+                    <div class="copies__row">
+                        <span class="copies__dot"></span>
+                        <strong>{{ copy.source }}</strong>
+                        <span>{{ copy.quality }}</span>
+                        <mat-icon>play_arrow</mat-icon>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    @case ('themes') {
+        <div class="themes">
+            @for (theme of themes; track theme[0]) {
+                <div class="themes__window" [style.background]="theme[0]">
+                    <span
+                        class="themes__rail"
+                        [style.background]="theme[1]"
+                    ></span>
+                    <span
+                        class="themes__line"
+                        [style.background]="theme[2]"
+                    ></span>
+                    <span
+                        class="themes__line themes__line--short"
+                        [style.background]="theme[2]"
+                    ></span>
+                    <span
+                        class="themes__button"
+                        [style.background]="theme[3]"
+                    ></span>
+                </div>
+            }
+        </div>
+    }
+}

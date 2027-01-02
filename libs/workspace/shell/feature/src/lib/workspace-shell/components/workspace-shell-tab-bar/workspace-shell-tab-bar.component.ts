@@ -37,10 +37,7 @@ import {
     PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,
 } from '@iptvnator/ui/breakpoints';
-
-const SHORT_LABEL_KEYS: Readonly<Record<string, string>> = {
-    '/workspace/global-favorites': 'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
-};
+import { railShortLabelKey } from '../workspace-shell-rail-links/rail-labels';
 
 /** Tabs beside More: a thumb reaches five without the bar scrolling. */
 const TAB_BAR_SLOTS = 4;
@@ -210,7 +207,7 @@ export class WorkspaceShellTabBarComponent {
 
     /** A tab has room for one word: the rail's longer names get a short one. */
     shortLabelKey(link: PortalRailLink): string | null {
-        return SHORT_LABEL_KEYS[link.path.join('/')] ?? null;
+        return railShortLabelKey(link);
     }
 
     icon(link: PortalRailLink): string {

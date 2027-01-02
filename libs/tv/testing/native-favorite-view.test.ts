@@ -6,7 +6,6 @@ import {
 import type { ServerFavorites } from '@iptvnator/tv/data-access';
 import assert from 'node:assert/strict';
 import {
-    NativeFavoriteView,
     commitFavoriteResult,
     mergeFavoriteSource,
     pendingFavorites,
@@ -17,6 +16,7 @@ import {
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { UserData } from '@iptvnator/tv/util';
 import { memory } from './native-personal-outbox-fixture';
+import { runtime } from './native-favorite-view-fixture';
 import {
     address,
     context,
@@ -55,39 +55,6 @@ const applied = (data: UserData) =>
             },
         }
     ).data;
-function runtime(db = memory(), initial = sharedData()) {
-    let current = initial;
-    let owns = true;
-    let changes = 0;
-    const view = new NativeFavoriteView(
-        db.reopen(),
-        initial,
-        () => current,
-        () => owns,
-        () => {
-            changes++;
-        }
-    );
-    return {
-        db,
-        view,
-        get data() {
-            return view.view(current);
-        },
-        get committed() {
-            return current;
-        },
-        get changes() {
-            return changes;
-        },
-        replace(value: UserData) {
-            current = value;
-        },
-        retire() {
-            owns = false;
-        },
-    };
-}
 
 test('native remote mirror and huge raw provider media stay transient; one favorite persists only small pending receipt', async () => {
     const r = runtime();
