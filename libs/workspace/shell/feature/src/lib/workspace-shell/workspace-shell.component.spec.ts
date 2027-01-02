@@ -116,6 +116,14 @@ class MockWorkspaceShellHeaderComponent {
 }
 
 @Component({
+    selector: 'app-workspace-catalog-rail-restore',
+    template: '',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: true,
+})
+class MockWorkspaceCatalogRailRestoreComponent {}
+
+@Component({
     selector: 'app-workspace-shell-context-sidebar',
     template: '',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -311,6 +319,7 @@ describe('WorkspaceShellComponent', () => {
                         MockExternalPlaybackDockComponent,
                         MockPlaylistDropOverlayComponent,
                         MockPlaylistDropZoneDirective,
+                        MockWorkspaceCatalogRailRestoreComponent,
                         MockWorkspaceShellContextSidebarComponent,
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
@@ -412,6 +421,7 @@ describe('WorkspaceShellComponent', () => {
                         MockExternalPlaybackDockComponent,
                         MockPlaylistDropOverlayComponent,
                         MockPlaylistDropZoneDirective,
+                        MockWorkspaceCatalogRailRestoreComponent,
                         MockWorkspaceShellContextSidebarComponent,
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
@@ -497,6 +507,7 @@ describe('WorkspaceShellComponent', () => {
                         MockExternalPlaybackDockComponent,
                         MockPlaylistDropOverlayComponent,
                         MockPlaylistDropZoneDirective,
+                        MockWorkspaceCatalogRailRestoreComponent,
                         MockWorkspaceShellContextSidebarComponent,
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
@@ -571,6 +582,7 @@ describe('WorkspaceShellComponent', () => {
                         MockExternalPlaybackDockComponent,
                         MockPlaylistDropOverlayComponent,
                         MockPlaylistDropZoneDirective,
+                        MockWorkspaceCatalogRailRestoreComponent,
                         MockWorkspaceShellContextSidebarComponent,
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
@@ -672,6 +684,7 @@ describe('WorkspaceShellComponent', () => {
                         MockExternalPlaybackDockComponent,
                         MockPlaylistDropOverlayComponent,
                         MockPlaylistDropZoneDirective,
+                        MockWorkspaceCatalogRailRestoreComponent,
                         MockWorkspaceShellContextSidebarComponent,
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,

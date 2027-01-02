@@ -175,7 +175,7 @@ export class WorkspaceContextPanelComponent {
         () =>
             this.presentation() === 'sidebar' &&
             (this.isLiveSection() ||
-                this.catalogCategoriesFold.hasDropdownHost()) &&
+                this.catalogCategoriesFold.canBeHidden()) &&
             !this.contextDrawer?.isOpen() &&
             !(
                 this.context().provider === 'xtreams' &&

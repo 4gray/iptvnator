@@ -138,6 +138,13 @@ app-workspace-shell-context-sidebar {
     }
 }
 
+// A playing title needs no categories, and an embedded MPV native view
+// would cover the handle anyway.
+.workspace-content-frame:has(app-web-player-view, app-embedded-mpv-player)
+    app-workspace-catalog-rail-restore {
+    display: none;
+}
+
 .workspace-content {
     position: relative;
     z-index: 0;

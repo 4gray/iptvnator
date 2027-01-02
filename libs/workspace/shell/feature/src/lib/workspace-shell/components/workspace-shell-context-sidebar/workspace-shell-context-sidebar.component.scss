@@ -61,6 +61,9 @@
 }
 
 .context-panel--route {
+    // A width dragged out in a large window must not take the small one:
+    // 560px of categories left a 900px window 257px for the posters.
+    max-width: max(240px, 32vw);
     padding: 12px 10px 10px 12px;
     overflow: visible;
 }

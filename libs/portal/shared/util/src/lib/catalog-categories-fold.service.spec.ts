@@ -1,4 +1,4 @@
-import { ElementRef } from '@angular/core';
+import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     CATALOG_CATEGORIES_FOLD_QUERY,
@@ -8,13 +8,19 @@ import {
     injectCatalogCategoriesDropdown,
 } from './catalog-categories-fold.service';
 import { LIVE_CATEGORIES_POPOVER } from './live-categories-popover.token';
+import { LIVE_COMPACT_VIEWPORT_QUERY } from './live-compact-viewport';
 
 /**
- * A `matchMedia` for the two queries of the fold: `wide` (past the phone
- * layout) and `touch` (a tablet), each of which can be flipped.
+ * A `matchMedia` for the queries of the fold: `wide` (past the phone
+ * layout), `touch` (a tablet) and `compact` (the small desktop window
+ * band), each of which can be flipped.
  */
-function stubMatchMedia(initial: { wide: boolean; touch: boolean }) {
-    const state = { ...initial };
+function stubMatchMedia(initial: {
+    wide: boolean;
+    touch: boolean;
+    compact?: boolean;
+}) {
+    const state = { compact: false, ...initial };
     const listeners = new Map<
         string,
         Set<(event: MediaQueryListEvent) => void>
@@ -22,7 +28,9 @@ function stubMatchMedia(initial: { wide: boolean; touch: boolean }) {
     const matches = (query: string) =>
         query === CATALOG_CATEGORIES_FOLD_QUERY
             ? state.wide && state.touch
-            : query === CATALOG_CATEGORIES_FOLDABLE_QUERY && state.wide;
+            : query === LIVE_COMPACT_VIEWPORT_QUERY
+              ? state.wide && state.compact
+              : query === CATALOG_CATEGORIES_FOLDABLE_QUERY && state.wide;
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({
         matches: matches(query),
@@ -108,6 +116,48 @@ describe('CatalogCategoriesFoldService', () => {
 
         localStorage.setItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY, 'shown');
         fold.toggle();
+        expect(localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)).toBe(
+            'shown'
+        );
+    });
+
+    it('folds in the compact window band without storing it', () => {
+        localStorage.setItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY, 'shown');
+        media = stubMatchMedia({ ...DESKTOP, compact: true });
+        const fold = TestBed.inject(CatalogCategoriesFoldService);
+        expect(fold.folded()).toBe(true);
+
+        // Asked for inside the band: shown, hidden again, nothing stored.
+        fold.show();
+        expect(fold.folded()).toBe(false);
+        fold.toggle();
+        expect(fold.folded()).toBe(true);
+        fold.toggle();
+        expect(fold.folded()).toBe(false);
+        expect(localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)).toBe(
+            'shown'
+        );
+
+        // A wide window goes by the stored choice; coming back folds again.
+        media.set({ compact: false });
+        expect(fold.folded()).toBe(false);
+        fold.hide();
+        media.set({ compact: true });
+        expect(fold.folded()).toBe(true);
+        fold.show();
+        media.set({ compact: false });
+        expect(fold.folded()).toBe(true);
+        expect(localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)).toBe(
+            'hidden'
+        );
+    });
+
+    it('leaves a touch tablet in the band to its stored choice', () => {
+        media = stubMatchMedia({ ...TABLET, compact: true });
+        const fold = TestBed.inject(CatalogCategoriesFoldService);
+        expect(fold.folded()).toBe(true);
+        fold.show();
+        expect(fold.folded()).toBe(false);
         expect(localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)).toBe(
             'shown'
         );
@@ -201,13 +251,19 @@ describe('CatalogCategoriesFoldService', () => {
                 },
             ],
         });
+        const showsDetails = signal(false);
         const dropdown = TestBed.runInInjectionContext(() =>
-            injectCatalogCategoriesDropdown()
+            injectCatalogCategoriesDropdown(() => !showsDetails())
         );
         TestBed.tick();
         expect(dropdown.shown()).toBe(false);
-        // The rail may offer its hide button only while this view is up.
+        // The rail may offer its hide button only while this view is up
+        // and shows its list: a title's details carry no dropdown.
         const fold = TestBed.inject(CatalogCategoriesFoldService);
+        expect(fold.hasDropdownHost()).toBe(true);
+        showsDetails.set(true);
+        expect(fold.hasDropdownHost()).toBe(false);
+        showsDetails.set(false);
         expect(fold.hasDropdownHost()).toBe(true);
 
         document.dispatchEvent(
