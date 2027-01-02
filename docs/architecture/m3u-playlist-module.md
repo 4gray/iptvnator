@@ -1906,12 +1906,12 @@ These URLs are playlist-scoped by default:
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
   32,766-variable limit, so playlists with tens of thousands of channels still
   resolve. The "airing now" window compares normalized UTC instants in SQLite
-  (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
-  returned timestamps are UTC, including for previously stored zone-less rows.
+  at the same precision as the schedule. It returns UTC timestamps even for
+  previously stored zone-less rows.
   The query filters on widened raw bounds before normalizing cached timestamps.
-  For unscoped reads in the separate guide, the time-index query ranks
-  matching slots by start and title per channel. For the same slot it takes
-  the row with the latest end, then source URL and row ID to break ties.
+  Scoped and unscoped reads rank matching slots by start and title per channel.
+  For the same slot they take the row with the latest corrected end, using
+  source URL and row ID to break ties.
   For consecutive listings in the same guide with different starts and the
   same end, both the current programme and single-channel schedule end
   the earlier listing at the next start. This happens before merging
