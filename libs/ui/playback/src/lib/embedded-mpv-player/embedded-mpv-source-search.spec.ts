@@ -4,6 +4,7 @@ import { PLAYBACK_SOURCE_SEARCH } from '../playback-diagnostic-panel/playback-so
 import {
     connectEmbeddedMpvSourceSearch,
     EMBEDDED_MPV_DROP_GRACE_MS,
+    mpvStreamFailed,
 } from './embedded-mpv-source-search';
 
 describe('connectEmbeddedMpvSourceSearch', () => {
@@ -70,5 +71,13 @@ describe('connectEmbeddedMpvSourceSearch', () => {
 
     it('does nothing on a page without a source search', () => {
         expect(setup(true, false).search).toBeNull();
+    });
+
+    it('counts a stream as lost from the third reconnect attempt', () => {
+        expect(mpvStreamFailed(undefined, true)).toBe(true);
+        expect(mpvStreamFailed(undefined, false)).toBe(false);
+        expect(mpvStreamFailed(1, true)).toBe(false);
+        expect(mpvStreamFailed(2, true)).toBe(false);
+        expect(mpvStreamFailed(3, false)).toBe(true);
     });
 });

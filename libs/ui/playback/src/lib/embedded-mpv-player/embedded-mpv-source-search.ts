@@ -13,6 +13,23 @@ import {
 /** How long a dropped stream may take to start reconnecting. */
 export const EMBEDDED_MPV_DROP_GRACE_MS = 3000;
 
+/** Reconnect attempts the engine gets before a search may take over. */
+const RECONNECTS_BEFORE_SEARCH = 2;
+
+/**
+ * Whether the stream counts as failed for a source search: an error or a
+ * live stream that ended, unless the engine is still on its first
+ * reconnects. From the third attempt on the stream counts as lost.
+ */
+export function mpvStreamFailed(
+    reconnectAttempt: number | undefined,
+    erroredOrEnded: boolean
+): boolean {
+    return reconnectAttempt === undefined
+        ? erroredOrEnded
+        : reconnectAttempt > RECONNECTS_BEFORE_SEARCH;
+}
+
 /**
  * Tells the page's source search what Embedded MPV does with the stream, so
  * a search for a copy that plays works with this engine too. Only the main
