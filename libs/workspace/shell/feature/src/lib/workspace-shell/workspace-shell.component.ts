@@ -28,6 +28,7 @@ import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
 } from '../playlist-drop-overlay';
+import { WorkspaceCatalogRailRestoreComponent } from './components/workspace-catalog-rail-restore/workspace-catalog-rail-restore.component';
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
 import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
@@ -71,6 +72,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         PlaylistDropZoneDirective,
         RouterOutlet,
         TrafficLightsClearanceDirective,
+        WorkspaceCatalogRailRestoreComponent,
         WorkspaceShellContextSidebarComponent,
         WorkspaceShellHeaderComponent,
         WorkspaceShellImportOverlayComponent,

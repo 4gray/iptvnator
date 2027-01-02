@@ -64,6 +64,15 @@ function restoreChoice(): CatalogRailChoice | null {
  * a folded live rail still leaves the channel list, a folded catalog rail
  * leaves nothing beside the posters. Until a choice exists the rail starts
  * folded on a touch tablet and open elsewhere.
+ *
+ * In a mouse-driven window of the compact desktop band
+ * (`LIVE_COMPACT_VIEWPORT_QUERY`) the rail is folded whatever is stored, as
+ * the live rail is: at the 900px window minimum it left the posters two in
+ * a row and a title's player 511px.
+ * That fold is derived, never stored, so a wider window brings the stored
+ * choice back. Asking for the rail there shows it until it is hidden again
+ * or the viewport leaves and re-enters the band; neither touches the
+ * stored choice.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogCategoriesFoldService {
@@ -77,26 +86,76 @@ export class CatalogCategoriesFoldService {
         CATALOG_CATEGORIES_FOLD_QUERY
     );
 
+    /** The user unfolded the rail inside the compact band. */
+    private readonly compactRailRequested = signal(false);
+    // Entering the band folds the rail again, whatever was asked for during
+    // an earlier visit.
+    private readonly compactViewport = injectLiveCompactViewport((compact) => {
+        if (compact) {
+            this.compactRailRequested.set(false);
+        }
+    });
+
+    /**
+     * A mouse-driven window in the compact band. A touch tablet there goes
+     * by its stored choice: it already starts folded, and a pinned rail
+     * must last across a restart.
+     */
+    private readonly compactWindow = computed(
+        () => this.compactViewport() && !this.touchTablet()
+    );
+
     readonly folded = computed(() => {
         if (!this.foldable()) {
             return false;
+        }
+        if (this.compactWindow()) {
+            return !this.compactRailRequested();
         }
         const choice = this.choice();
         return choice === null ? this.touchTablet() : choice === 'hidden';
     });
 
     /**
-     * A view that turns its title into the category dropdown is on screen,
-     * so a folded rail has a way back. A title's own page has none: the
-     * rail keeps its hide button to itself there.
+     * A view that shows its title as the category dropdown is on screen,
+     * so a folded rail has a way back through it. A title's details have
+     * none, on their own page (Xtream) or inside the catalog view
+     * (Stalker): the shell's restore handle is the way back there.
      */
-    readonly hasDropdownHost = computed(() => this.dropdownHosts() > 0);
-    private readonly dropdownHosts = signal(0);
+    readonly hasDropdownHost = computed(() =>
+        this.dropdownHosts().some((offersDropdown) => offersDropdown())
+    );
+    private readonly dropdownHosts = signal<readonly (() => boolean)[]>([]);
 
-    /** Returns the release for the host's destruction. */
-    registerDropdownHost(): () => void {
-        this.dropdownHosts.update((count) => count + 1);
-        return () => this.dropdownHosts.update((count) => count - 1);
+    /**
+     * The shell renders a restore handle over any view that has no dropdown
+     * of its own. Without one (a host that is not the workspace shell) the
+     * rail may be hidden only while a dropdown is on screen.
+     */
+    readonly canBeHidden = computed(
+        () => this.hasDropdownHost() || this.restoreHandles() > 0
+    );
+    private readonly restoreHandles = signal(0);
+
+    /** Returns the release for the handle's destruction. */
+    registerRestoreHandle(): () => void {
+        this.restoreHandles.update((count) => count + 1);
+        return () => this.restoreHandles.update((count) => count - 1);
+    }
+
+    /**
+     * `offersDropdown` is read reactively: false while the host shows
+     * something without the title. Returns the release for the host's
+     * destruction.
+     */
+    registerDropdownHost(
+        offersDropdown: () => boolean = () => true
+    ): () => void {
+        this.dropdownHosts.update((hosts) => [...hosts, offersDropdown]);
+        return () =>
+            this.dropdownHosts.update((hosts) =>
+                hosts.filter((host) => host !== offersDropdown)
+            );
     }
 
     hide(): void {
@@ -116,6 +175,10 @@ export class CatalogCategoriesFoldService {
     }
 
     private choose(choice: CatalogRailChoice): void {
+        if (this.compactWindow()) {
+            this.compactRailRequested.set(choice === 'shown');
+            return;
+        }
         this.choice.set(choice);
         try {
             localStorage.setItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY, choice);
@@ -131,7 +194,10 @@ export class CatalogCategoriesFoldService {
  * tests, a host that renders no categories rail). Must run in an injection
  * context.
  */
-export function injectCatalogCategoriesDropdown(): {
+export function injectCatalogCategoriesDropdown(
+    /** False while the host shows a title's details instead of its list. */
+    offersDropdown: () => boolean = () => true
+): {
     shown: Signal<boolean>;
     open(origin: HTMLElement): void;
     /**
@@ -162,7 +228,7 @@ export function injectCatalogCategoriesDropdown(): {
             }
         };
         doc.addEventListener('keydown', onKeydown);
-        const releaseHost = fold.registerDropdownHost();
+        const releaseHost = fold.registerDropdownHost(offersDropdown);
         inject(DestroyRef).onDestroy(() => {
             doc.removeEventListener('keydown', onKeydown);
             releaseHost();

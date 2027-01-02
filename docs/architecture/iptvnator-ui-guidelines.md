@@ -1041,10 +1041,24 @@ and operates a timeline programme from the keyboard.
   same popover, and takes focus when the chevron folds the rail. A title's
   details then take the whole content width. Every view under a folded rail
   needs its own way to the categories: the "No category selected" view,
-  which has no title, offers "Choose category" as its action. The rail
-  shows its hide chevron only while such a view is on screen
-  (`hasDropdownHost`): a title's own page has no way back, so it cannot
-  fold the rail there.
+  which has no title, offers "Choose category" as its action, and a title's
+  details (their own page in Xtream, inside the catalog view in Stalker)
+  get the shell's restore handle (`app-workspace-catalog-rail-restore`,
+  `data-test-id="catalog-rail-restore"`): the chevron of the live layouts'
+  `.sidebar-restore` at the content pane's top-left corner, shown while the
+  rail is folded and no dropdown is on screen (`hasDropdownHost`), hidden
+  over a player. With it the rail's hide chevron works on those views too
+  (`canBeHidden`) and hands the focus to the handle.
+  In a mouse-driven window of the compact desktop band (see UI-67 below;
+  a touch tablet there keeps its stored choice) the catalog rail is folded
+  whatever is stored: beside it a 900px window had two posters in a row and
+  a title's player 511px. The fold is derived, not stored. The dropdown's
+  "show categories panel", `Cmd/Ctrl+B` and the restore handle show the rail
+  there until it is hidden again or the viewport leaves and re-enters the
+  band, and none of them writes `catalog-categories-rail` inside the band.
+  The rail's `max-width` is `max(240px, 100vw - 620px)`, so a width dragged
+  out in a large window leaves a small one about 540px of content; from
+  1180px up the whole 560px is allowed.
   `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
   cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
