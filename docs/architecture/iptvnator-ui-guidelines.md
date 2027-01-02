@@ -2515,7 +2515,10 @@ already stacked but the component has not.
   button: touch screen-reader users have no hardware Escape and cannot
   reach the inert header toggle or the aria-hidden backdrop, so the
   trapped surface itself must offer dismissal even when its list is
-  loading or empty.
+  loading or empty. The button takes no row of its own: it is visually
+  hidden until it has keyboard focus, then shows over the drawer's top
+  corner. Sighted touch users tap beside the drawer, and the panel
+  title starts at the top.
   The toggle's label is variant-aware — categories, filters, or settings
   sections — because a fixed label would misdescribe two of the three.
 - Other side rails stack with the content instead of beside it, and the

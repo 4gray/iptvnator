@@ -11,7 +11,7 @@
 }
 
 // Dismiss affordance for the phone drawer; the desktop sidebar is not
-// dismissable, so the whole row only exists below the breakpoint.
+// dismissable, so the control only exists below the breakpoint.
 .context-drawer-header {
     display: none;
 }
@@ -160,11 +160,15 @@
         background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
     }
 
+    // The close control is for assistive tech and keyboards only: a touch
+    // user taps beside the drawer, so the control takes no row of its own
+    // and the panel starts at the top. It shows over the corner on focus.
     .context-drawer-header {
-        display: flex;
-        justify-content: flex-end;
-        padding: 8px 8px 0;
-        flex-shrink: 0;
+        display: block;
+        position: absolute;
+        top: 8px;
+        inset-inline-end: 8px;
+        z-index: 1;
     }
 
     .context-drawer-close {
@@ -173,14 +177,18 @@
         justify-content: center;
         width: 40px;
         height: 40px;
+        padding: 0;
         border: none;
         border-radius: 10px;
-        background: transparent;
+        background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
         color: var(--app-on-surface, var(--mat-sys-on-surface));
         cursor: pointer;
 
-        &:hover {
-            background: var(--app-card-hover-bg, rgba(255, 255, 255, 0.08));
+        &:not(:focus-visible) {
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
         }
     }
 
@@ -193,8 +201,7 @@
         // There is no global border-box reset, so the panel's own padding
         // would push a 100%-wide panel past the drawer.
         box-sizing: border-box;
-        // The close-button row above takes its share; the panel fills the
-        // rest of the drawer column.
+        // The panel fills the drawer column.
         height: auto;
         flex: 1 1 auto;
         min-height: 0;
