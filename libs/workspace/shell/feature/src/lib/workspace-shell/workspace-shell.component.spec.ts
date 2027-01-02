@@ -175,11 +175,6 @@ class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
 }
 
-const mockSettingsStore = {
-    provide: SettingsStore,
-    useValue: { player: signal(VideoPlayer.VideoJs) },
-};
-
 class MockWorkspaceShellFacade {
     readonly backTarget = signal(null);
     goBack = jest.fn();
@@ -279,14 +274,18 @@ async function deferredBlocksRendered(
 }
 
 describe('WorkspaceShellComponent', () => {
-    it('creates and renders the shell composition with mocked children', async () => {
+    async function configureShell({ withSettingsStore = true } = {}) {
         const facade = new MockWorkspaceShellFacade();
+        const mockSettingsStore = {
+            provide: SettingsStore,
+            useValue: { player: signal(VideoPlayer.VideoJs) },
+        };
 
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
-                mockSettingsStore,
+                ...(withSettingsStore ? [mockSettingsStore] : []),
                 {
                     provide: TranslateService,
                     useValue: {
@@ -342,6 +341,11 @@ describe('WorkspaceShellComponent', () => {
             })
             .compileComponents();
 
+        return facade;
+    }
+
+    it('creates and renders the shell composition with mocked children', async () => {
+        const facade = await configureShell();
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
         await deferredBlocksRendered(fixture);
@@ -381,68 +385,7 @@ describe('WorkspaceShellComponent', () => {
     });
 
     it('renders the xtream import overlay child only when the facade flag is true', async () => {
-        const facade = new MockWorkspaceShellFacade();
-
-        await TestBed.configureTestingModule({
-            imports: [WorkspaceShellComponent],
-            providers: [
-                provideRouter([]),
-                mockSettingsStore,
-                {
-                    provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
-                },
-            ],
-        })
-            .overrideComponent(WorkspaceShellComponent, {
-                set: {
-                    imports: [
-                        CdkTrapFocus,
-                        RouterOutlet,
-                        TranslatePipe,
-                        MockExternalPlaybackDockComponent,
-                        MockPlaylistDropOverlayComponent,
-                        MockPlaylistDropZoneDirective,
-                        MockWorkspaceShellContextSidebarComponent,
-                        MockWorkspaceShellHeaderComponent,
-                        MockWorkspaceShellImportOverlayComponent,
-                        MockWorkspaceShellRailComponent,
-                        MockWorkspaceShellTabBarComponent,
-                        MockWorkspaceShellServerBannerComponent,
-                        TrafficLightsClearanceDirective,
-                        LayoutSlideDirective,
-                    ],
-                    providers: [
-                        {
-                            provide: WorkspaceShellFacade,
-                            useValue: facade,
-                        },
-                        {
-                            provide: WorkspaceKeyboardShortcutsService,
-                            useClass: MockWorkspaceKeyboardShortcutsService,
-                        },
-                        {
-                            provide: EmbeddedMpvOverlayVisibilityService,
-                            useValue: {
-                                acquireExternalModalSurface: () => () =>
-                                    undefined,
-                            },
-                        },
-                        WorkspaceShellContextDrawerService,
-                    ],
-                },
-            })
-            .compileComponents();
-
+        const facade = await configureShell();
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
         await deferredBlocksRendered(fixture);
@@ -467,66 +410,7 @@ describe('WorkspaceShellComponent', () => {
     });
 
     it('restores the legacy skeleton shimmer behind its kill switch', async () => {
-        const facade = new MockWorkspaceShellFacade();
-
-        await TestBed.configureTestingModule({
-            imports: [WorkspaceShellComponent],
-            providers: [
-                provideRouter([]),
-                {
-                    provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
-                },
-            ],
-        })
-            .overrideComponent(WorkspaceShellComponent, {
-                set: {
-                    imports: [
-                        CdkTrapFocus,
-                        RouterOutlet,
-                        TranslatePipe,
-                        MockExternalPlaybackDockComponent,
-                        MockPlaylistDropOverlayComponent,
-                        MockPlaylistDropZoneDirective,
-                        MockWorkspaceShellContextSidebarComponent,
-                        MockWorkspaceShellHeaderComponent,
-                        MockWorkspaceShellImportOverlayComponent,
-                        MockWorkspaceShellRailComponent,
-                        MockWorkspaceShellTabBarComponent,
-                        MockWorkspaceShellServerBannerComponent,
-                        TrafficLightsClearanceDirective,
-                        LayoutSlideDirective,
-                    ],
-                    providers: [
-                        {
-                            provide: WorkspaceShellFacade,
-                            useValue: facade,
-                        },
-                        {
-                            provide: WorkspaceKeyboardShortcutsService,
-                            useClass: MockWorkspaceKeyboardShortcutsService,
-                        },
-                        {
-                            provide: EmbeddedMpvOverlayVisibilityService,
-                            useValue: {
-                                acquireExternalModalSurface: () => () =>
-                                    undefined,
-                            },
-                        },
-                        WorkspaceShellContextDrawerService,
-                    ],
-                },
-            })
-            .compileComponents();
+        await configureShell({ withSettingsStore: false });
 
         localStorage.setItem('ui:skeleton-shimmer', 'legacy');
         try {
@@ -540,68 +424,7 @@ describe('WorkspaceShellComponent', () => {
 
     it('opens the routed global search and focuses header search on Ctrl/Cmd+F', async () => {
         jest.useFakeTimers();
-        const facade = new MockWorkspaceShellFacade();
-
-        await TestBed.configureTestingModule({
-            imports: [WorkspaceShellComponent],
-            providers: [
-                provideRouter([]),
-                mockSettingsStore,
-                {
-                    provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
-                },
-            ],
-        })
-            .overrideComponent(WorkspaceShellComponent, {
-                set: {
-                    imports: [
-                        CdkTrapFocus,
-                        RouterOutlet,
-                        TranslatePipe,
-                        MockExternalPlaybackDockComponent,
-                        MockPlaylistDropOverlayComponent,
-                        MockPlaylistDropZoneDirective,
-                        MockWorkspaceShellContextSidebarComponent,
-                        MockWorkspaceShellHeaderComponent,
-                        MockWorkspaceShellImportOverlayComponent,
-                        MockWorkspaceShellRailComponent,
-                        MockWorkspaceShellTabBarComponent,
-                        MockWorkspaceShellServerBannerComponent,
-                        TrafficLightsClearanceDirective,
-                        LayoutSlideDirective,
-                    ],
-                    providers: [
-                        {
-                            provide: WorkspaceShellFacade,
-                            useValue: facade,
-                        },
-                        {
-                            provide: WorkspaceKeyboardShortcutsService,
-                            useClass: MockWorkspaceKeyboardShortcutsService,
-                        },
-                        {
-                            provide: EmbeddedMpvOverlayVisibilityService,
-                            useValue: {
-                                acquireExternalModalSurface: () => () =>
-                                    undefined,
-                            },
-                        },
-                        WorkspaceShellContextDrawerService,
-                    ],
-                },
-            })
-            .compileComponents();
-
+        const facade = await configureShell();
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
         const header = fixture.debugElement.query(
@@ -642,74 +465,9 @@ describe('WorkspaceShellComponent', () => {
         jest.useRealTimers();
     });
 
-    async function createDrawerFixture(facade: MockWorkspaceShellFacade) {
-        await TestBed.configureTestingModule({
-            imports: [WorkspaceShellComponent],
-            providers: [
-                provideRouter([]),
-                mockSettingsStore,
-                {
-                    provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
-                },
-            ],
-        })
-            .overrideComponent(WorkspaceShellComponent, {
-                set: {
-                    imports: [
-                        CdkTrapFocus,
-                        RouterOutlet,
-                        TranslatePipe,
-                        MockExternalPlaybackDockComponent,
-                        MockPlaylistDropOverlayComponent,
-                        MockPlaylistDropZoneDirective,
-                        MockWorkspaceShellContextSidebarComponent,
-                        MockWorkspaceShellHeaderComponent,
-                        MockWorkspaceShellImportOverlayComponent,
-                        MockWorkspaceShellRailComponent,
-                        MockWorkspaceShellTabBarComponent,
-                        MockWorkspaceShellServerBannerComponent,
-                        TrafficLightsClearanceDirective,
-                        LayoutSlideDirective,
-                    ],
-                    providers: [
-                        {
-                            provide: WorkspaceShellFacade,
-                            useValue: facade,
-                        },
-                        {
-                            provide: WorkspaceKeyboardShortcutsService,
-                            useClass: MockWorkspaceKeyboardShortcutsService,
-                        },
-                        {
-                            provide: EmbeddedMpvOverlayVisibilityService,
-                            useValue: {
-                                acquireExternalModalSurface: () => () =>
-                                    undefined,
-                            },
-                        },
-                        WorkspaceShellContextDrawerService,
-                    ],
-                },
-            })
-            .compileComponents();
-
-        return TestBed.createComponent(WorkspaceShellComponent);
-    }
-
     it('hands off the main landmark and lost focus between handheld settings pages without interrupting search', async () => {
-        const fixture = await createDrawerFixture(
-            new MockWorkspaceShellFacade()
-        );
+        await configureShell();
+        const fixture = TestBed.createComponent(WorkspaceShellComponent);
         const drawer = fixture.componentInstance.contextDrawer;
         const index = signal(true);
         jest.spyOn(drawer, 'handheldSettings').mockReturnValue(true);
@@ -746,8 +504,8 @@ describe('WorkspaceShellComponent', () => {
 
     it('opens and closes the context drawer via the toggle, backdrop and Escape', async () => {
         jest.useFakeTimers();
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await createDrawerFixture(facade);
+        const facade = await configureShell();
+        const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
         // Fake timers are on, so `whenStable()` would wait for ever: step
         // the deferred sidebar block in by hand.

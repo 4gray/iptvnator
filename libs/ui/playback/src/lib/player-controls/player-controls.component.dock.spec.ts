@@ -1,5 +1,3 @@
-import type { Mocked } from 'vitest';
-import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { COMPACT_LAYOUT_MAX_WIDTH } from './controls-layout';
@@ -10,42 +8,11 @@ import {
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
     PlayerControlsCapabilities,
-    PlayerControlsCommands,
     PlayerControlsState,
-    PlayerController,
 } from './player-controls.model';
+import { createFakeController } from './testing/player-controller.spec-fixtures';
 
 type ResizeCallback = (entries: ResizeObserverEntry[]) => void;
-
-function createFakeController() {
-    const capabilities: WritableSignal<PlayerControlsCapabilities> = signal({
-        ...DEFAULT_PLAYER_CAPABILITIES,
-    });
-    const state: WritableSignal<PlayerControlsState> = signal(
-        createEmptyControlsState()
-    );
-    const commands: Mocked<PlayerControlsCommands> = {
-        togglePlay: vi.fn(),
-        seekTo: vi.fn(),
-        seekBy: vi.fn(),
-        setVolume: vi.fn(),
-        setAudioTrack: vi.fn(),
-        setSubtitleTrack: vi.fn(),
-        addExternalSubtitleFile: vi.fn(),
-        setSubtitleDelay: vi.fn(),
-        setSubtitleStyle: vi.fn(),
-        setQualityLevel: vi.fn(),
-        setPlaybackSpeed: vi.fn(),
-        setVideoFit: vi.fn(),
-        setAspectRatio: vi.fn(),
-        toggleRecording: vi.fn(),
-        togglePictureInPicture: vi.fn(),
-        jumpToLiveEdge: vi.fn(),
-        setPictureAdjustments: vi.fn(),
-    };
-    const controller: PlayerController = { capabilities, state, commands };
-    return { controller, capabilities, state, commands };
-}
 
 /**
  * The "Hybrid" dock: scrim backdrop, remaining time, timeline hover label,

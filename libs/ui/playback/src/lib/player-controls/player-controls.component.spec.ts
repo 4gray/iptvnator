@@ -1,47 +1,17 @@
-import type { Mocked } from 'vitest';
-import { WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ANDROID_PLAYBACK_ACTIONS } from './android-playback-actions';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
-import { createEmptyControlsState } from './player-controls-defaults';
+import {
+    DEFAULT_PLAYER_CAPABILITIES,
+    createEmptyControlsState,
+} from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
     PlayerControlsCapabilities,
-    PlayerControlsCommands,
     PlayerControlsState,
-    PlayerController,
 } from './player-controls.model';
-
-function createFakeController() {
-    const capabilities: WritableSignal<PlayerControlsCapabilities> = signal({
-        ...DEFAULT_PLAYER_CAPABILITIES,
-    });
-    const state: WritableSignal<PlayerControlsState> = signal(
-        createEmptyControlsState()
-    );
-    const commands: Mocked<PlayerControlsCommands> = {
-        togglePlay: vi.fn(),
-        seekTo: vi.fn(),
-        seekBy: vi.fn(),
-        setVolume: vi.fn(),
-        setAudioTrack: vi.fn(),
-        setSubtitleTrack: vi.fn(),
-        addExternalSubtitleFile: vi.fn(),
-        setSubtitleDelay: vi.fn(),
-        setSubtitleStyle: vi.fn(),
-        setQualityLevel: vi.fn(),
-        setPlaybackSpeed: vi.fn(),
-        setVideoFit: vi.fn(),
-        setAspectRatio: vi.fn(),
-        toggleRecording: vi.fn(),
-        togglePictureInPicture: vi.fn(),
-        jumpToLiveEdge: vi.fn(),
-        setPictureAdjustments: vi.fn(),
-    };
-    const controller: PlayerController = { capabilities, state, commands };
-    return { controller, capabilities, state, commands };
-}
+import { createFakeController } from './testing/player-controller.spec-fixtures';
 
 describe('PlayerControlsComponent', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
