@@ -99,6 +99,15 @@ describe('createStalkerCatalogFastSync', () => {
         expect(fast.afterPage(page(), 14, { total: 4_998 })).toBe('stop');
     });
 
+    it('reads to the end when removed titles in the copy hide a count that has grown', () => {
+        // An earlier quick refresh kept 10 removed titles; now one more is counted
+        const fast = fastSync({ stored: 5_000, total: 4_990 });
+
+        fast.afterPage(page('2026-01-03 10:00:00'), 14, { total: 4_991 });
+        expect(fast.afterPage(page(), 14, { total: 4_991 })).toBeUndefined();
+        expect(fast.caughtUp).toBe(false);
+    });
+
     it.each([
         ['too many removed titles', 4_900],
         ['far more titles than the copy holds', 5_100],

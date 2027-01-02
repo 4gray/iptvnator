@@ -1781,7 +1781,9 @@ radio use the portal for browsing.
   A lower count means removed titles, which stay in the copy until the next
   full pass. A higher count is accepted only while every page of the pass
   arrived newest first by `added`; a portal that does not order by date may
-  hold a new title anywhere and is read to its end. The pass is then saved
+  hold a new title anywhere and is read to its end, also when the count has
+  grown over the stored `total` of the last pass by more than the new titles
+  met (removed titles still in the copy would otherwise hide that). The pass is then saved
   with `keepUnseen`, which moves the unseen titles into the pass instead of
   deleting them and leaves `completed_at` at the last FULL pass (the state's
   `checkedAt`, its `updated_at`, is what the sync panel shows for a finished

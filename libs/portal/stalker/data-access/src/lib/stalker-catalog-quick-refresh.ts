@@ -73,16 +73,29 @@ function mayEndEarly(state: StalkerCatalogTypeState, now: number): boolean {
 /** Share of the portal's count (or 10 titles) a copy may be off by. */
 const MAX_DRIFT_SHARE = 0.01;
 
-/** True when the count is close enough to the copy to end the pass. */
+/**
+ * True when the count is close enough to the copy to end the pass.
+ *
+ * A portal that does not list newest first may hold a new title anywhere, so
+ * its count must not have grown by more than the new titles the pass met:
+ * neither over the copy nor over the count of the last pass, which removed
+ * titles still in the copy would otherwise hide.
+ */
 function fits(
-    expected: number,
+    state: StalkerCatalogTypeState,
+    added: number,
     total: number | null,
     isNewestFirst: boolean
 ): boolean {
+    if (total === null) {
+        return false;
+    }
+    const expected = state.stored + added;
+    const hasUnmetTitles =
+        total > expected || total > (state.total ?? total) + added;
     return (
-        total !== null &&
         Math.abs(total - expected) <= Math.max(10, total * MAX_DRIFT_SHARE) &&
-        (total <= expected || isNewestFirst)
+        (isNewestFirst || !hasUnmetTitles)
     );
 }
 
@@ -137,7 +150,7 @@ export function createStalkerCatalogFastSync(
             }
             // Decided once: a count that does not fit means a full pass.
             isOpen = false;
-            caughtUp = fits(state.stored + added, total, isNewestFirst);
+            caughtUp = fits(state, added, total, isNewestFirst);
             return caughtUp ? 'stop' : undefined;
         },
     };
