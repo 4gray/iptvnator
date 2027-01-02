@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
 
 :host {
@@ -248,14 +246,6 @@
     }
 }
 
-.embedded-mpv-player__recovery-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--app-space-3);
-}
-
 // Keep the dock and its gradient below the recovery actions. In compact
 // players the transport controls wrap onto additional rows.
 .embedded-mpv-player--frame-copy:has(.embedded-mpv-player__sources) {
@@ -277,32 +267,6 @@
     .embedded-mpv-player__stalled:has(.embedded-mpv-player__sources) {
         bottom: var(--embedded-mpv-controls-height);
     }
-}
-
-.embedded-mpv-player__sources {
-    @include controls.accent-button(md);
-    // Keep the label legible on the black video surface in light themes too.
-    @include mat.button-overrides(
-        (
-            filled-container-color: var(--app-selection-text-color),
-        )
-    );
-}
-
-// The kit's secondary button, in the scrim's fixed white pair: the overlay
-// is black in both themes.
-.embedded-mpv-player__retry {
-    $fill: rgba(255, 255, 255, 0.14);
-    @include controls.secondary-button(md);
-    @include mat.button-overrides(
-        (
-            filled-container-color: $fill,
-            filled-disabled-container-color: $fill,
-            filled-label-text-color: #fff,
-            filled-disabled-label-text-color: #fff,
-            filled-state-layer-color: #fff,
-        )
-    );
 }
 
 .embedded-mpv-player__feedback {
