@@ -503,6 +503,12 @@
             "@iptvnator/tv/feature/shared-favorite-sync-runner": [
                 "libs/tv/feature/src/shared-favorite-sync-runner.ts"
             ],
+            "@iptvnator/tv/feature/use-provider": [
+                "libs/tv/feature/src/use-provider.ts"
+            ],
+            "@iptvnator/tv/feature/profile-picker": [
+                "libs/tv/feature/src/profile-picker.tsx"
+            ],
             "@iptvnator/tv/feature/navigation": [
                 "libs/tv/feature/src/navigation.ts"
             ],
