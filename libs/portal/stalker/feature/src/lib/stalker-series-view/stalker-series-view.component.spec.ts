@@ -53,21 +53,23 @@ describe('StalkerSeriesViewComponent', () => {
     });
 
     it('shows the season poster until the entry turns out to hold several seasons', async () => {
-        const item = selectedItem();
-        selectedItem.set({
-            ...item,
-            info: {
-                ...item.info,
-                movie_image: 'season-4.jpg',
-                tmdb_show_poster: 'show.jpg',
-            },
-        });
+        selectedItem.update(
+            (item) =>
+                item && {
+                    ...item,
+                    info: {
+                        ...item.info,
+                        movie_image: 'season-4.jpg',
+                        tmdb_show_poster: 'show.jpg',
+                    },
+                }
+        );
         await stabilize();
         expect(fixture.componentInstance.heroPosterUrl()).toBe('season-4.jpg');
 
         serialSeasonsResource.update((seasons) => [
             ...seasons,
-            { ...seasons[0], id: 'season-2', name: 'Season 2' },
+            { id: 'season-2', name: 'Season 2', cmd: '/2.mpg', series: [1] },
         ]);
         await stabilize();
         expect(fixture.componentInstance.heroPosterUrl()).toBe('show.jpg');
