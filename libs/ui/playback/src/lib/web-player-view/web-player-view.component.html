@@ -232,7 +232,10 @@
         [host]="fullscreenSurface"
     />
 }
-@if (visiblePlaybackDiagnostic(); as issue) {
+@if (
+    !androidPlayback.inline.active() && visiblePlaybackDiagnostic();
+    as issue
+) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
         [recommendations]="recommendations()"
@@ -278,7 +281,10 @@
     />
 }
 
-@if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
+@if (
+    (androidPlayback.inline.active() || !visiblePlaybackDiagnostic()) &&
+    androidMenu.visible()
+) {
     <div
         class="web-player-android-actions"
         [class.web-player-android-actions--hidden]="
@@ -295,6 +301,16 @@
                 data-test-id="android-playback-link-status"
                 >{{ androidLinkStatus | translate }}</span
             >
+        }
+        @if (androidPlayback.inline.active()) {
+            <button
+                mat-flat-button
+                type="button"
+                data-test-id="android-inline-fullscreen"
+                (click)="androidPlayback.inline.enterFullscreen()"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.ENTER_FULLSCREEN' | translate }}
+            </button>
         }
         @if (androidPlayback.suspended()) {
             <button
