@@ -1207,7 +1207,14 @@
                 }
             }
             if (passThroughArrow(active, dir)) {
+                // Focus can rest on a slider of the bar after it hid: the first arrow only brings
+                // the bar back, like OK does, and must not seek or change the volume unseen.
+                var hiddenBar = active.closest('.player-controls__bar:not(.player-controls__bar--visible)');
                 revealPlayerControls(active);
+                if (hiddenBar) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
                 return;
             }
             event.preventDefault();

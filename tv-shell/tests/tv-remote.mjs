@@ -1360,6 +1360,19 @@ console.log('20. a remote (no hover): the player controls hide under the focus')
         check(await remotePage.getByRole('menu').count() === 0 && !(await video.evaluate((element) => element.paused)),
             'the first OK on ' + name + ' only brings the controls back');
     }
+    const timeline = bar.locator('app-player-timeline').locator('input[type="range"], [role="slider"]').first();
+    await timeline.evaluate((element) => {
+        window.__timelineKeys = 0;
+        element.addEventListener('keydown', () => { window.__timelineKeys += 1; });
+    });
+    await timeline.focus();
+    await expect(bar).not.toHaveClass(shown, { timeout: 8000 });
+    await remotePage.keyboard.press('ArrowRight');
+    await expect(bar).toHaveClass(shown);
+    check(await remotePage.evaluate(() => window.__timelineKeys) === 0, 'the first arrow on the hidden timeline does not seek');
+    await remotePage.keyboard.press('ArrowRight');
+    check(await remotePage.evaluate(() => window.__timelineKeys) === 1, 'the next arrow reaches the timeline');
+    await bar.getByRole('button', { name: 'Pause', exact: true }).focus();
     await remotePage.keyboard.press('Enter');
     await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
     check(true, 'the next OK presses Pause');
