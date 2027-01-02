@@ -5,6 +5,7 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
+import type { SourcePlaybackStatus } from '@iptvnator/playback/data-access';
 import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
@@ -17,6 +18,7 @@ import {
     type EmbeddedMpvSession,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import type { AndroidTvPlayback } from './android-tv-playback';
 import { supportsScopedStreamRequests } from './electron-stream-headers.service';
 import type { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import type {
@@ -39,9 +41,21 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly selectedPlayer: Signal<VideoPlayer>;
     readonly reloadToken: WritableSignal<number>;
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
+    readonly android: Pick<
+        AndroidTvPlayback,
+        | 'suspended'
+        | 'pending'
+        | 'started'
+        | 'failed'
+        | 'linkFailed'
+        | 'unavailable'
+    >;
     readonly embeddedPlayer: () =>
         | {
-              session(): Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null;
+              session(): Pick<
+                  EmbeddedMpvSession,
+                  'id' | 'reconnect' | 'status'
+              > | null;
               startOver(): void;
           }
         | undefined;
@@ -89,11 +103,14 @@ export class WebPlayerRecoveryController {
     }
     private readonly diagnosticOwnerToken =
         signal<WebPlayerApplicationToken | null>(null);
-    private playbackState?: {
-        token: WebPlayerApplicationToken;
-        ended: boolean;
-        embeddedId?: string;
-    };
+    private readonly playbackState = signal<
+        | {
+              token: WebPlayerApplicationToken;
+              ended: boolean;
+              embeddedId?: string;
+          }
+        | undefined
+    >(undefined);
     readonly visiblePlaybackDiagnostic = computed(() =>
         this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv ||
         this.diagnosticOwnerToken() !== this.diagnosticIntentToken()
@@ -133,6 +150,56 @@ export class WebPlayerRecoveryController {
         });
     }
 
+    /** An alternative source owns its own attempt, even on another playlist's route. */
+    sourcePlaybackStatus(): SourcePlaybackStatus | null {
+        const playback = this.deps.resolvedPlayback();
+        const playlistId =
+            playback.contentInfo?.playlistId ??
+            playback.catalogIdentity?.playlistId ??
+            playback.sourcePlaylistId;
+        // Media3 suspends the web player without replacing its token.
+        const { android } = this.deps;
+        if (!playlistId || android.pending()) return null;
+        if (android.failed() || android.linkFailed() || android.unavailable()) {
+            return { playlistId, result: 'failed' };
+        }
+        // A successful Media3 recovery keeps the web diagnostic for Back.
+        if (android.suspended()) {
+            return android.started() ? { playlistId, result: 'started' } : null;
+        }
+        if (this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv) {
+            return this.embeddedPlaybackStatus(playlistId);
+        }
+        if (this.visiblePlaybackDiagnostic())
+            return { playlistId, result: 'failed' };
+        const state = this.playbackState();
+        if (
+            state?.token !== this.deps.playbackApplicationToken() ||
+            state.ended ||
+            state.embeddedId
+        )
+            return null;
+        return { playlistId, result: 'started' };
+    }
+
+    private embeddedPlaybackStatus(
+        playlistId: string
+    ): SourcePlaybackStatus | null {
+        // The queried child belongs to this application token. MPV may
+        // redirect or rewrite its path independently of the source URL.
+        const session = this.deps.embeddedPlayer()?.session();
+        if (!session || session.reconnect) return null;
+        if (
+            session.status === 'error' ||
+            (session.status === 'ended' && this.deps.resolvedIsLive())
+        ) {
+            return { playlistId, result: 'failed' };
+        }
+        return session.status === 'playing' || session.status === 'paused'
+            ? { playlistId, result: 'started' }
+            : null;
+    }
+
     recordTimeUpdate(
         token: WebPlayerApplicationToken,
         playing?: boolean
@@ -141,27 +208,28 @@ export class WebPlayerRecoveryController {
         if (embedded?.reconnect) this.recordEnd(token);
         if (!playing || embedded?.reconnect) return false;
         const embeddedId = embedded?.id;
+        const state = this.playbackState();
         if (
-            this.playbackState?.token === token &&
-            this.playbackState.embeddedId === embeddedId &&
-            !this.playbackState.ended
+            state?.token === token &&
+            state.embeddedId === embeddedId &&
+            !state.ended
         )
             return false;
-        this.playbackState = { token, ended: false, embeddedId };
+        this.playbackState.set({ token, ended: false, embeddedId });
         return true;
     }
 
     recordEnd(token: WebPlayerApplicationToken): void {
-        this.playbackState = { token, ended: true };
+        this.playbackState.set({ token, ended: true });
     }
 
     confirmAndroidStart(): boolean {
         const alreadyStarted = this.hasStartedPlayback();
         this.clearDiagnostic();
-        this.playbackState = {
+        this.playbackState.set({
             token: this.deps.playbackApplicationToken(),
             ended: false,
-        };
+        });
         return !alreadyStarted;
     }
 
@@ -169,19 +237,20 @@ export class WebPlayerRecoveryController {
         const embedded = this.deps.embeddedPlayer()?.session();
         const token = this.deps.playbackApplicationToken();
         if (embedded?.reconnect) this.recordEnd(token);
+        const state = this.playbackState();
         return (
-            this.playbackState?.token === token &&
-            this.playbackState.embeddedId === embedded?.id &&
-            !this.playbackState.ended &&
+            state?.token === token &&
+            state.embeddedId === embedded?.id &&
+            !state.ended &&
             !this.visiblePlaybackDiagnostic()
         );
     };
 
     canRetry(): boolean {
+        const state = this.playbackState();
         return (
-            (this.playbackState?.ended &&
-                this.playbackState.token ===
-                    this.deps.playbackApplicationToken()) ||
+            (state?.ended &&
+                state.token === this.deps.playbackApplicationToken()) ||
             !!this.visiblePlaybackDiagnostic()
         );
     }

@@ -1726,6 +1726,7 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
+            sourcePlaylistId: playlist.id,
             ...this.xtreamUrlService.getCatchupPlaybackExtras(
                 catchupUrl,
                 credentials,

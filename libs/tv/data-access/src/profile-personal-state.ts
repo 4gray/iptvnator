@@ -67,6 +67,7 @@ const emptyState = (): ProfilePersonalState => ({
 });
 const stateKeys = [
     ...Object.keys(emptyState()),
+    'profileSyncPreferences',
     'activityReadConsent',
     'historyReadConsent',
 ];
@@ -230,6 +231,42 @@ function checkHistoryConsent(
     }
 }
 
+function checkProfileSyncPreferences(preferences: unknown) {
+    if (preferences !== undefined) {
+        if (
+            !objectRecord(preferences) ||
+            Object.keys(preferences).some(
+                (key) =>
+                    ![
+                        'appliedGeneration',
+                        'favorites',
+                        'activity',
+                        'history',
+                    ].includes(key)
+            ) ||
+            (preferences.favorites !== undefined &&
+                (typeof preferences.favorites !== 'string' ||
+                    !['local', 'shared'].includes(preferences.favorites))) ||
+            (preferences.activity !== undefined &&
+                (typeof preferences.activity !== 'string' ||
+                    !['local', 'server', 'write'].includes(
+                        preferences.activity
+                    ))) ||
+            (preferences.history !== undefined &&
+                (typeof preferences.history !== 'string' ||
+                    !['local', 'server', 'write'].includes(
+                        preferences.history
+                    )))
+        )
+            throw invalid();
+        if (preferences.appliedGeneration !== undefined) {
+            if (typeof preferences.appliedGeneration !== 'string')
+                throw invalid();
+            assertActivityToken(preferences.appliedGeneration);
+        }
+    }
+}
+
 function validateState(
     value: unknown,
     binding: ProfileStateBinding
@@ -243,6 +280,7 @@ function validateState(
         throw invalid();
     const state = value as ProfilePersonalState;
     try {
+        checkProfileSyncPreferences(state.profileSyncPreferences);
         const consent = state.activityReadConsent;
         if (consent !== undefined) {
             if (

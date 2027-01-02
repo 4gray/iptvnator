@@ -1605,6 +1605,11 @@ nothing is persisted; that programme (playlist, formats, stream and start)
 answers with the fallback from memory for 60 s, then probes again, while
 other programmes of the playlist are still probed.
 
+Live TV, Favorites and Recently viewed pass `sourcePlaylistId` for the source
+switcher's playback status when opening an archive. The player can attribute
+the result without assigning the programme a live catalog identity or a
+history entry.
+
 Catch-up playback descriptors carry the playlist's `userAgent`, `referrer`
 (as `referer`) and `origin` like the live stream: the Live TV `playCatchup`
 descriptor sets them, and Favorites/Recent catch-up copies the live

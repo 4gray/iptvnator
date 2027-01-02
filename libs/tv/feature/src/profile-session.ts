@@ -45,6 +45,42 @@ function createView(runtime: ProfileRuntime, key: number) {
     };
 }
 
+function useSessionEffects(
+    data: UserData,
+    repo: { current?: UserDataRepository },
+    retryFailedDiscovery: boolean,
+    refreshProfiles: () => void
+) {
+    // A successful catalogue refresh after offline startup is an opportunity
+    // to retry discovery, never permission to resume sharing on its own.
+    useEffect(() => {
+        if (
+            retryFailedDiscovery &&
+            data.library?.profileSync?.choice === 'all' &&
+            !repo.current?.isNamedProfile
+        )
+            refreshProfiles();
+    }, [data.library?.lastSync]);
+    useEffect(() => {
+        applyTvTheme(data.theme, document.documentElement.style);
+    }, [data.theme]);
+    useEffect(
+        () =>
+            subscribeAccessRenewal((previous, next) =>
+                repo.current!.renewCloudflare(previous, next)
+            ),
+        []
+    );
+}
+
+function createRepository(
+    storage: UserDataStorage,
+    changed: (data: UserData) => void,
+    serverClientOwner?: string
+) {
+    return new UserDataRepository(storage, changed, !!serverClientOwner);
+}
+
 /**
  * The durable repository outlives the keyed TV view. Every old callback retains
  * its original capture; retiring the view aborts it before a new one mounts.
@@ -82,7 +118,11 @@ export function useProfileSession(serverClientOwner?: string) {
     const view = useRef<View>();
     const runtime = useRef<ProfileRuntime>();
     if (!repo.current)
-        repo.current = new UserDataRepository(storage.current, setData);
+        repo.current = createRepository(
+            storage.current,
+            setData,
+            serverClientOwner
+        );
     if (!runtime.current)
         runtime.current = new ProfileRuntime(
             repo.current,
@@ -118,15 +158,12 @@ export function useProfileSession(serverClientOwner?: string) {
         storage,
         view
     );
-    useEffect(() => {
-        applyTvTheme(data.theme, document.documentElement.style);
-    }, [data.theme]);
-    useEffect(
-        () =>
-            subscribeAccessRenewal((previous, next) =>
-                repo.current!.renewCloudflare(previous, next)
-            ),
-        []
+    const refreshProfiles = () => setRefresh((n) => n + 1);
+    useSessionEffects(
+        data,
+        repo,
+        !!serverClientOwner && listFailed,
+        refreshProfiles
     );
     useProfileDiscovery({
         storageReady,
@@ -187,17 +224,17 @@ export function useProfileSession(serverClientOwner?: string) {
             restoreCloudflare(repo.current!, previous, next, signal, () => {
                 setReauthorizationRequired(false);
                 setListError('');
-                setRefresh((n) => n + 1);
+                refreshProfiles();
             }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
         openPicker: () => {
             setPickerOpen(true);
-            setRefresh((n) => n + 1);
+            refreshProfiles();
         },
         closePicker: () => setPickerOpen(false),
-        refreshProfiles: () => setRefresh((n) => n + 1),
+        refreshProfiles,
         select,
     };
 }

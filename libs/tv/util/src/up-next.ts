@@ -2,7 +2,7 @@ import {
     UP_NEXT_COLLAPSE_DELAY_MS,
     upNextLeadSeconds,
 } from '@iptvnator/shared/interfaces';
-import type { Media, Progress } from './index';
+import type { Media, Progress } from './models';
 
 /**
  * The TV "Up next" card, decided the same way as the desktop and web card:

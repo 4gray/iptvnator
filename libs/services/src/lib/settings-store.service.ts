@@ -139,6 +139,10 @@ export const SettingsStore = signalStore(
         webCatchUpLab: computed(() =>
             isLabEnabled(store.labs?.(), 'webCatchUp')
         ),
+        /** The "Sound converted on the server" lab (web version only). */
+        serverAudioLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'serverAudio')
+        ),
         /** The "Covers from watched channels" lab. */
         channelFramesLab: computed(() =>
             isLabEnabled(store.labs?.(), 'channelFrames')

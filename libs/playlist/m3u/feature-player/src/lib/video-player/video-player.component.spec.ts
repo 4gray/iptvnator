@@ -263,7 +263,7 @@ describe('VideoPlayerComponent', () => {
         expect(headerContext.action()).toEqual(
             expect.objectContaining({
                 id: 'm3u-epg-guide',
-                icon: 'grid_view',
+                icon: 'view_timeline',
             })
         );
 

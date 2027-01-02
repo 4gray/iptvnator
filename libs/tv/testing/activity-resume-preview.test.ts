@@ -1,0 +1,304 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    activityResumePreviews,
+    ActivityResumeLibrary,
+    readResumePage,
+    verifyResumePage,
+    visibleResumeEntries,
+} from '@iptvnator/tv/data-access';
+import { type ActivityLocalStore } from '@iptvnator/shared/interfaces/activity-sync';
+import { identity } from '@iptvnator/tv/util';
+import {
+    source,
+    data,
+    etag,
+    entry,
+    response,
+    resetSeries,
+} from './activity-resume-fixture';
+
+const verified = (
+    value: unknown,
+    previous?: ReturnType<typeof verifyResumePage>
+) => verifyResumePage(value, source, 'instance', 'shared', etag, 12, previous);
+
+test('preview validates exact scope, source incarnation, ETag, revision cursor and deduplicated eligible series', () => {
+    const first = verified(response());
+    assert.equal(first.entries.length, 1);
+    const second = verified(
+        { ...response([entry('301', '13')]), cursor: undefined },
+        first
+    );
+    assert.equal(second.entries.length, 2);
+    for (const invalid of [
+        { ...response(), scope: 'profile:foreign' },
+        { ...response(), sourceEtag: '"other"' },
+        {
+            ...response(),
+            context: { ...response().context, sourceIncarnation: 'foreign' },
+        },
+        { ...response(), entries: [entry(), entry('202')] },
+        {
+            ...response(),
+            entries: [
+                { ...entry(), state: { ...entry().state, resume: null } },
+            ],
+        },
+    ])
+        assert.throws(() => verified(invalid));
+    assert.throws(() =>
+        verified(
+            { ...response([entry('301', '13')]), revision: 'b'.repeat(64) },
+            first
+        )
+    );
+    assert.throws(() => verified(response([entry('301', '13')]), first));
+});
+
+test('source proof, cancellation and unsupported server never return a preview', async () => {
+    const c = new AbortController();
+    let calls = 0;
+    const client = {
+        supportsResumePreview: async () => true,
+        catalogueSource: async () => ({ source, etag }),
+        resumePreview: async () => {
+            calls++;
+            return response();
+        },
+    };
+    assert.equal(
+        (
+            await readResumePage(
+                client,
+                source,
+                'instance',
+                'shared',
+                12,
+                c.signal
+            )
+        ).entries.length,
+        1
+    );
+    await assert.rejects(
+        readResumePage(
+            {
+                ...client,
+                catalogueSource: async () => ({
+                    source: { ...source, password: 'changed' },
+                    etag,
+                }),
+            },
+            source,
+            'instance',
+            'shared',
+            12,
+            c.signal
+        )
+    );
+    assert.equal(calls, 1);
+    await assert.rejects(
+        readResumePage(
+            {
+                ...client,
+                resumePreview: async () => {
+                    throw Error('unsupported');
+                },
+            },
+            source,
+            'instance',
+            'shared',
+            12,
+            c.signal
+        )
+    );
+    await assert.rejects(
+        readResumePage(
+            {
+                ...client,
+                resumePreview: async () => {
+                    c.abort();
+                    return response();
+                },
+            },
+            source,
+            'instance',
+            'shared',
+            12,
+            c.signal
+        )
+    );
+});
+
+test('real browser resume entrypoint refuses a replaced instance before sending any saved token', async (t) => {
+    const original = globalThis.fetch;
+    const calls: { path: string; token: string | null }[] = [];
+    globalThis.fetch = async (input, init = {}) => {
+        calls.push({
+            path: new URL(String(input)).pathname,
+            token: new Headers(init.headers).get('Authorization'),
+        });
+        return Response.json({
+            service: 'iptvnator',
+            apiVersion: 1,
+            storage: 'server',
+            auth: 'token',
+            instanceId: 'replacement',
+            capabilities: ['activity-resume-preview-v1'],
+        });
+    };
+    t.after(() => {
+        globalThis.fetch = original;
+    });
+    await assert.rejects(
+        readResumePage(
+            new ActivityResumeLibrary(
+                data.library!.url,
+                'synthetic-private-token',
+                'instance'
+            ),
+            source,
+            'instance',
+            'shared',
+            12,
+            new AbortController().signal
+        ),
+        /changed/
+    );
+    assert.deepEqual(calls, [{ path: '/api/v1/instance', token: null }]);
+});
+
+test('a fast playback clock cannot revive a series reset after the server committed the resume', async () => {
+    const remote = entry();
+    remote.state.positionMetadata = {
+        contentXtreamId: 201,
+        playedAt: '2026-03-01T00:00:00.000Z',
+    };
+    const local = resetSeries(data);
+    const page = verified(response([remote]));
+    assert.deepEqual(await visibleResumeEntries(local, source, page), []);
+    assert.deepEqual(
+        activityResumePreviews(local, {
+            started: local,
+            sources: [{ source, entries: [remote] }],
+        }),
+        []
+    );
+});
+
+test('newer local series reset and exact owned pending intent suppress remote peek, foreign intent cannot', async () => {
+    const page = verified(response());
+    assert.equal(
+        activityResumePreviews(resetSeries(data), {
+            started: data,
+            sources: [{ source, entries: [entry()] }],
+        }).length,
+        0
+    );
+    const item = {
+        id: identity(source, 'episode', '12:season:204'),
+        kind: 'episode' as const,
+        parentId: identity(source, 'series', '12'),
+        sourceId: source.id,
+        providerId: '204',
+        title: 'Synthetic',
+        raw: {},
+    };
+    const reset = {
+        item,
+        updated: Date.parse('2026-02-01T00:00:00Z'),
+        duration: 100,
+        seconds: 0,
+        reset: true,
+    };
+    assert.equal(
+        (
+            await visibleResumeEntries(
+                { ...data, positions: { [item.id]: reset } },
+                source,
+                page
+            )
+        ).length,
+        0
+    );
+    const pending = {
+        address: entry('202').address,
+        record: {
+            state: entry().state,
+            pending: [
+                {
+                    address: entry('202').address,
+                    consentGeneration: data.activityReadConsent!.generation,
+                    operation: {
+                        kind: 'reset',
+                        deviceId: 'device',
+                        operationId: 'op',
+                        expectedRevision: 3,
+                    },
+                },
+            ],
+        },
+    } as Awaited<ReturnType<ActivityLocalStore['entries']>>[number];
+    const store = (row: typeof pending) =>
+        ({ entries: async () => [row] }) as Pick<ActivityLocalStore, 'entries'>;
+    assert.equal(
+        (await visibleResumeEntries(data, source, page, store(pending))).length,
+        0
+    );
+    assert.equal(
+        (
+            await visibleResumeEntries(
+                data,
+                source,
+                page,
+                store({
+                    ...pending,
+                    address: { ...pending.address, sourceIncarnation: 'old' },
+                })
+            )
+        ).length,
+        1
+    );
+    assert.equal(
+        (
+            await visibleResumeEntries(
+                data,
+                source,
+                page,
+                store({
+                    ...pending,
+                    address: {
+                        ...pending.address,
+                        scope: 'profile:00000000-0000-0000-0000-000000000000',
+                    },
+                })
+            )
+        ).length,
+        1
+    );
+});
+test('full display and compact projection agree that latest reset commit supersedes older capture metadata', () => {
+    const resume = {
+        ...entry(),
+        state: { ...entry().state, updatedAt: '2026-02-01T00:00:00.000Z' },
+    };
+    const reset = {
+        ...entry('202'),
+        state: {
+            ...entry().state,
+            resume: null,
+            updatedAt: '2026-03-01T00:00:00.000Z',
+            positionMetadata: {
+                contentXtreamId: 202,
+                playedAt: '2025-01-01T00:00:00.000Z',
+            },
+        },
+    };
+    assert.equal(
+        activityResumePreviews(data, {
+            started: data,
+            sources: [{ source, entries: [resume, reset] }],
+        }).length,
+        0
+    );
+});

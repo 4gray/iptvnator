@@ -155,6 +155,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'sourceSyncDiscover',
+        args: [],
+        channel: 'SOURCE_SYNC:DISCOVER',
+        forwardedArgs: [],
+    },
+    {
         method: 'sourceSyncLocalSources',
         args: [],
         channel: 'DB_GET_STANDALONE_SOURCES',

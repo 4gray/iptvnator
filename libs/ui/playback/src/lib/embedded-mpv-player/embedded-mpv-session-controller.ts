@@ -20,6 +20,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { EmbeddedMpvCommandRunner } from './embedded-mpv-command-runner';
+import { embeddedMpvHttpStatus } from './embedded-mpv-controls-status';
 import { watchDevicePixelRatio } from './embedded-mpv-dpr-watch';
 import { measureBounds } from './embedded-mpv-format.utils';
 import {
@@ -299,11 +300,8 @@ export class EmbeddedMpvSessionController {
             }
             if (untracked(() => this.isFrameCopyEngine())) {
                 await attachFrames(created.id);
-                if (disposed) {
-                    return;
-                }
             }
-            scheduleBoundsSync();
+            if (!disposed) scheduleBoundsSync();
         };
 
         void create().catch((error) => {
@@ -386,9 +384,18 @@ export class EmbeddedMpvSessionController {
         if (attached !== false || !stillOwned()) {
             return;
         }
+        // A fast refusal can reach the player before the frame reader attaches.
+        const failed = this.session();
         await window.electron
             ?.disposeEmbeddedMpvSession(id)
             .catch(() => undefined);
+        if (
+            failed?.id === id &&
+            failed.status === 'error' &&
+            embeddedMpvHttpStatus(failed.error)
+        ) {
+            throw new Error(failed.error);
+        }
         throw new Error(
             this.translate.instant('EMBEDDED_MPV.PLAYER.FRAME_VIEW_FAILED')
         );

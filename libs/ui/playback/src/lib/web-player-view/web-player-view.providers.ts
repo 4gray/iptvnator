@@ -8,6 +8,10 @@ import {
 import { providePlayerSeriesKey } from '../player-controls/series-track-choice';
 import { PlaybackRecoverySession } from './playback-recovery-session';
 import {
+    WEB_PLAYER_AUDIO_RELAY,
+    type WebPlayerAudioRelay,
+} from './web-player-audio-relay';
+import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
     type WebPlayerEmbeddedMpvMove,
 } from './web-player-embedded-mpv-move';
@@ -17,6 +21,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 export interface WebPlayerViewProviderHost {
     readonly androidMenu: AndroidPlaybackActions;
     readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove;
+    readonly recoveryActions: { readonly audioRelay: WebPlayerAudioRelay };
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
 }
 
@@ -45,6 +50,10 @@ export function provideWebPlayerView(
         {
             provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
             useFactory: () => host().embeddedMpvMove,
+        },
+        {
+            provide: WEB_PLAYER_AUDIO_RELAY,
+            useFactory: () => host().recoveryActions.audioRelay,
         },
     ];
 }

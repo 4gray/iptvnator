@@ -1,4 +1,5 @@
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
+@use '../workspace-shell-rail-links/rail-link-label' as rail-label;
 
 // Widths of the phone bar's edge fades, registered so the scroll timeline
 // can interpolate them. Both stay 0 while the bar does not scroll.
@@ -207,6 +208,33 @@
             background: var(--app-hover-overlay);
             color: var(--app-on-surface);
         }
+    }
+}
+
+// Touch tablets: every icon carries its name, so the rail is wider and its
+// links taller. The shell widens the column under the same query.
+.app-rail--labelled {
+    padding-inline: var(--app-space-1);
+
+    .rail-context-region {
+        max-width: none;
+        padding-inline: 0;
+    }
+
+    .rail-footer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--app-space-0-5);
+        width: 100%;
+    }
+
+    .rail-footer .rail-shortcut--labelled {
+        @include rail-label.labelled-link;
+    }
+
+    .rail-link-label {
+        @include rail-label.label;
     }
 }
 

@@ -50,6 +50,8 @@ export interface LabsSettings {
     /** Backup stream: a live channel's copies in the other sources. */
     liveBackupStream: boolean;
     liveBackupStreamOptions: LiveBackupStreamLabOptions;
+    /** Sound converted on the server for streams the browser plays silent. */
+    serverAudio: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -401,6 +403,37 @@ const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
     normalizeOptions: normalizeLiveBackupStreamOptions,
 };
 
+/**
+ * Sound converted on the server: a live stream whose sound the browser cannot
+ * decode (AC-3, E-AC-3, DTS) is replayed through the server's FFmpeg relay,
+ * which copies the picture and turns the sound into AAC. The desktop app has
+ * Embedded MPV for this, so the lab exists in the web version only.
+ */
+const SERVER_AUDIO_LAB: LabDefinition = {
+    id: 'serverAudio',
+    icon: 'volume_up',
+    titleKey: 'SETTINGS.LABS.SERVER_AUDIO',
+    descriptionKey: 'SETTINGS.LABS.SERVER_AUDIO_DESCRIPTION',
+    requirements: [
+        {
+            check: 'server-audio',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SERVER_AUDIO`,
+            hintKey: `${REQUIREMENTS}.SERVER_AUDIO_HINT`,
+        },
+    ],
+    searchKeywords: [
+        'audio',
+        'sound',
+        'dolby',
+        'ac3',
+        'dts',
+        'ffmpeg',
+        'transcode',
+    ],
+    runtime: 'web',
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
@@ -411,6 +444,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     WEB_CATCHUP_LAB,
     CHANNEL_FRAMES_LAB,
     LIVE_BACKUP_STREAM_LAB,
+    SERVER_AUDIO_LAB,
 ];
 
 /** The labs this runtime offers: web-only labs are left out on the desktop. */

@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
             "EXPLORE": "Explore",
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
+            "SERVER_AUDIO": "Sound converted on the server",
+            "SERVER_AUDIO_DESCRIPTION": "When a live channel plays without sound because the browser can't decode Dolby or DTS, the player offers to turn the sound on. Your server then converts only the sound and leaves the picture untouched. The video goes through your server.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",
@@ -1144,7 +1146,9 @@
                 "LIBRARY_RUNTIME_HINT": "The Library reads the catalogs saved by the desktop app.",
                 "LIBRARY_SOURCE": "Xtream or Stalker source",
                 "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet.",
-                "LIVE_BACKUP_RUNTIME_HINT": "Copies of a channel are found in the catalogs saved by the desktop app."
+                "LIVE_BACKUP_RUNTIME_HINT": "Copies of a channel are found in the catalogs saved by the desktop app.",
+                "SERVER_AUDIO": "FFmpeg on your server",
+                "SERVER_AUDIO_HINT": "The Docker image includes FFmpeg. On another server, install FFmpeg and restart the server."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1400,6 +1404,13 @@
             "TITLE": "The browser player could not decode this stream",
             "DESCRIPTION": "Playback started but the media pipeline failed while decoding. An external player may handle this stream better."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Part of this stream couldn’t be loaded. Try another source or try again later.",
+        "HTTP_NOT_FOUND": "The server couldn’t find this stream. Try another source or try again later.",
+        "HTTP_DENIED": "The server denied access to this stream. Check your access with your provider.",
+        "HTTP_NETWORK_AUTH": "Network sign-in may be required. Check your connection or contact your provider.",
+        "HTTP_RATE_LIMIT": "Too many requests. Wait a moment and try again.",
+        "HTTP_SERVER": "The stream server encountered an error. Try again later.",
+        "HTTP_REJECTED": "The server rejected the stream request. Check with your provider.",
         "NETWORK_ERROR": {
             "TITLE": "The stream could not be loaded",
             "DESCRIPTION": "The player reported a network or provider loading error. Check the stream URL, headers, or provider availability."
@@ -1468,7 +1479,11 @@
         "REPORT_PRIVACY": "Copies technical facts without stream URLs, credentials or raw error messages.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Embedded MPV can.",
+            "TRY_BUILT_IN_PLAYER": "No audio is being decoded. If this video should have sound, the web player probably can't play its audio format (such as Dolby or DTS). The built-in player can.",
             "TRY_EXTERNAL": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Try MPV or VLC.",
+            "TRY_SERVER_AUDIO": "No audio is being decoded. The browser player probably can't play this channel's audio format (such as Dolby or DTS). Your server can convert it.",
+            "TURN_ON_SOUND": "Turn on sound",
+            "SERVER_AUDIO_FAILED": "The server could not convert the sound.",
             "SWITCH_TO_EMBEDDED_MPV": "Switch to Embedded MPV"
         }
     },
@@ -2964,6 +2979,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Check again",
+        "XTREAM_ACCOUNT_ACTIVE": "Account active. Stream availability is checked separately.",
+        "PLAYBACK_FAILED": "Playback failed",
+        "PLAYING": "Playback started",
         "M3U_SCOPE": "Playlist URL, not individual channels",
         "REASON": {
             "available": "Available",
@@ -3274,6 +3292,18 @@
         "PAIR_SCAN": "In Connectivity, tap the QR icon to scan this code. You can also scan it with your phone’s camera and open the link in the IPTVnator app to request access. Keep both devices on the same network."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Servers on your network",
+        "FIND_HINT": "Find IPTVnator servers running on your home network.",
+        "FIND": "Find on network",
+        "FINDING": "Searching your network…",
+        "FOUND_COUNT": "Servers found: {{count}}",
+        "FIND_EMPTY": "No servers found. Check that the server is running and on the same network, or enter its address.",
+        "FIND_EMPTY_MAC": "If macOS asks for access to your local network, allow it and search again.",
+        "FIND_ADDED": "Already added",
+        "FIND_MOVED": "Saved as {{address}}, which does not respond.",
+        "FIND_TOKEN": "Access token required.",
+        "FIND_PAIRED_ONLY": "IPTVnator on another computer. It accepts paired browsers and Android devices only, so the desktop app cannot connect.",
+        "FIND_USE_ADDRESS": "Use this address",
         "ACTIVE": "Active",
         "USE_LOCAL": "Use local library",
         "ADD": "Add server",
@@ -3859,5 +3889,27 @@
         "COPY_NOT_CHECKED": "Could not check",
         "SUBTITLES": "Subtitles: {{language}}",
         "SWITCHER_NOTE": "All sources together"
+    },
+    "WHATS_NEW": {
+        "TITLE": "What's new",
+        "CARD_HEADING": "New in IPTVnator {{version}}",
+        "STEP": "{{current}} of {{total}}",
+        "NEXT": "Next",
+        "DONE": "Done",
+        "ALL_CHANGES": "All changes",
+        "ALSO": "Also in this version",
+        "FULL_NOTES": "Full release notes",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Skip the intro with one press",
+            "SKIP_INTRO_TEXT": "A button appears while the opening titles play. Press it, or the S key, and the episode starts.",
+            "PASTE_SOURCE_TITLE": "Add a source with one paste",
+            "PASTE_SOURCE_TEXT": "Copy the whole message from your provider and paste it. IPTVnator finds the link, login and password in it.",
+            "COPIES_TITLE": "See every copy of a movie",
+            "COPIES_TEXT": "The movie page lists your sources that have it, with the quality of each. Pick one and watch.",
+            "THEMES_TITLE": "Sixteen new color themes",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin and more, light and dark. Pick one in Settings.",
+            "ALSO_PICTURE": "Sliders for brightness, contrast and color in the player",
+            "ALSO_LANGUAGE": "The player remembers your audio and subtitle language"
+        }
     }
 }

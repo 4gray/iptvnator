@@ -16,6 +16,10 @@ import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
     type WebPlayerEmbeddedMpvMove,
 } from './web-player-embedded-mpv-move';
+import {
+    WEB_PLAYER_AUDIO_RELAY,
+    type WebPlayerAudioRelay,
+} from './web-player-audio-relay';
 import { configureWebPlayerViewTest } from './web-player-view.spec-setup';
 import { provideWebPlayerView } from './web-player-view.providers';
 
@@ -27,6 +31,7 @@ describe('provideWebPlayerView', () => {
     it('resolves the Android menu, the Embedded MPV move and the series from the view', () => {
         const embeddedMpvMove = {} as WebPlayerEmbeddedMpvMove;
         const androidMenu = {} as AndroidPlaybackActions;
+        const audioRelay = {} as WebPlayerAudioRelay;
         const resolvedPlayback = signal<ResolvedPortalPlayback>({
             streamUrl: 'https://example.com/episode.mkv',
             title: 'Episode',
@@ -41,9 +46,12 @@ describe('provideWebPlayerView', () => {
             providers: provideWebPlayerView(() => ({
                 androidMenu,
                 embeddedMpvMove,
+                recoveryActions: { audioRelay },
                 resolvedPlayback,
             })),
         });
+
+        expect(TestBed.inject(WEB_PLAYER_AUDIO_RELAY)).toBe(audioRelay);
 
         expect(TestBed.inject(ANDROID_PLAYBACK_ACTIONS)).toBe(androidMenu);
         expect(TestBed.inject(WEB_PLAYER_EMBEDDED_MPV_MOVE)).toBe(

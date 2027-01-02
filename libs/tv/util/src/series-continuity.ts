@@ -1,4 +1,4 @@
-import type { Media, Progress, UserData } from './index';
+import type { Media, Progress, UserData } from './models';
 import { watchState } from './watch-state';
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */

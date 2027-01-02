@@ -4,6 +4,10 @@ import type {
     EditorCategory,
     EditorChannel,
 } from '../catalog/channel-editor-catalog.model';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 import { checkboxRange } from '@iptvnator/ui/components';
 import { cleanChannelName, type QuickSelection } from './channel-name-traits';
 import { ChannelEditorStore } from './channel-editor.store';
@@ -31,7 +35,14 @@ export class ChannelEditorView {
 
     readonly query = signal('');
     readonly filter = signal<EditorFilter>('all');
-    readonly layout = signal<EditorLayout>('board');
+    /**
+     * The board shows a column and the edge of the next on a phone, so the
+     * editor opens there as the list. Read once: the choice is the user's
+     * from then on, and turning the phone does not take it back.
+     */
+    readonly layout = signal<EditorLayout>(
+        viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches ? 'list' : 'board'
+    );
     readonly cleanNames = signal(false);
     readonly showsHiddenCategories = signal(false);
     /** Categories folded in the list; the board has none. */

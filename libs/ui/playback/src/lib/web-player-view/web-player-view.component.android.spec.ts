@@ -22,6 +22,7 @@ import {
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import {
     classifyNativePlaybackIssue,
     classifyVhsPlaybackIssue,
@@ -193,6 +194,19 @@ describe('Android TV playback handoff and recovery', () => {
         window.dispatchEvent(
             new CustomEvent('iptvnator:android-external-playback', {
                 detail: { id: id ?? request?.[1], available },
+            })
+        );
+        fixture.detectChanges();
+    }
+
+    function replyToMedia3(
+        values: Record<string, number | boolean> | null
+    ): void {
+        const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+        const result = values && { positionMs: 0, durationMs: 0, ...values };
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:android-playback-result', {
+                detail: { id, result },
             })
         );
         fixture.detectChanges();
@@ -394,48 +408,56 @@ describe('Android TV playback handoff and recovery', () => {
 
         action('builtIn')?.click();
         fixture.detectChanges();
-        const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
-        window.dispatchEvent(
-            new CustomEvent('iptvnator:android-playback-result', {
-                detail: {
-                    id,
-                    result: { failed: true, positionMs: 0, durationMs: 0 },
-                },
-            })
-        );
-        fixture.detectChanges();
+        replyToMedia3({ failed: true });
         expect(primary()).toBe(action('external'));
         expect(document.activeElement).toBe(primary());
         expect(action('builtIn')).toBeNull();
     });
 
+    const movie = {
+        ...playback,
+        isLive: false,
+        catalogIdentity: { type: 'vod', playlistId: 'movie', id: 1 },
+    };
+
+    it.each(['failed', 'started'] as const)(
+        'replaces web playback status with the manual Media3 result (%s)',
+        (outcome) => {
+            const statuses = TestBed.inject(SourcePlaybackStatusService);
+            const player = fixture.componentInstance;
+            fixture.componentRef.setInput('playback', movie);
+            fixture.detectChanges();
+            player.handleTimeUpdate(
+                { currentTime: 1, duration: 20, playing: true },
+                player.renderedApplications()[0]
+            );
+            fixture.detectChanges();
+            expect(statuses.statusOf('movie')).toBe('started');
+            player.androidMenu.openBuiltIn();
+            fixture.detectChanges();
+            expect(statuses.statusOf('movie')).toBeUndefined();
+            replyToMedia3({ [outcome]: true });
+            expect(statuses.statusOf('movie')).toBe(outcome);
+        }
+    );
+
     it('keeps web recovery after Media3 plays part of a VOD item', () => {
-        fixture.componentRef.setInput('playback', {
-            ...playback,
-            isLive: false,
-        });
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
+        fixture.componentRef.setInput('playback', movie);
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
         replyToExternalCheck(true);
+        expect(statuses.statusOf('movie')).toBe('failed');
         action('builtIn')?.click();
         fixture.detectChanges();
-        const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+        replyToMedia3({
+            started: true,
+            playedMs: 2000,
+            positionMs: 6000,
+            durationMs: 20000,
+        });
 
-        window.dispatchEvent(
-            new CustomEvent('iptvnator:android-playback-result', {
-                detail: {
-                    id,
-                    result: {
-                        started: true,
-                        playedMs: 2000,
-                        positionMs: 6000,
-                        durationMs: 20000,
-                    },
-                },
-            })
-        );
-        fixture.detectChanges();
-
+        expect(statuses.statusOf('movie')).toBe('started');
         expect(action('external')).toBeTruthy();
         expect(action('return')).toBeTruthy();
         expect(fixture.componentInstance.effectiveStartTime()).toBe(6);
@@ -466,16 +488,9 @@ describe('Android TV playback handoff and recovery', () => {
             )!.click();
             fixture.detectChanges();
             await settleFreshLink();
-            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
             expect(host.querySelector('[data-tv-player-menu]')).toBe(trigger);
             expect(trigger.getAttribute('aria-disabled')).toBe('true');
-
-            window.dispatchEvent(
-                new CustomEvent('iptvnator:android-playback-result', {
-                    detail: { id, result },
-                })
-            );
-            fixture.detectChanges();
+            replyToMedia3(result);
 
             expect(trigger.getAttribute('aria-disabled')).toBeNull();
             expect(document.activeElement).toBe(trigger);
@@ -874,16 +889,7 @@ describe('Android TV playback handoff and recovery', () => {
             action('builtIn')!.click();
             fixture.detectChanges();
             await settleFreshLink();
-            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
-            window.dispatchEvent(
-                new CustomEvent('iptvnator:android-playback-result', {
-                    detail: {
-                        id,
-                        result: { started: true, positionMs: 0, durationMs: 0 },
-                    },
-                })
-            );
-            fixture.detectChanges();
+            replyToMedia3({ started: true });
 
             available.set(false);
             if (trigger === 'disable') {
@@ -948,16 +954,7 @@ describe('Android TV playback handoff and recovery', () => {
             action('builtIn')!.click();
             fixture.detectChanges();
             await settleFreshLink();
-            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
-            window.dispatchEvent(
-                new CustomEvent('iptvnator:android-playback-result', {
-                    detail: {
-                        id,
-                        result: { started: true, positionMs: 0, durationMs: 0 },
-                    },
-                })
-            );
-            fixture.detectChanges();
+            replyToMedia3({ started: true });
 
             await TestBed.inject(SettingsStore).updateSettings({
                 player: VideoPlayer.Html5Player,
@@ -1024,16 +1021,7 @@ describe('Android TV playback handoff and recovery', () => {
             action('builtIn')!.click();
             fixture.detectChanges();
             await settleFreshLink();
-            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
-            window.dispatchEvent(
-                new CustomEvent('iptvnator:android-playback-result', {
-                    detail: {
-                        id,
-                        result: { failed: true, positionMs: 0, durationMs: 0 },
-                    },
-                })
-            );
-            fixture.detectChanges();
+            replyToMedia3({ failed: true });
 
             const host = fixture.nativeElement as HTMLElement;
             const button =

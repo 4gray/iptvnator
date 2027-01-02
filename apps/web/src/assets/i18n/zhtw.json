@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "SERVER_AUDIO": "在伺服器上轉換聲音",
+            "SERVER_AUDIO_DESCRIPTION": "當瀏覽器無法解碼 Dolby 或 DTS，直播頻道沒有聲音時，播放器會提示開啟聲音。你的伺服器只轉換聲音，畫面保持不變。影片會經過你的伺服器。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
@@ -1144,7 +1146,9 @@
                 "LIBRARY_RUNTIME_HINT": "媒體庫會讀取桌面應用程式儲存的目錄。",
                 "LIBRARY_SOURCE": "Xtream 或 Stalker 來源",
                 "LIBRARY_SOURCE_HINT": "新增一個 Xtream 來源並讓它載入電影和影集。Stalker 來源在其目錄儲存到本機後即可加入（Stalker 目錄本機副本實驗功能）。M3U 來源暫不包含在媒體庫中。",
-                "LIVE_BACKUP_RUNTIME_HINT": "頻道的副本會在桌面應用程式儲存的目錄中尋找。"
+                "LIVE_BACKUP_RUNTIME_HINT": "頻道的副本會在桌面應用程式儲存的目錄中尋找。",
+                "SERVER_AUDIO": "伺服器上的 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 映像檔已包含 FFmpeg。在其他伺服器上，請安裝 FFmpeg 並重新啟動伺服器。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
@@ -1400,6 +1404,13 @@
             "TITLE": "瀏覽器播放器無法解碼此串流",
             "DESCRIPTION": "播放已開始，但媒體管線在解碼時失敗。外部播放器可能能更好地處理此串流。"
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "無法載入此串流的部分內容。請選擇其他來源或稍後再試。",
+        "HTTP_NOT_FOUND": "伺服器找不到此串流。請選擇其他來源或稍後再試。",
+        "HTTP_DENIED": "伺服器拒絕存取此串流。請向提供者確認您是否有存取權限。",
+        "HTTP_NETWORK_AUTH": "您可能需要登入網路。請檢查網路連線或聯絡提供者。",
+        "HTTP_RATE_LIMIT": "請求過多。請稍候再試。",
+        "HTTP_SERVER": "串流伺服器發生錯誤。請稍後再試。",
+        "HTTP_REJECTED": "伺服器拒絕了播放請求。請聯絡提供者。",
         "NETWORK_ERROR": {
             "TITLE": "無法載入此串流",
             "DESCRIPTION": "播放器回報了網路或提供者載入錯誤。請檢查串流 URL、請求標頭或提供者可用性。"
@@ -1468,7 +1479,11 @@
         "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。內嵌 MPV 可以播放。",
+            "TRY_BUILT_IN_PLAYER": "未解碼到音訊。如果此影片應該有聲音，網頁播放器可能無法播放其音訊格式（如 Dolby 或 DTS）。內建播放器可以播放。",
             "TRY_EXTERNAL": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。請嘗試 MPV 或 VLC。",
+            "TRY_SERVER_AUDIO": "沒有解碼到音訊。瀏覽器播放器可能無法播放此頻道的音訊格式（如 Dolby 或 DTS）。你的伺服器可以轉換它。",
+            "TURN_ON_SOUND": "開啟聲音",
+            "SERVER_AUDIO_FAILED": "伺服器無法轉換聲音。",
             "SWITCH_TO_EMBEDDED_MPV": "切換到內嵌 MPV"
         }
     },
@@ -2964,6 +2979,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "再次檢查",
+        "XTREAM_ACCOUNT_ACTIVE": "帳號有效。系統會另外檢查串流是否可用。",
+        "PLAYBACK_FAILED": "播放失敗",
+        "PLAYING": "已開始播放",
         "M3U_SCOPE": "檢查播放清單網址，而非個別頻道",
         "REASON": {
             "available": "可用",
@@ -3274,6 +3292,18 @@
         "PAIR_SCAN": "在「連線」中,點選二維碼圖示掃描此代碼。您也可以使用手機相機掃描此代碼,然後在 IPTVnator 應用程式中開啟連結以請求存取。請確保兩個設備位於同一網路中。"
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "網路中的伺服器",
+        "FIND_HINT": "尋找在家用網路中執行的 IPTVnator 伺服器。",
+        "FIND": "在網路中尋找",
+        "FINDING": "正在搜尋您的網路…",
+        "FOUND_COUNT": "找到的伺服器：{{count}}",
+        "FIND_EMPTY": "找不到伺服器。請確認伺服器正在執行且位於同一網路，或輸入其位址。",
+        "FIND_EMPTY_MAC": "如果 macOS 要求存取區域網路，請允許並重新搜尋。",
+        "FIND_ADDED": "已新增",
+        "FIND_MOVED": "已儲存為 {{address}}，但該位址沒有回應。",
+        "FIND_TOKEN": "需要存取權杖。",
+        "FIND_PAIRED_ONLY": "另一台電腦上的 IPTVnator。它僅接受已配對的瀏覽器和 Android 裝置，因此桌面應用程式無法連線。",
+        "FIND_USE_ADDRESS": "使用此位址",
         "ACTIVE": "使用中",
         "USE_LOCAL": "使用本機媒體庫",
         "ADD": "新增伺服器",
@@ -3859,5 +3889,27 @@
         "COPY_NOT_CHECKED": "無法檢查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有來源合在一起"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新內容",
+        "CARD_HEADING": "IPTVnator {{version}} 新功能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "下一步",
+        "DONE": "完成",
+        "ALL_CHANGES": "所有變更",
+        "ALSO": "此版本還包括",
+        "FULL_NOTES": "完整版本資訊",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "一鍵略過片頭",
+            "SKIP_INTRO_TEXT": "播放片頭時會出現一個按鈕。點擊它或按 S 鍵，正片隨即開始。",
+            "PASTE_SOURCE_TITLE": "貼上一次即可新增來源",
+            "PASTE_SOURCE_TEXT": "複製服務商傳來的整則訊息並貼上，IPTVnator 會自動找出其中的連結、使用者名稱和密碼。",
+            "COPIES_TITLE": "查看一部電影的所有副本",
+            "COPIES_TEXT": "電影頁面會列出擁有該片的來源及其畫質，選擇一個即可觀看。",
+            "THEMES_TITLE": "十六款新配色主題",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin 等，淺色深色都有，可在設定中選擇。",
+            "ALSO_PICTURE": "播放器新增亮度、對比度和色彩滑桿",
+            "ALSO_LANGUAGE": "播放器會記住您的音訊和字幕語言"
+        }
     }
 }

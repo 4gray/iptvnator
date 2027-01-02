@@ -287,6 +287,39 @@ describe('PlaylistSwitcherPanelComponent', () => {
         ).toContain('WORKSPACE.SWITCHER.NO_MATCHES');
     });
 
+    it('offers to add a source instead of a search when there are none', () => {
+        const element = fixture.nativeElement as HTMLElement;
+        const added = jest.fn();
+        component.addPlaylistRequested.subscribe(added);
+        playlists.set([]);
+        fixture.detectChanges();
+
+        expect(input().closest('label')?.hidden).toBe(true);
+        expect(element.querySelector('.switcher__empty')).toBeNull();
+        expect(
+            element.querySelector('.switcher__no-sources')?.textContent
+        ).toContain('HOME.PLAYLISTS.NO_SOURCES_YET');
+        element
+            .querySelector<HTMLElement>('[data-state-action="action"]')
+            ?.click();
+        expect(added).toHaveBeenCalled();
+    });
+
+    it('opens on the Add source action when there are no sources', async () => {
+        playlists.set([]);
+        const empty = TestBed.createComponent(PlaylistSwitcherPanelComponent);
+        document.body.appendChild(empty.nativeElement);
+        empty.detectChanges();
+        await empty.whenStable();
+
+        expect(document.activeElement).toBe(
+            (empty.nativeElement as HTMLElement).querySelector(
+                '[data-state-action="action"]'
+            )
+        );
+        empty.nativeElement.remove();
+    });
+
     it('falls back to All when the remembered type has no sources left', () => {
         component.setType('xtream');
         fixture.detectChanges();

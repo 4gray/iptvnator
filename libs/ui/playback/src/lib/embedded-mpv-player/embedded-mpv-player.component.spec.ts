@@ -576,6 +576,31 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         ).toContain('0:30');
     });
 
+    it('explains the HTTP error for the current attempt and clears it on retry', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+            PLAYBACK_DIAGNOSTICS: { HTTP_NOT_FOUND: 'Stream not found' },
+        });
+        translate.use('en');
+        configureReadyController({ status: 'error', error: 'HTTP 404' });
+        const alert = () =>
+            fixture.nativeElement.querySelector('[role="alert"]');
+        expect(alert().textContent).toContain('HTTP 404');
+        expect(alert().textContent).toContain('Stream not found');
+        translate.setTranslation('en', {
+            PLAYBACK_DIAGNOSTICS: { HTTP_NOT_FOUND: 'Stream unavailable' },
+        });
+        fixture.detectChanges();
+        expect(alert().textContent).toContain('Stream unavailable');
+        configureReadyController({ status: 'loading' });
+        expect(alert()).toBeNull();
+        configureReadyController({ status: 'error', error: 'loading failed' });
+        expect(alert().textContent).not.toMatch(/loading failed|404/i);
+        expect(alert().textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR.TITLE'
+        );
+    });
+
     it('offers Retry when a live stream ends without a reconnect in progress', () => {
         fixture.componentInstance.playback = {
             ...fixture.componentInstance.playback,
