@@ -80,8 +80,10 @@ export const noActivity = async () =>
 export const noHistory = async () => [] as HistoryRecord[];
 export const activity = (db: NativePersonalOutbox, c = consent) =>
     new NativeActivityOutbox(db, c as ActivityReadConsent, noActivity);
-export const history = (db: NativePersonalOutbox, c = consent) =>
-    new NativeHistoryOutbox(db, c as HistoryReadConsent, noHistory);
+export const history = (
+    db: NativePersonalOutbox,
+    c: HistoryReadConsent = consent
+) => new NativeHistoryOutbox(db, c, noHistory);
 export const historyList: HistoryState = {
     revision: 42,
     cleared: 0,

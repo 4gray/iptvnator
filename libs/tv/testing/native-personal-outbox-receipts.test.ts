@@ -84,6 +84,72 @@ test('many equal authoritative settled receipts compact in one write after a com
     );
 });
 
+test('only complete native listings replace a source mirror, including empty listings after a partial pull', async () => {
+    const fixture = memory();
+    const store = activity(fixture.reopen());
+    const other = { ...address(4), sourceId: 'other' };
+    await store.receive(other, () => row(receipt(4)));
+    await store.mutate(address(3), () => row(receipt(3)));
+    const original = fixture.raw;
+    let mode: 'complete' | 'interrupted' | 'duplicate' | 'empty' = 'complete';
+    const client = new ActivitySyncClient(store, {
+        instanceId: consent.instanceId,
+        deviceId: 'device',
+        scope,
+        consent: () => consent.generation,
+        profileActive: () => true,
+        changed: () => undefined,
+        status: () => undefined,
+        request: async (request) => {
+            if (request.operation === 'activity-context')
+                return { status: 200, body: ctx };
+            if (request.operation !== 'activity-list')
+                throw new Error('unexpected operation');
+            if (mode === 'empty') return { status: 200, body: { entries: [] } };
+            if (request.cursor && mode === 'interrupted')
+                throw new Error('second page unavailable');
+            const id =
+                mode === 'interrupted' ||
+                (request.cursor && mode === 'complete')
+                    ? 2
+                    : 1;
+            return {
+                status: 200,
+                body: {
+                    entries: [{ address: address(id), state: receipt(id) }],
+                    cursor: request.cursor ? undefined : 'next',
+                },
+            };
+        },
+    });
+    const ids = async () =>
+        (await store.entries('source')).map(
+            (entry) => entry.address.content.id
+        );
+    await client.refresh('source');
+    assert.equal(client.completeRefreshes.has('source'), true);
+    assert.deepEqual(await ids(), ['1', '2', '3']);
+    await client.refresh('source');
+    assert.deepEqual(await ids(), ['1', '2', '3']);
+    mode = 'empty';
+    await client.refresh('source');
+    assert.deepEqual(await ids(), ['3']);
+    mode = 'interrupted';
+    await client.refresh('source');
+    assert.equal(client.completeRefreshes.has('source'), false);
+    assert.deepEqual(await ids(), ['3']);
+    mode = 'duplicate';
+    await client.refresh('source');
+    assert.equal(client.completeRefreshes.has('source'), false);
+    assert.deepEqual(await ids(), ['3']);
+    mode = 'empty';
+    await client.refresh('source');
+    assert.equal(client.completeRefreshes.has('source'), true);
+    assert.deepEqual(await ids(), ['3']);
+    assert.deepEqual(await store.read(other), row(receipt(4)));
+    assert.equal(fixture.raw, original);
+});
+
 test('equal differing state, pending/conflict, local capture or active ownership stay durable; incomplete evidence cannot compact or be reused', async () => {
     const fixture = memory(),
         store = activity(fixture.reopen());

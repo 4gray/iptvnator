@@ -16,7 +16,11 @@ import {
 } from './native-personal-outbox';
 
 type Row = { address: ActivityAddress; record: ActivityLocalRecord };
-type ReceiptEvidence = { candidates: Set<string>; verified: Map<string, Row> };
+type ReceiptEvidence = {
+    candidates: Set<string>;
+    verified: Map<string, Row>;
+    staged: Map<string, Row>;
+};
 /** JSON data only, property order and omitted optional fields do not change equality. */
 const canonical = (value: unknown) =>
     JSON.stringify(value, (_key, item) => {
@@ -212,7 +216,10 @@ export class NativeActivityOutbox implements ActivityLocalStore {
             if (next.record.pending.length || next.record.conflict) {
                 if (JSON.stringify(next.record) !== JSON.stringify(current))
                     throw invalid();
-            } else this.mirror.set(key, outboxClone(next));
+            } else {
+                const pull = this.receiptEvidence.get(address.sourceId);
+                (pull?.staged ?? this.mirror).set(key, outboxClone(next));
+            }
             return outboxClone(next.record);
         });
     }
@@ -234,13 +241,28 @@ export class NativeActivityOutbox implements ActivityLocalStore {
                         .map(([key]) => key)
                 )
         );
-        this.receiptEvidence.set(sourceId, { candidates, verified: new Map() });
+        this.receiptEvidence.set(sourceId, {
+            candidates,
+            verified: new Map(),
+            staged: new Map(),
+        });
     }
     observeReceive(address: ActivityAddress, record: ActivityLocalRecord) {
         const key = this.key(address);
         const evidence = this.receiptEvidence.get(address.sourceId);
-        if (!evidence?.candidates.has(key)) return;
-        if (record.pending.length || record.conflict) throw invalid();
+        if (!evidence) return;
+        if (
+            record.pending.length ||
+            record.conflict ||
+            evidence.staged.has(key) ||
+            evidence.verified.has(key)
+        )
+            throw invalid();
+        // The shared client skips receive() for unchanged revisions. Reuse
+        // the prior row only when this listing actually returned its key.
+        const previous = this.mirror.get(key);
+        if (previous) evidence.staged.set(key, previous);
+        if (!evidence.candidates.has(key)) return;
         evidence.verified.set(
             key,
             outboxClone(this.check({ address, record }))
@@ -251,7 +273,13 @@ export class NativeActivityOutbox implements ActivityLocalStore {
         // are compactable without losing local capture, owner or conflict information.
         const evidence = this.receiptEvidence.get(sourceId);
         this.receiptEvidence.delete(sourceId);
-        if (!evidence?.verified.size) return;
+        if (!evidence) return;
+        // Replace only this source after every page and the final authority
+        // check succeeded. An interrupted pull never modifies the live view.
+        for (const [key, row] of this.mirror)
+            if (row.address.sourceId === sourceId) this.mirror.delete(key);
+        for (const [key, row] of evidence.staged) this.mirror.set(key, row);
+        if (!evidence.verified.size) return;
         const removable = (key: string, value: unknown) => {
             const remote = evidence.verified.get(key);
             return (

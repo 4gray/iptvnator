@@ -29,6 +29,26 @@ const dirty = (record: HistoryRecord) =>
     !!record.archive?.length ||
     record.hideArchive !== undefined;
 
+// The TV already saves local history with its playback checkpoint. Limit
+// additional archive copies in this shared DB8 slot. Never trim a migrated
+// archive, a clear barrier, a rejected local action or the delivery queue.
+function limitDuplicateArchive(next: HistoryRecord, previous?: HistoryRecord) {
+    const queued = next.pending[next.pending.length - 1]?.operation;
+    const archive = next.archive;
+    if (
+        queued &&
+        queued.kind === 'touch' &&
+        archive?.length &&
+        archive[archive.length - 1].operationId === queued.operationId &&
+        !previous?.pending.some(
+            (entry) => entry.operation.operationId === queued.operationId
+        ) &&
+        new Blob([JSON.stringify(archive)]).size > 16 * 1024
+    )
+        return { ...next, archive: previous?.archive ?? [] };
+    return next;
+}
+
 export class NativeHistoryOutbox implements HistoryStore {
     private readonly namespace: string;
     private readonly legacyName: string;
@@ -159,9 +179,9 @@ export class NativeHistoryOutbox implements HistoryStore {
         const key = this.key(scope);
         await this.init(scope);
         const next = await this.outbox.mutate((records) => {
-            const value = this.check(
-                scope,
-                update(this.current(scope, records[key]))
+            const value = limitDuplicateArchive(
+                this.check(scope, update(this.current(scope, records[key]))),
+                records[key] as HistoryRecord | undefined
             );
             records[key] = outboxClone(compact(value));
             return outboxClone(value);

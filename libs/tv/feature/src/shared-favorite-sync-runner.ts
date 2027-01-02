@@ -15,7 +15,7 @@ type Options = {
     start: UserData;
     signal: AbortSignal;
     deliveryOnly: boolean;
-    readOnlyView?: NativeFavoriteView;
+    native?: { view: NativeFavoriteView; readOnly: boolean };
     current: () => UserData;
     owns: (start: UserData, signal: AbortSignal, source?: Source) => boolean;
     contextFor: (
@@ -33,7 +33,7 @@ async function refreshSource(options: Options, source: Source) {
         start,
         signal,
         deliveryOnly,
-        readOnlyView,
+        native,
         current,
         owns,
         contextFor,
@@ -48,7 +48,7 @@ async function refreshSource(options: Options, source: Source) {
         )
     )
         return false;
-    const context = readOnlyView
+    const context = native?.readOnly
         ? await server.context(id, signal, source)
         : await contextFor(server, start, source, signal, deliveryOnly);
     if (!owns(start, signal, source)) return false;
@@ -62,21 +62,28 @@ async function refreshSource(options: Options, source: Source) {
         signal,
         current().favorites
     );
-    if (readOnlyView) {
-        if (owns(start, signal, source))
-            await readOnlyView.refreshVerified(
-                source,
-                context,
-                entries,
-                media,
-                () => owns(start, signal, source)
+    if (!native?.readOnly) {
+        try {
+            await update((d) =>
+                owns(start, signal, source)
+                    ? mergeFavoriteSource(d, source, context, entries, media)
+                    : d
             );
-        return owns(start, signal, source);
+            return owns(start, signal, source);
+        } catch (failure) {
+            // A newer base for a pending operation may exceed the budget
+            // even after migration succeeded. Keep this pull read-only.
+            if (
+                !native ||
+                !(failure instanceof DOMException) ||
+                failure.name !== 'QuotaExceededError'
+            )
+                throw failure;
+            native.readOnly = true;
+        }
     }
-    await update((d) =>
+    await native.view.refreshVerified(source, context, entries, media, () =>
         owns(start, signal, source)
-            ? mergeFavoriteSource(d, source, context, entries, media)
-            : d
     );
     return owns(start, signal, source);
 }
@@ -95,7 +102,7 @@ export async function runSharedFavoriteSync(options: Options) {
             failed = true;
         }
     }
-    while (!options.readOnlyView && owns(start, signal)) {
+    while (!options.native?.readOnly && owns(start, signal)) {
         const next = pendingFavorites(current()).find(({ entry }) =>
             verified.has(entry.address.sourceId)
         );
@@ -116,19 +123,19 @@ export async function runSharedFavoriteSync(options: Options) {
     return failed;
 }
 
-/** Native startup may fail only its migration write. Keep ordinary refreshes
- * read-only until the outbox can initialize, and never deliver from that view. */
+/** Keep delivery disabled for the rest of a pull after a native quota error.
+ * The next pull can retry the migration or pending base update. */
 export async function runFavoriteRefresh(
     options: Options,
     native?: NativeFavoriteView
 ) {
-    const readOnly = !!native && !(await native.prepareRead());
+    const attempt = native && {
+        view: native,
+        readOnly: !(await native.prepareRead()),
+    };
     const failed =
-        readOnly && options.deliveryOnly
+        attempt?.readOnly && options.deliveryOnly
             ? false
-            : await runSharedFavoriteSync({
-                  ...options,
-                  readOnlyView: readOnly ? native : undefined,
-              });
-    return { failed, readOnly };
+            : await runSharedFavoriteSync({ ...options, native: attempt });
+    return { failed, readOnly: !!attempt?.readOnly };
 }

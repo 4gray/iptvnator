@@ -132,8 +132,8 @@ export class TvHistoryWriter {
                 local.save(progress, async () => {
                     if (!touched) {
                         pending ??= this.touch(source, progress)
-                            .then(() => {
-                                touched = true;
+                            .then((committed) => {
+                                touched = committed === true;
                             })
                             .finally(() => {
                                 pending = undefined;
@@ -174,6 +174,7 @@ export class TvHistoryWriter {
             throw error;
         }
         if (this.owns()) this.options.status('pending');
+        return true;
     }
     async remove(item: Media) {
         const source = this.source(item);

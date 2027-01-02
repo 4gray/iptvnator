@@ -13,6 +13,7 @@ import {
     emptyHistoryRecord,
     applyHistoryOperation,
     historyScopeKey,
+    retainLocalHistory,
 } from '@iptvnator/shared/interfaces/history-sync';
 import type {
     ActivityReadConsent,
@@ -102,6 +103,44 @@ test('295 activity rows and 42 history rows project through real shared clients 
         'remote projection is not falsely persisted'
     );
     assert.equal(await history(fixture.reopen()).read(historyScope), null);
+});
+
+test('acknowledged touches cannot exhaust the private outbox with duplicate archive entries', async () => {
+    const fixture = memory();
+    const store = history(fixture.reopen());
+    const local = { ...touch, operationId: 'refused' };
+    await store.mutate(historyScope, () => ({
+        ...emptyHistoryRecord(),
+        local: [local],
+        archive: [touch],
+        hideArchive: true,
+    }));
+    for (let n = 100; n < 300; n++) {
+        const operation = {
+            ...touch,
+            operationId: 'synthetic-' + n,
+            reference: { ...touch.reference!, id: String(n) },
+            snapshot: { title: '測'.repeat(460) },
+        };
+        const queued = await store.mutate(historyScope, (row) => ({
+            ...row!,
+            archive: retainLocalHistory(row!.archive!, operation),
+            pending: [{ operation, consent: consent.generation }],
+        }));
+        assert.deepEqual(queued.pending[0].operation, operation);
+        await store.mutate(historyScope, (row) => ({
+            ...row!,
+            base: { ...row!.base, revision: n },
+            pending: [],
+        }));
+    }
+    const record = await history(fixture.reopen()).read(historyScope);
+    assert.deepEqual(record?.pending, []);
+    assert.deepEqual(record?.local, [local]);
+    assert.equal(record?.hideArchive, true);
+    assert.deepEqual(record?.archive?.[0], touch);
+    assert.equal(record?.base.revision, 299);
+    assert.ok(new Blob([fixture.raw!]).size < 32 * 1024);
 });
 
 test('activity begin/checkpoint intent and exact receipt survive restart, quota abort preserves prior pending', async () => {

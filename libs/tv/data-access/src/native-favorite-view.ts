@@ -277,7 +277,6 @@ export class NativeFavoriteView {
         return this.serial(async () => {
             const base = this.current();
             if (
-                this.initialized ||
                 !this.overlay ||
                 !this.active(base) ||
                 !sameFavoriteScope(base, this.start, source) ||
@@ -294,6 +293,11 @@ export class NativeFavoriteView {
                 entries,
                 media
             );
+            // A pull can run out of space while replacing a pending base.
+            // Keep the durable row intact for the next compare-and-save.
+            for (const [id, entry] of Object.entries(current.sharedFavorites))
+                if (entry.record.pending.length)
+                    next.sharedFavorites[id] = entry;
             const key = favoriteContextKey(
                 base.library!.instanceId,
                 context.sourceId,
