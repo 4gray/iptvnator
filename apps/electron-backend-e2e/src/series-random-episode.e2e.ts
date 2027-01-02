@@ -188,6 +188,22 @@ test('@xtream @electron shared shuffle plays across loaded seasons', async ({
         await expect(shuffle).toBeVisible();
         for (const width of [900, 1440]) {
             await page.setViewportSize({ width, height: 1050 });
+            if (width === 900) {
+                // A small window folds the categories rail; with it shown
+                // the header has the narrow layout this pass measures.
+                await page.getByTestId('catalog-rail-restore').click();
+                await expect(
+                    page.locator('aside.context-panel--route')
+                ).not.toHaveClass(/context-panel--collapsed/);
+            }
+            // The content frame slides as the rail folds or unfolds.
+            await expect
+                .poll(async () => {
+                    const before = await shuffle.boundingBox();
+                    await page.waitForTimeout(150);
+                    return before?.x === (await shuffle.boundingBox())?.x;
+                })
+                .toBe(true);
             for (const theme of ['dark', 'light']) {
                 await page.evaluate((theme) => {
                     document.body.dataset['appTheme'] = theme;

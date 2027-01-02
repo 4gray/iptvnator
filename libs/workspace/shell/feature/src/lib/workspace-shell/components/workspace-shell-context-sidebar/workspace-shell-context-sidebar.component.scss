@@ -62,8 +62,9 @@
 
 .context-panel--route {
     // A width dragged out in a large window must not take the small one:
-    // 560px of categories left a 900px window 257px for the posters.
-    max-width: max(240px, 32vw);
+    // 560px of categories left a 900px window 257px for the posters. The
+    // content keeps about 540px; from 1180px up the full 560px is allowed.
+    max-width: max(240px, 100vw - 620px);
     padding: 12px 10px 10px 12px;
     overflow: visible;
 }

@@ -1051,8 +1051,9 @@ and operates a timeline programme from the keyboard.
   "show categories panel", `Cmd/Ctrl+B` and the restore handle show the rail
   there until it is hidden again or the viewport leaves and re-enters the
   band, and none of them writes `catalog-categories-rail` inside the band.
-  The rail's `max-width` is `max(240px, 32vw)`, so a width dragged out in a
-  large window cannot take a small one.
+  The rail's `max-width` is `max(240px, 100vw - 620px)`, so a width dragged
+  out in a large window leaves a small one about 540px of content; from
+  1180px up the whole 560px is allowed.
   `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
   cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
