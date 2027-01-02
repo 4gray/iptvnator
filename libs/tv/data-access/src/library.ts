@@ -8,6 +8,7 @@ import type {
     HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
+import { personalSyncCapabilities } from './server-profile-sync-capabilities';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
@@ -42,6 +43,7 @@ type LibraryInit = RequestInit & {
 };
 export class ServerLibrary {
     readonly url: string;
+    private personalSyncInstance?: string;
     constructor(
         url: string,
         private token: string,
@@ -148,6 +150,9 @@ export class ServerLibrary {
         this.requireProfileRequest(signal);
         const info = await this.inspect(signal);
         this.requireProfileRequest(signal);
+        this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
+            ? info.instanceId
+            : undefined;
         if (
             !Array.isArray(info.capabilities) ||
             !info.capabilities.includes(PROFILES_CAPABILITY)
@@ -208,12 +213,15 @@ export class ServerLibrary {
     async selectProfile(
         id: string,
         pin: string,
-        signal: AbortSignal
+        signal: AbortSignal,
+        verifyPersonalSync = false
     ): Promise<ServerProfile> {
         // Native /profiles verifies the paired instance, token and capability itself.
         // Discovery still inspects separately to distinguish older servers.
         const native = this.canUseNativeTransport();
-        const list = await this.selectionProfileList(signal, native);
+        // A native profile check alone says nothing about personal sync.
+        const quickList = native && !verifyPersonalSync;
+        const list = await this.selectionProfileList(signal, quickList);
         const profile = list?.profiles.find((item) => item.id === id);
         if (!list?.enabled || !profile || profile.kids)
             throw new LibraryError('This profile is not available on this TV.');
@@ -237,9 +245,11 @@ export class ServerLibrary {
         if (!parseUnlockResponse(result))
             throw new LibraryError('Profile unlock failed.');
         // Never publish a selection after the household changed during the PIN request.
-        const current = await (native
-            ? this.readProfiles(signal)
-            : this.listProfiles(signal));
+        const current = await this.selectionProfileList(
+            signal,
+            quickList,
+            true
+        );
         if (!current?.enabled || current.revision !== list.revision)
             throw new LibraryError('Server profiles changed. Choose again.');
         this.requireProfileRequest(signal);
@@ -253,8 +263,12 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
-    private selectionProfileList(signal: AbortSignal, native: boolean) {
-        return native && tvLibraryReadOptimizations()
+    private selectionProfileList(
+        signal: AbortSignal,
+        quickList: boolean,
+        afterPin = false
+    ) {
+        return quickList && (afterPin || tvLibraryReadOptimizations())
             ? this.readProfiles(signal)
             : this.listProfiles(signal);
     }
@@ -268,6 +282,9 @@ export class ServerLibrary {
         this.requireProfileRequest(signal);
         const capabilities = info.capabilities;
         return Array.isArray(capabilities) && capabilities.includes(capability);
+    }
+    supportsPersonalSync(instanceId: string) {
+        return !!instanceId && this.personalSyncInstance === instanceId;
     }
     supportsActivity(signal: AbortSignal) {
         return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
@@ -371,6 +388,9 @@ export class ServerLibrary {
             remoteBrowsing,
             (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
         );
+        this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
+            ? instanceId
+            : undefined;
         return {
             settings: {
                 url: this.url,
