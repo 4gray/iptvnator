@@ -203,6 +203,20 @@ export class WorkspaceShellHeaderComponent {
             ? 'WORKSPACE.SHELL.SEARCH_LABEL'
             : this.searchPlaceholder()
     );
+    /**
+     * "Movies / Action" as its section prefix and the category, so a narrow
+     * header can drop the prefix and keep the part the chip clears.
+     */
+    readonly categoryScopeParts = computed(() => {
+        const label = this.searchScopeLabel();
+        const cut = label.indexOf(' / ');
+        return cut < 0
+            ? { section: '', category: label }
+            : {
+                  section: label.slice(0, cut + 3),
+                  category: label.slice(cut + 3),
+              };
+    });
     /** How many actions the last measurement moved into the menu. */
     protected readonly overflowCount = signal(0);
     /**

@@ -1083,8 +1083,14 @@ and operates a timeline programme from the keyboard.
   capped rail never loses that chrome on commit. At ≤960px the header's playlist switcher yields
   first (`flex: 0 4 190px`, 88px floor) to a search field with a 200px basis,
   so the Windows/Linux header, whose window controls take 196px, still shows
-  a scope chip and input at 900px; the field shrinks too, so a route's full
-  set of actions never reaches the window controls. Inside the field the input has a 64px flex
+  a usable input at 900px; the field shrinks too, so a route's full
+  set of actions never reaches the window controls. At that width a scope chip
+  that only names the page ("Movies") is not rendered, because it left the
+  input about 50px of a 234px field and the rail, the page title and the
+  placeholder already name the scope; a chosen category keeps its dismissible
+  chip, shortened to the category ("Action", not "Movies / Action"). At 780px and
+  narrower no scope chip is rendered: the field is about 160px there, and the
+  catalog title names the category and changes it. Inside the field the input has a 64px flex
   basis and the scope chip shrinks twice as fast, so a long scope ellipsizes
   instead of leaving the input only its padding. On Windows/Linux the
   palette trigger shows its bolt icon instead of the ~50px "Ctrl+K" label at
@@ -1123,7 +1129,9 @@ and operates a timeline programme from the keyboard.
       off-canvas context drawer whose open state the level does not drive,
       also opens that drawer (`WorkspaceShellContextDrawerService.open()`).
     - The category dropdown (`data-test-id="live-category-dropdown"`) opens
-      `LIVE_CATEGORIES_POPOVER` anchored below itself. The token lives in
+      `LIVE_CATEGORIES_POPOVER` anchored below itself; the list grows to
+      the window's bottom edge (8px margin) and to 720px at most, so a
+      600px-tall window shows as many rows as the side rail would. The token lives in
       `@iptvnator/portal/shared/util`; the workspace shell provides it
       (`WorkspaceLiveCategoriesPopoverService`, CDK overlay hosting
       `WorkspaceLiveCategoriesPopoverComponent`, which stamps the context

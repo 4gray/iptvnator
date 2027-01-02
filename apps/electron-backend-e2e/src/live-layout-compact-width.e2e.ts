@@ -180,7 +180,8 @@ async function expectUsablePlayer(page: Page): Promise<void> {
 }
 
 /**
- * The header search keeps its scope chip readable, the command trigger (the
+ * The header search keeps its input and any category chip readable, the
+ * command trigger (the
  * shortcut hint) stays inside the field, and the field stays clear of the
  * header's actions.
  */
@@ -230,8 +231,15 @@ async function expectHeaderSearchFits(page: Page): Promise<void> {
     // but neither squeezes the other out. Before the fixes the input's
     // intrinsic width cut the chip to "L…", and then a long chip left the
     // input only its padding.
-    expect(layout.scopeLabel?.width ?? 0).toBeGreaterThanOrEqual(28);
-    expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(40);
+    // A scope that only names the page is not shown at this width, which
+    // leaves the field to the input; a chosen category keeps its chip.
+    const scopeWidth = layout.scopeLabel?.width ?? 0;
+    if (scopeWidth > 0) {
+        expect(scopeWidth).toBeGreaterThanOrEqual(28);
+        expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(40);
+    } else {
+        expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(96);
+    }
     expect(layout.actions).not.toBeNull();
     expect(layout.actionButtons.length).toBeGreaterThan(0);
     expect(layout.field?.right ?? Infinity).toBeLessThanOrEqual(

@@ -129,6 +129,30 @@ test('@xtream @web a small window folds the movie categories rail', async ({
     expect(await storedChoice()).toBeNull();
     await page.screenshot({ path: testInfo.outputPath('small-folded.png') });
 
+    // The header gives the search input the room of the page-name chip (and
+    // of a category chip's section prefix).
+    const header = page.locator('app-workspace-shell-header');
+    const pageScope = header.locator(
+        '.search-chip--scope:not(.search-chip--dismissible), .search-chip__section'
+    );
+    await expect(pageScope).not.toHaveCount(0);
+    expect(
+        await pageScope.evaluateAll((chips) =>
+            chips.every((chip) => chip.getBoundingClientRect().width === 0)
+        )
+    ).toBe(true);
+    const input = await header.locator('.search-field input').boundingBox();
+    expect(input?.width ?? 0).toBeGreaterThanOrEqual(120);
+
+    // The categories list may reach the window's bottom edge.
+    await dropdown.click();
+    const pane = page.locator('.workspace-live-categories-popover-pane');
+    await expect(pane).toBeVisible();
+    // The overlay keeps the limit on the pane's positioning box.
+    await expect(pane.locator('..')).toHaveCSS('max-height', '584px');
+    await page.keyboard.press('Escape');
+    await expect(pane).toHaveCount(0);
+
     // A title's page has no dropdown: the pane's restore handle is the
     // way to the rail.
     await expect(restore).toHaveCount(0);
