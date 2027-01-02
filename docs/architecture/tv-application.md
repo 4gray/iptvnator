@@ -56,6 +56,11 @@ Vite consumes the scoped paths from `tsconfig.base.json` in descending alias
 length, so configured sub-entrypoints resolve before a parent barrel.
 `tv:verify-build` builds this graph and enforces the browser-only contract.
 
+The startup splash covers loading only. Install remote handlers before the first
+interactive frame. As soon as the session view, profile chooser or recovery UI
+is ready, remove the splash and its input guard together. The logo animation
+can finish during a slow load, but it never delays access to a ready screen.
+
 ## Samsung Tizen package
 
 The LG Vite configuration, public manifest and `package` target stay unchanged.
@@ -437,6 +442,23 @@ shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
+The webOS native HTTP service admits requests against measured process descriptor
+and available memory snapshots, reserving response memory at headers and enforcing
+the existing per-response byte limits for streamed bodies. Unknown OS limits use
+a conservative four-request fallback. If memory readings become unavailable,
+the last lower memory budget and live reservations still apply. Completed
+requests count only until the next resource check. A zero memory budget
+requires a fresh positive reading before requests can resume. Memory exhaustion
+during a socket operation or certificate read also resets the budget to zero.
+Opted-in library and typed linked-provider
+requests may reuse connections only within the same pinned origin, original Host
+and TLS trust bundle. Idle sockets retire on pressure. Every server identity,
+capability, token, account and source fence still runs; neither authorization nor
+response data is cached here. The temporary service environment rollback
+`IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS=1` restores the original HTTP
+transport. Native service diagnostics are opt-in and report only route classes,
+timings and resource counts.
+
 ### Diagnostics log
 
 Settings › Diagnostics shows what the TV did recently, newest first, so a tester
@@ -494,7 +516,9 @@ During first setup, with no saved address and no sources, the TV reads its
 current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
-ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
+ports 4333 and 4335 (`/api`, the Docker app and its TV companion), 3333 and 3335.
+The desktop-hosted server on 4334 is not searched, because it accepts paired
+devices only and the packaged TV app cannot pair yet. Forty-eight concurrent requests, 750 ms per probe
 and a 55-second search deadline bound the work. Discovery sends no credentials.
 A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
@@ -845,8 +869,9 @@ Each profile card uses the verified server model and existing modal remote
 controls. A light fill identifies the focused card. The chooser labels locked
 and unavailable profiles and shows the chosen name while opening a profile.
 The Default choice also goes through verified selection and any
-required PIN; there is no shortcut around it. While selecting, focus moves to
-the enabled Close button; the picker owns Back even if focus leaves its panel.
+required PIN. During verification focus stays on the selected card or PIN
+submit button. Close remains available and the picker owns Back even if
+focus leaves its panel.
 Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
@@ -879,11 +904,11 @@ The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
 locally persisted positions or recently viewed history. Unknown episode IDs use
-the exact provider series response, not the displayed season number. At most 40
-series detail lookups run per refresh, two at a time, newest first per source;
-verified mappings may be reused for five minutes in the same view, source and
-incarnation. Verified groups project as they complete; the periodic refresh does
-not replace a read already in progress. Unavailable or ambiguous episodes
+the exact provider series response. With library read optimizations enabled,
+TV resolves episodes on demand. The rollback path looks up at most 40 series
+per refresh, two at a time, newest first per source. Verified mappings may be
+reused for five minutes in the same view, source and incarnation. The periodic
+refresh leaves a read already in progress alone. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. A confirmed native
@@ -1365,6 +1390,14 @@ on demand after five minutes. Bulk programmes are normalized before checking
 current coverage. Invalid, past-only or future-only lists request the short guide
 and merge it with valid bulk entries, which win exact start-time collisions.
 A failed short request retains a usable bulk schedule.
+A row waits at most three seconds for the bulk guide before asking for its
+short guide. Later rows skip that wait for the same download. A bulk guide
+that supplies the current programme during the short request completes the
+row immediately and cancels that request. Otherwise merge any available bulk
+entries with the short schedule. If the short request fails or returns no
+programmes first, wait for the pending download within the original row
+deadline before caching an error or an empty result. A completed row stays
+subscribed to the download until the guide closes or its window changes.
 Cancelling one subscriber leaves the others alive;
 the final cancellation and provider disposal abort/fence the shared request.
 
@@ -1634,8 +1667,9 @@ activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
 run. A caught-up series offers explicit replay in Details. Unknown-duration
-positions remain resumable. The Continue watching rail retains up to eight titles
-using the same grouping. Retained history from a removed source remains visible
+positions remain resumable. The Continue watching rail uses the same grouping,
+mounts a window of cards and loads more as the viewer approaches the end.
+Retained history from a removed source remains visible
 as unavailable; it cannot launch through another source or gain a new successor.
 Previous/Next controls wrap on OK or pointer click; there is
 no automatic rotation or playback on focus. Changing the featured title cancels
@@ -1864,7 +1898,10 @@ deliberate input. OK reveals the controls without activating them, restoring
 the dismissed control or falling back to play/pause if it is unavailable.
 
 Outside fullscreen, Back cancels an explicit backend setup/discovery from any
-view, and an in-flight source connection from Home only. From Home it cancels
+view, and an explicitly initiated source connection from Home only. Choosing
+a saved source in Sources or Active source makes only that connection
+cancellable. Playback retains its own cancellation handler. Passive source
+startup remains running when Back leaves Home. From Home an explicit attempt cancels
 without exiting the app; from other views it continues normal route navigation
 and leaves the source connecting, since that is often its automatic start.
 Backend setup is cancellable

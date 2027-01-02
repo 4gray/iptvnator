@@ -17,7 +17,11 @@ import {
     verifyActivityEntry,
     type ActivityEntry,
 } from './server-activity';
-import { activityReadEnabled, sameActivitySource } from './activity-projection';
+import {
+    activityChangedAt,
+    activityReadEnabled,
+    sameActivitySource,
+} from './activity-projection';
 
 export class ActivityResumeLibrary extends ServerCatalogueLibrary {
     supportsResumePreview(signal: AbortSignal) {
@@ -301,11 +305,7 @@ export function filterResumeEntries(
             content.kind === 'episode' ? 'series' : 'movie',
             content.kind === 'episode' ? content.seriesId : content.id
         );
-        const remoteTime = Date.parse(
-            entry.state.positionMetadata?.playedAt ??
-                entry.state.updatedAt ??
-                ''
-        );
+        const remoteTime = activityChangedAt(entry);
         return !positions.some(
             (p) =>
                 p.item.sourceId === source.id &&

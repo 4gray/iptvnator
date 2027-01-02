@@ -214,7 +214,7 @@ function localWins(
 }
 /** A delayed checkpoint/import may arrive after a newer local play. Manual
  * remote watch/reset decisions instead use their actual server commit time. */
-function changedAt(entry: ActivityEntry) {
+export function activityChangedAt(entry: ActivityEntry) {
     const state = entry.state;
     const applied = Date.parse(state.updatedAt ?? '');
     const played = Date.parse(state.positionMetadata?.playedAt ?? '');
@@ -272,7 +272,7 @@ export function projectServerActivity(
             );
             if (!item) continue;
             const local = data.positions[item.id];
-            const remoteTime = changedAt(entry);
+            const remoteTime = activityChangedAt(entry);
             if (
                 localWins(
                     local,

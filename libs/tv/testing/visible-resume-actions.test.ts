@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialData, type Media, type Progress } from '@iptvnator/tv/util';
-import { mergeVisibleResumes } from '../feature/src/use-home-feature';
+import { mergeVisibleResumes } from '@iptvnator/tv/feature/use-home-feature';
 import {
     previewStillOwned,
     resolveSourcePreview,
     type PreviewAction,
-} from '../feature/src/source-preview-action';
-import { sourceJob } from '../feature/src/source-action-intent';
-import type { TvModel } from '@iptvnator/tv/feature';
+    sourceJob,
+    type TvModel,
+} from '@iptvnator/tv/feature';
 import { source } from './favorites-fixture';
 
 const item: Media = {

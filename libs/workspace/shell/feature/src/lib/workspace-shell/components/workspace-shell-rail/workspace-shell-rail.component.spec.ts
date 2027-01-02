@@ -33,6 +33,7 @@ class MockWorkspaceShellRailLinksComponent {
     readonly links = input<unknown[]>([]);
     readonly selectedSection = input<string | null>(null);
     readonly activeClass = input('active');
+    readonly labelled = input(false);
 }
 
 describe('WorkspaceShellRailComponent', () => {
@@ -299,6 +300,46 @@ describe('WorkspaceShellRailComponent', () => {
                     'change',
                     onChange
                 );
+            } finally {
+                window.matchMedia = original;
+            }
+        });
+
+        it('names Settings and hands the labels to its links on a touch tablet', () => {
+            const original = window.matchMedia;
+            window.matchMedia = jest.fn(
+                (media: string) =>
+                    ({
+                        matches: media.includes('pointer: coarse'),
+                        addEventListener: jest.fn(),
+                        removeEventListener: jest.fn(),
+                    }) as unknown as MediaQueryList
+            );
+            try {
+                const rail = TestBed.createComponent(
+                    WorkspaceShellRailComponent
+                );
+                rail.detectChanges();
+                const element = rail.nativeElement as HTMLElement;
+
+                expect(window.matchMedia).toHaveBeenCalledWith(
+                    '(min-width: 641px) and (min-height: 601px) and (pointer: coarse)'
+                );
+                expect(
+                    element.querySelector('.app-rail--labelled')
+                ).not.toBeNull();
+                expect(
+                    element
+                        .querySelector('.rail-shortcut--labelled')
+                        ?.textContent?.trim()
+                ).toContain('WORKSPACE.SHELL.RAIL_SETTINGS');
+                expect(
+                    rail.debugElement
+                        .query(
+                            By.directive(MockWorkspaceShellRailLinksComponent)
+                        )
+                        .componentInstance.labelled()
+                ).toBe(true);
             } finally {
                 window.matchMedia = original;
             }

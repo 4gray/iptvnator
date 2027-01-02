@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     backendUrl,
     checkBackend,
+    discoverBackends,
     discoveryCandidates,
     identifyBackend,
 } from '@iptvnator/tv/data-access';
@@ -11,24 +12,26 @@ test('discovery stays in the actual private /24 or smaller subnet and never scan
         ipAddress: '192.168.1.130',
         netmask: '255.255.255.252',
     });
-    assert.equal(subnet.length, 6);
+    assert.equal(subnet.length, 8);
     assert(subnet.includes('http://192.168.1.129:3335'));
+    assert(subnet.includes('http://192.168.1.129:4335/api'));
     assert(!subnet.some((x) => x.includes('192.168.1.130')));
     assert.equal(
         discoveryCandidates({ ipAddress: '8.8.8.8', netmask: '255.255.255.0' })
             .length,
-        3
+        4
     );
     assert.equal(
         discoveryCandidates({ ipAddress: '10.0.0.1', netmask: '255.0.0.0' })
             .length,
-        3
+        4
     );
     assert(
         discoveryCandidates({
             ipAddress: '192.168.1.44',
             netmask: '255.255.255.0',
-        }).length < 770
+        }).length <=
+            4 * 254
     );
     assert.throws(() => backendUrl('http://host/?password=secret'));
 });
@@ -160,4 +163,53 @@ test('a silent backend times out with advice; caller cancellation stays an abort
     const pending = identifyBackend('http://backend.example', caller.signal);
     caller.abort();
     await assert.rejects(pending, { name: 'AbortError' });
+});
+test('a whole /24 of silent hosts is searched before the deadline, the TV companion included', async (t) => {
+    class Bridge {
+        onservicecallback: (text: string) => void = () => undefined;
+        call() {
+            setTimeout(() =>
+                this.onservicecallback(
+                    JSON.stringify({
+                        returnValue: true,
+                        wired: {
+                            state: 'connected',
+                            ipAddress: '192.168.1.44',
+                            netmask: '255.255.255.0',
+                        },
+                    })
+                )
+            );
+        }
+        cancel() {
+            return undefined;
+        }
+    }
+    const scope = globalThis as { window?: unknown };
+    scope.window = { PalmServiceBridge: Bridge };
+    t.after(() => delete scope.window);
+    let active = 0;
+    let most = 0;
+    let asked = 0;
+    t.mock.method(globalThis, 'fetch', async (input: unknown) => {
+        asked++;
+        most = Math.max(most, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        active--;
+        if (String(input) === 'http://192.168.1.250:4335/api/tv/connection')
+            return Response.json({
+                service: 'iptvnator',
+                protocol: 1,
+                pairing: true,
+                auth: 'none',
+            });
+        throw new TypeError('Failed to fetch');
+    });
+    const found: string[] = [];
+    await discoverBackends(new AbortController().signal, ({ url }) =>
+        found.push(url)
+    );
+    assert.deepEqual(found, ['http://192.168.1.250:4335/api']);
+    // Every host can stay silent for the full 750 ms probe.
+    assert(Math.ceil(asked / most) * 750 < 55_000);
 });

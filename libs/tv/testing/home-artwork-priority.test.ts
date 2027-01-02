@@ -4,7 +4,12 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { browser } from './dom';
 import { fixture, library, source } from './server-catalog-fixture';
-import { identity, type Media } from '@iptvnator/tv/util';
+import { identity, initialData, type Media } from '@iptvnator/tv/util';
+import {
+    activityResumePreviews,
+    createActivityReadConsent,
+    type ActivityEntry,
+} from '@iptvnator/tv/data-access';
 import { Hero } from '@iptvnator/tv/ui';
 import {
     useArtworkPresentation,
@@ -238,9 +243,6 @@ test('Continue Watching artwork requests only current viewport candidates, even 
 test('first compact episode preview window resolves verified parent series artwork before provider lists arrive', async (t) => {
     browser(t);
     const { requests } = fixture(t);
-    const { activityResumePreviews, createActivityReadConsent } =
-        await import('@iptvnator/tv/data-access');
-    const { initialData } = await import('@iptvnator/tv/util');
     const initial = {
         ...initialData(),
         library,
@@ -251,32 +253,29 @@ test('first compact episode preview window resolves verified parent series artwo
         ...initial,
         activityReadConsent: createActivityReadConsent(initial),
     };
-    const entries: import('@iptvnator/tv/data-access').ActivityEntry[] =
-        Array.from({ length: 30 }, (_, index) => ({
-            address: {
-                instanceId: library.instanceId,
-                scope: 'shared',
-                sourceId: source.libraryId,
-                sourceIncarnation: 'incarnation',
-                content: {
-                    provider: 'xtream',
-                    kind: 'episode',
-                    seriesId: String(index + 101),
-                    id: String(index + 201),
-                },
+    const entries: ActivityEntry[] = Array.from({ length: 30 }, (_, index) => ({
+        address: {
+            instanceId: library.instanceId,
+            scope: 'shared',
+            sourceId: source.libraryId,
+            sourceIncarnation: 'incarnation',
+            content: {
+                provider: 'xtream',
+                kind: 'episode',
+                seriesId: String(index + 101),
+                id: String(index + 201),
             },
-            state: {
-                revision: 1,
-                generation: 1,
-                owner: null,
-                watched: false,
-                watchedOrigin: null,
-                resume: { positionSeconds: 42 },
-                updatedAt: new Date(
-                    Date.UTC(2026, 0, 30 - index)
-                ).toISOString(),
-            },
-        }));
+        },
+        state: {
+            revision: 1,
+            generation: 1,
+            owner: null,
+            watched: false,
+            watchedOrigin: null,
+            resume: { positionSeconds: 42 },
+            updatedAt: new Date(Date.UTC(2026, 0, 30 - index)).toISOString(),
+        },
+    }));
     const previews = activityResumePreviews(data, {
         started: data,
         sources: [{ source, entries }],

@@ -196,6 +196,9 @@
             "@iptvnator/workspace/release-notes/ui": [
                 "libs/workspace/release-notes/ui/src/index.ts"
             ],
+            "@iptvnator/workspace/whats-new/ui": [
+                "libs/workspace/whats-new/ui/src/index.ts"
+            ],
             "@iptvnator/workspace/settings/feature": [
                 "libs/workspace/settings/feature/src/index.ts"
             ],
@@ -313,6 +316,9 @@
             ],
             "@iptvnator/services/android-shell-controls": [
                 "libs/services/src/lib/android-shell-controls.ts"
+            ],
+            "@iptvnator/services/audio-relay": [
+                "libs/services/src/lib/audio-relay.ts"
             ],
             "@iptvnator/services/provider-catch-up": [
                 "libs/services/src/lib/provider-catch-up.service.ts"
@@ -484,6 +490,12 @@
             ],
             "@iptvnator/tv/feature/episode-card": [
                 "libs/tv/feature/src/episode-card.tsx"
+            ],
+            "@iptvnator/tv/feature/use-provider": [
+                "libs/tv/feature/src/use-provider.ts"
+            ],
+            "@iptvnator/tv/feature/profile-picker": [
+                "libs/tv/feature/src/profile-picker.tsx"
             ],
             "@iptvnator/tv/feature/navigation": [
                 "libs/tv/feature/src/navigation.ts"

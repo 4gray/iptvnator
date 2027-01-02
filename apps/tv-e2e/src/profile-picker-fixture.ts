@@ -258,6 +258,7 @@ export async function seed(
 }
 
 export async function picker(page: Page) {
+    await expect(page.locator('#tv-boot-splash')).toBeHidden();
     const dialog = page.getByRole('dialog', { name: "Who's watching?" });
     await expect(dialog).toBeVisible();
     return dialog;

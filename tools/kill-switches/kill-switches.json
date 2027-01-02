@@ -8,6 +8,12 @@
             "removeIn": "0.28.0"
         },
         {
+            "name": "IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "iptvnator.tv.disableMovieDescriptionCache",
             "kind": "localStorage",
             "added": "0.26.0",
