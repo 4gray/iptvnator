@@ -136,6 +136,17 @@ export class PlayerService {
     loadExternalPlayerInfoDialog = () =>
         import('./external-player-info-dialog.lazy');
 
+    private needsEpisodeNavigation(
+        player: ExternalPlayerName,
+        playback: ResolvedPortalPlayback
+    ): boolean {
+        return (
+            !this.episodeNavigation &&
+            !!window.electron?.onExternalPlayerNavigation &&
+            player === 'mpv' &&
+            playback.contentInfo?.contentType === 'episode'
+        );
+    }
     async openExternalPlayback(
         playback: ResolvedPortalPlayback,
         player: ExternalPlayerName,
@@ -144,12 +155,7 @@ export class PlayerService {
         const generation = ++this.externalLaunchGeneration;
         let navigation = this.episodeNavigation;
         navigation?.retire();
-        if (
-            !navigation &&
-            window.electron?.onExternalPlayerNavigation &&
-            player === 'mpv' &&
-            playback.contentInfo?.contentType === 'episode'
-        ) {
+        if (this.needsEpisodeNavigation(player, playback)) {
             origin ??= {
                 returnUrl: this.injector.get(Router).url,
                 returnState: window.history.state,
