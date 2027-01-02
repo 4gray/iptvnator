@@ -18,15 +18,16 @@ const details: TmdbTvDetails = {
 };
 
 describe('pickSeriesPoster', () => {
-    it.each(['Signal House (4 season)', 'Сигнальный дом (4 сезон)'])(
-        'takes the season poster for "%s"',
-        (title) => {
-            expect(pickSeriesPoster(details, PORTAL_COVER, [title])).toEqual({
-                poster: `${POSTER}/season-4.jpg`,
-                showPoster: `${POSTER}/show.jpg`,
-            });
-        }
-    );
+    it.each([
+        'Signal House (4 season)',
+        'Сигнальный дом (4 сезон)',
+        'Signal & House S04',
+    ])('takes the season poster for "%s"', (title) => {
+        expect(pickSeriesPoster(details, PORTAL_COVER, [title])).toEqual({
+            poster: `${POSTER}/season-4.jpg`,
+            showPoster: `${POSTER}/show.jpg`,
+        });
+    });
 
     it('reads the marker from either title field', () => {
         expect(
@@ -58,6 +59,10 @@ describe('pickSeriesPoster', () => {
         [['Signal House S01-S04']],
         [['Signal House S04', 'Сигнальный дом (1-4 сезон)']],
         [['Signal House S04', 'Signal House S03']],
+        [['Signal House Season 1 & Season 4']],
+        [['Signal House Season 4 & 1']],
+        [['Сигнальный дом (1 и 4 сезон)']],
+        [['Signal House (3, 4 season)']],
     ])('keeps the show poster for %j', (titles) => {
         expect(pickSeriesPoster(details, PORTAL_COVER, titles)).toEqual({
             poster: `${POSTER}/show.jpg`,
@@ -78,6 +83,20 @@ describe('mergeStalkerInfoWithTmdb series poster', () => {
         expect(merged.tmdb_backdrop).toBe(
             'https://image.tmdb.org/t/p/w1280/backdrop.jpg'
         );
+    });
+
+    it('reads the season kept only in the catalog title', () => {
+        const merged = mergeStalkerInfoWithTmdb(
+            {
+                ...info,
+                name: 'Signal House',
+                o_name: 'Signal House',
+                listed_name: 'Signal House S04',
+            },
+            details,
+            'tv'
+        );
+        expect(merged.movie_image).toBe(`${POSTER}/season-4.jpg`);
     });
 
     it('leaves a movie with a season-like title on its own poster', () => {

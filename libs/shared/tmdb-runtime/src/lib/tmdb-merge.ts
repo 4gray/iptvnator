@@ -279,6 +279,7 @@ export function mergeStalkerInfoWithTmdb(
             ? pickSeriesPoster(details as TmdbTvDetails, info.movie_image, [
                   info.name,
                   info.o_name,
+                  info.listed_name,
               ])
             : {
                   poster: prefer(

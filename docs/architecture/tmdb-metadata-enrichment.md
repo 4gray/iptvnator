@@ -568,7 +568,7 @@ provider merges). TMDB's show poster is often one season's art and differs by
 language, so an entry whose raw title names exactly one season
 ("Show (4 season)") takes that season's `poster_path` from the details
 payload's `seasons[]` (no extra request), then the provider's own cover, then
-the show poster. Entries without a marker, with a range ("1-3 сезон"), with
+the show poster. Entries without a marker, with a range or list ("1-3 сезон", "Season 1 & 2"), with
 title fields naming different seasons, or holding several seasons keep the show
 poster, and selecting another season never changes the hero. Xtream knows its
 season count at merge time; Stalker loads seasons later, so the merge keeps
