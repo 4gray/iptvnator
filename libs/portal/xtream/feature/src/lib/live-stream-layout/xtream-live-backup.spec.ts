@@ -144,6 +144,12 @@ describe('XtreamLiveBackup', () => {
         expect(playback()?.streamUrl).toBe('http://harbor.test/live/2.m3u8');
         expect(backup.copies()).toEqual([]);
         expect(backup.activeCopy()).toBeNull();
+
+        find.mockResolvedValue([copy]);
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+        expect(backup.activeCopy()).toBeNull();
+        expect(playback()?.streamUrl).toBe('http://harbor.test/live/1.m3u8');
     });
 
     it('looks for nothing while the lab is off or the runtime has no catalog', async () => {

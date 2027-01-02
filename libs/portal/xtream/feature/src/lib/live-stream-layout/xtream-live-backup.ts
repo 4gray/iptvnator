@@ -143,6 +143,16 @@ export class XtreamLiveBackup {
             const key = this.channelKey();
             untracked(() => void this.load(key));
         });
+        // A new tune or an archive start ends the copy for good: returning
+        // to the channel later starts on its own source again.
+        effect(() => {
+            const url = this.base()?.()?.streamUrl;
+            untracked(() => {
+                if (this.active() && this.active()?.baseUrl !== url) {
+                    this.active.set(null);
+                }
+            });
+        });
         inject(DestroyRef).onDestroy(() => this.clearWatchdog());
     }
 
