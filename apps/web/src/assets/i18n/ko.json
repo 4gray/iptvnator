@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "{{playlist}}에서 검색하지 못했습니다.",
             "GLOBAL_SEARCH_MORE_VOD": "{{playlist}}의 검색 결과 더 보기",
             "GLOBAL_SEARCH_MORE_SERIES": "{{playlist}}의 시리즈 더 보기",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "나머지 소스도 검색({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "먼저 카탈로그를 내려받습니다.",
             "GLOBAL_INITIAL_DESCRIPTION": "제목이나 채널 이름을 입력해 소스를 검색하세요.",
             "STALKER_INITIAL_DESCRIPTION": "영화나 시리즈 제목을 입력해 이 포털을 검색하세요.",
             "LOADING_MORE_RESULTS": "결과 더 불러오는 중..."

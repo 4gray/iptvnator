@@ -79,16 +79,12 @@ export class WorkspaceShellRouteStateService {
             path: ['/workspace/sources'],
         });
 
-        if (this.runtime.isElectron) {
-            links.push({
-                icon: 'search',
-                tooltip: this.translateText(
-                    'WORKSPACE.SHELL.RAIL_GLOBAL_SEARCH'
-                ),
-                path: ['/workspace/search'],
-                exact: true,
-            });
-        }
+        links.push({
+            icon: 'search',
+            tooltip: this.translateText('WORKSPACE.SHELL.RAIL_GLOBAL_SEARCH'),
+            path: ['/workspace/search'],
+            exact: true,
+        });
 
         links.push({
             icon: APP_ICONS.favorite,

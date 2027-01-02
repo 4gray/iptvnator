@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "ما قدرناش نقلبو فـ {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "نتائج أخرى من {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "مسلسلات أخرى من {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "قلّب ف باقي المصادر ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "الكاتالوغات ديالهم غادي يتنزلو هوما الأولين.",
             "GLOBAL_INITIAL_DESCRIPTION": "دخل عنوان ولا سمية قناة باش تقلب فالمصادر ديالك.",
             "STALKER_INITIAL_DESCRIPTION": "دخل عنوان فيلم ولا مسلسل باش تقلب فهاد البوابة.",
             "LOADING_MORE_RESULTS": "كيتم تحميل نتائج أخرى..."

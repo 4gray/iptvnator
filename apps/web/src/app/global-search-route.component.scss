@@ -7,6 +7,10 @@
     color: var(--app-on-surface);
 }
 
+.search-status.search-hint {
+    color: var(--app-muted-color);
+}
+
 .search-actions {
     display: flex;
     align-items: center;

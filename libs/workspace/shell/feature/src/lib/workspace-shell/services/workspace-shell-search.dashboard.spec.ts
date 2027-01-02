@@ -70,7 +70,10 @@ describe('WorkspaceShellSearchService on the dashboard', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: options.isElectron },
+                    useValue: {
+                        isElectron: options.isElectron,
+                        supportsXtreamSqliteDataSource: options.isElectron,
+                    },
                 },
                 {
                     provide: WorkspaceShellRouteStateService,
@@ -128,11 +131,26 @@ describe('WorkspaceShellSearchService on the dashboard', () => {
         expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('turns search off in the PWA, which has no global search', () => {
+    it('turns search off in the PWA when it has only M3U sources', () => {
         const service = setup({ isElectron: false });
 
         expect(service.canUseSearch()).toBe(false);
         expect(service.searchCapability().behavior).toBe('disabled');
+    });
+
+    it('launches global search in the PWA for a portal source', () => {
+        const service = setup({
+            isElectron: false,
+            playlists: [
+                {
+                    _id: 'xt-1',
+                    title: 'Fixture account',
+                    serverUrl: 'http://provider.example.test',
+                } as PlaylistMeta,
+            ],
+        });
+
+        expect(service.canUseSearch()).toBe(true);
     });
 
     it('turns search off without a source global search can query', () => {

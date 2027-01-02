@@ -433,7 +433,7 @@ host connectivity guard before reloading the same page. Successful empty
 responses keep the ordinary no-matches state; failed appends retain loaded rows
 and their existing tail retry. New query/source identities clear obsolete errors.
 
-Electron's global search automatically searches configured Stalker portals
+Global search automatically searches configured Stalker portals
 when the applied query has at least two characters and Movies or Series is
 selected. It reuses the portal search request for page one and runs up to two
 catalog requests at a time. Local results can appear while Stalker is still

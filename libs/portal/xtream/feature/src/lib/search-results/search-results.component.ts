@@ -125,9 +125,11 @@ export class SearchResultsComponent implements AfterViewInit {
             'false'
     );
 
+    /** The desktop index answers the global search; a browser has none. */
+    private readonly hasSearchIndex = inject(RuntimeCapabilitiesService)
+        .supportsXtreamSqliteDataSource;
     private readonly isPwaPortalSearch =
-        !this.isGlobalSearch &&
-        !inject(RuntimeCapabilitiesService).supportsXtreamSqliteDataSource;
+        !this.isGlobalSearch && !this.hasSearchIndex;
     private readonly visibilityStorageKey = this.isPwaPortalSearch
         ? 'xtream-pwa-search-exclude-hidden'
         : SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY;
@@ -384,6 +386,7 @@ export class SearchResultsComponent implements AfterViewInit {
                 : excludeHidden;
 
         if (
+            !this.hasSearchIndex ||
             trimmedTerm.length < this.minSearchLength ||
             effectiveTypes.length === 0
         ) {

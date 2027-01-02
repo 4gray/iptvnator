@@ -8,6 +8,7 @@ import {
 
 const SHORT_LABEL_KEYS: Readonly<Record<string, string>> = {
     '/workspace/global-favorites': 'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
+    '/workspace/search': 'PORTALS.SIDEBAR.SEARCH',
 };
 
 /**

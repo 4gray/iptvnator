@@ -12,8 +12,9 @@ import {
  *
  *   1. Priority+ overflow: actions that do not fit move into "More actions",
  *      never a menu of one, and the header row never spills past its edge.
- *   4. The PWA has no global search, so the dashboard shows no search field
- *      (never a disabled one); the palette keeps a pointer way in.
+ *   4. A PWA with only M3U sources has no global search, so the dashboard
+ *      shows no search field (never a disabled one); the palette keeps a
+ *      pointer way in.
  *   5. Keyboard shortcuts left the header; Settings opens the same dialog.
  *
  * Tag: @header — run only this spec with:

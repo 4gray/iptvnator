@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Nie udało się przeszukać listy {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "Więcej wyników z listy {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Więcej seriali z listy {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Szukaj w pozostałych źródłach ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Najpierw zostaną pobrane ich katalogi.",
             "GLOBAL_INITIAL_DESCRIPTION": "Wpisz tytuł lub nazwę kanału, aby przeszukać swoje źródła.",
             "STALKER_INITIAL_DESCRIPTION": "Wpisz tytuł filmu lub serialu, aby przeszukać ten portal.",
             "LOADING_MORE_RESULTS": "Ładowanie kolejnych wyników..."

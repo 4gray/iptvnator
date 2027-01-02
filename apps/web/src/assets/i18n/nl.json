@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Zoeken in {{playlist}} is mislukt.",
             "GLOBAL_SEARCH_MORE_VOD": "Meer resultaten uit {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Meer series uit {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Zoeken in de overige bronnen ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Hun catalogi worden eerst gedownload.",
             "GLOBAL_INITIAL_DESCRIPTION": "Voer een titel of zendernaam in om in je bronnen te zoeken.",
             "STALKER_INITIAL_DESCRIPTION": "Voer de titel van een film of serie in om in dit portaal te zoeken.",
             "LOADING_MORE_RESULTS": "Meer resultaten laden..."

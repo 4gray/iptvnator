@@ -171,6 +171,7 @@ describe('WorkspaceShellFacade', () => {
         isElectron: boolean;
         isMacOS: boolean;
         supportsDownloads: boolean;
+        supportsXtreamSqliteDataSource: boolean;
     };
 
     beforeEach(async () => {
@@ -180,6 +181,7 @@ describe('WorkspaceShellFacade', () => {
             isElectron: true,
             isMacOS: true,
             supportsDownloads: true,
+            supportsXtreamSqliteDataSource: true,
         };
 
         activePlaylistSignal = signal<PlaylistSignalMeta | null>({
@@ -844,12 +846,13 @@ describe('WorkspaceShellFacade', () => {
         ]);
     });
 
-    it('hides the Electron-only global search rail link in the web runtime', () => {
+    it('keeps the global search rail link in the web runtime', () => {
         runtime.isElectron = false;
         showDashboardSignal.set(false);
 
         expect(facade.workspaceLinks().map((link) => link.path)).toEqual([
             ['/workspace/sources'],
+            ['/workspace/search'],
             ['/workspace/global-favorites'],
             ['/workspace/global-recent'],
         ]);
@@ -962,8 +965,8 @@ describe('WorkspaceShellFacade', () => {
         expect(await paletteIds()).not.toContain('global-search');
     });
 
-    it('hides the global search command and header capability in the web runtime', async () => {
-        runtime.isElectron = false;
+    it('hides global search in the web runtime when only M3U sources exist', async () => {
+        runtime.supportsXtreamSqliteDataSource = false;
         playlistsSignal.set([
             {
                 _id: 'pl-m3u',

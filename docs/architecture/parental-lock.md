@@ -667,7 +667,7 @@ Favorites, recently viewed, playback positions / Continue Watching, the
 dashboard rails built from Stalker and M3U documents, global favorites /
 recent pages, the EPG guide, downloads and recordings lists, the remote
 control's channel-number resolvers, the command palette's channel search and
-the Electron-only global search page (`/workspace/search`, whose stored
+the desktop global search page (`/workspace/search`, whose stored
 results are not re-run on a relock) still show rows from locked categories. The SQLite-side hooks exist
 (`unlockedCategoryCondition()` / `unlockedCategorySql()`), the renderer
 predicate is `ParentalLockService.is*Locked`.

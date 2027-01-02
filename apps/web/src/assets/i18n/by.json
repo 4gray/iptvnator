@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Не ўдалося выканаць пошук у {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "Больш вынікаў з {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Больш серыялаў з {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Шукаць у астатніх крыніцах ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Спачатку будуць спампаваны іх каталогі.",
             "GLOBAL_INITIAL_DESCRIPTION": "Увядзіце назву твора або канала, каб шукаць у сваіх крыніцах.",
             "STALKER_INITIAL_DESCRIPTION": "Увядзіце назву фільма або серыяла, каб шукаць на гэтым партале.",
             "LOADING_MORE_RESULTS": "Загрузка дадатковых вынікаў..."

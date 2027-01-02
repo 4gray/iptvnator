@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "{{playlist}} listesinde arama yapılamadı.",
             "GLOBAL_SEARCH_MORE_VOD": "{{playlist}} listesinden daha fazla sonuç",
             "GLOBAL_SEARCH_MORE_SERIES": "{{playlist}} listesinden daha fazla dizi",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Kalan kaynaklarda ara ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Önce katalogları indirilir.",
             "GLOBAL_INITIAL_DESCRIPTION": "Kaynaklarınızda aramak için bir başlık veya kanal adı girin.",
             "STALKER_INITIAL_DESCRIPTION": "Bu portalda aramak için bir film veya dizi adı girin.",
             "LOADING_MORE_RESULTS": "Daha fazla sonuç yükleniyor..."

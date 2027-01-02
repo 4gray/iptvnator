@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "تعذّر البحث في {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "المزيد من النتائج من {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "المزيد من المسلسلات من {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "البحث في بقية المصادر ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "سيتم تنزيل فهارسها أولاً.",
             "GLOBAL_INITIAL_DESCRIPTION": "أدخل عنوانًا أو اسم قناة للبحث في مصادرك.",
             "STALKER_INITIAL_DESCRIPTION": "أدخل عنوان فيلم أو مسلسل للبحث في هذه البوابة.",
             "LOADING_MORE_RESULTS": "جارٍ تحميل المزيد من النتائج..."

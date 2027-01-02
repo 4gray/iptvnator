@@ -2068,6 +2068,8 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Não foi possível buscar em {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "Mais resultados de {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Mais séries de {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Buscar nas demais fontes ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Os catálogos delas são baixados antes.",
             "GLOBAL_INITIAL_DESCRIPTION": "Digite um título ou nome de canal para buscar nas suas fontes.",
             "STALKER_INITIAL_DESCRIPTION": "Digite o título de um filme ou série para buscar neste portal.",
             "LOADING_MORE_RESULTS": "Carregando mais resultados..."

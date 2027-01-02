@@ -3,8 +3,13 @@ import {
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 
+/**
+ * `hasSearchIndex` is the desktop SQLite index, which also covers M3U
+ * channels. A browser searches Xtream and Stalker portals only.
+ */
 export function isWorkspaceGlobalSearchablePlaylist(
-    playlist: PlaylistMeta
+    playlist: PlaylistMeta,
+    hasSearchIndex = true
 ): boolean {
     if (playlist.serverUrl) {
         return true;
@@ -14,7 +19,10 @@ export function isWorkspaceGlobalSearchablePlaylist(
         return isStalkerAccountPlaylist(playlist);
     }
 
-    return Boolean(
-        playlist.filePath || playlist.url || Number(playlist.count ?? 0) > 0
+    return (
+        hasSearchIndex &&
+        Boolean(
+            playlist.filePath || playlist.url || Number(playlist.count ?? 0) > 0
+        )
     );
 }
