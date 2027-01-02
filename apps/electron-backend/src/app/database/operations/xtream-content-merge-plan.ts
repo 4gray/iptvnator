@@ -19,7 +19,7 @@ export interface StoredContentRow {
     readonly providerOrder: number | null;
 }
 
-export interface ContentMergeUpdate {
+interface ContentMergeUpdate {
     readonly id: number;
     readonly value: XtreamContentValue;
     /** A renamed row is a different title as far as saved metadata goes. */

@@ -441,7 +441,12 @@ requests only between awaits, cancellation is cooperative between commits, and
 the main-process and EPG-worker connections give up after their 5 s
 `busy_timeout` while a write transaction holds the lock.
 
-- `CONTENT_ROWS_PER_TRANSACTION` (5,000) is the budget for both directions.
+- `CONTENT_ROWS_PER_TRANSACTION` (10,000) is the budget for both directions.
+  The title index scatters the rows of a commit over the whole library, so
+  every commit rewrites most of its pages and fewer commits write less. In a
+  library of 1.2M rows the longest commit took 1.0 to 1.15 s on the cloud VM,
+  against 0.86 s for 5,000 rows when statements were built per row; at
+  20,000 rows it took 1.4 s for an import only 12% faster.
 - Deletes never materialize row ids in JavaScript. The worker reads content
   row counts per category from the two covering indexes
   (`countContentRowsByCategory`), packs consecutive categories into groups
@@ -458,10 +463,17 @@ the main-process and EPG-worker connections give up after their 5 s
   delete cascades the same set. `deleteCategoriesWhere` runs its filter
   through `requireScopedFilter`, which refuses the `undefined` an empty
   `and()` yields, since `.where(undefined)` would be a full-table delete.
-- Inserts keep 100-row `INSERT` statements (Drizzle binds the eleven columns
-  an `XtreamContentValue` supplies, 1,100 parameters per statement; a whole
-  5,000-row commit in one statement would pass SQLite's 32,766 limit) and
-  wrap fifty of them in one transaction.
+- Inserts and changed rows travel as sets (`xtream-content-rows.ts`): up to
+  5,000 rows per statement go to SQLite as one JSON text that `json_each`
+  unpacks, so no statement is built or bound per row. Rendering multi-row
+  `VALUES` through Drizzle took a third of a large import, and the title index
+  flushes its buffer once per statement. A changed row that keeps its title
+  leaves the title out of the `UPDATE`, because naming the column re-indexes
+  it. On the cloud VM, importing 100,000 movies took 10.0 s before and 5.0 s
+  after in a library of 400,000 rows, 12.0 s and 6.8 s in one of 1.2M, and a
+  refresh with 30% new ratings 5.8 s and 1.4 s.
+  `IPTVNATOR_DISABLE_XTREAM_SET_WRITES=1` restores the statements
+  built per row; remove the switch by 0.29.0.
 - Category imports use at most 1,000 rows per `INSERT` to stay below SQLite's
   bound-parameter limit. All statements remain in one transaction, preserving
   provider order and rolling back earlier batches if a later batch fails.
@@ -1561,7 +1573,7 @@ IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION=100
 ```
 
 Unset, or set to anything but a positive integer, it leaves the default
-`CONTENT_ROWS_PER_TRANSACTION` of 5,000 in place (see "Catalog write
+`CONTENT_ROWS_PER_TRANSACTION` of 10,000 in place (see "Catalog write
 batching"). Neither knob belongs in a production launch.
 
 ### Useful verification commands

@@ -54,7 +54,10 @@ describe('groupCategoriesByRowBudget', () => {
                 ],
                 5000
             )
-        ).toEqual([[1, 2], [3, 4]]);
+        ).toEqual([
+            [1, 2],
+            [3, 4],
+        ]);
     });
 
     it('gives a category larger than the budget a group of its own', () => {
@@ -85,12 +88,12 @@ describe('groupCategoriesByRowBudget', () => {
 });
 
 describe('resolveContentRowsPerTransaction', () => {
-    it('defaults to 5,000 rows unless the test knob names a positive integer', () => {
-        expect(resolveContentRowsPerTransaction(undefined)).toBe(5000);
-        expect(resolveContentRowsPerTransaction('')).toBe(5000);
-        expect(resolveContentRowsPerTransaction('0')).toBe(5000);
-        expect(resolveContentRowsPerTransaction('-100')).toBe(5000);
-        expect(resolveContentRowsPerTransaction('abc')).toBe(5000);
+    it('defaults to 10,000 rows unless the test knob names a positive integer', () => {
+        expect(resolveContentRowsPerTransaction(undefined)).toBe(10_000);
+        expect(resolveContentRowsPerTransaction('')).toBe(10_000);
+        expect(resolveContentRowsPerTransaction('0')).toBe(10_000);
+        expect(resolveContentRowsPerTransaction('-100')).toBe(10_000);
+        expect(resolveContentRowsPerTransaction('abc')).toBe(10_000);
         expect(resolveContentRowsPerTransaction('100')).toBe(100);
     });
 });
@@ -236,10 +239,10 @@ describe('deleteContentByCategoryGroups', () => {
         expect(db.groups).toEqual([[1]]);
     });
 
-    it('defaults to a 5,000-row budget per transaction', async () => {
+    it('defaults to a 10,000-row budget per transaction', async () => {
         const budgetCounts = [
-            { categoryId: 1, rowCount: 3000 },
-            { categoryId: 2, rowCount: 2000 },
+            { categoryId: 1, rowCount: 7000 },
+            { categoryId: 2, rowCount: 3000 },
             { categoryId: 3, rowCount: 1 },
         ];
         const db = createDeleteDb((group) =>
@@ -256,9 +259,9 @@ describe('deleteContentByCategoryGroups', () => {
             deleteContentByCategoryGroups(db.db, budgetCounts, {
                 phase: 'deleting-content',
             })
-        ).resolves.toBe(5001);
+        ).resolves.toBe(10_001);
 
-        // 3000 + 2000 fill the budget exactly; the next row starts a group.
+        // 7000 + 3000 fill the budget exactly; the next row starts a group.
         expect(db.groups).toEqual([[1, 2], [3]]);
     });
 

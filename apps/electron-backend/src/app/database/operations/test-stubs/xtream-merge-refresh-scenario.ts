@@ -191,7 +191,7 @@ function toFilm(stream: Record<string, unknown>): Film {
 
 const largeChange: Scenario = async (db) => {
     const films = (suffix: string) =>
-        Array.from({ length: 5200 }, (_, index) =>
+        Array.from({ length: 10_200 }, (_, index) =>
             film(index + 1, 201, `Synthetic Film ${index + 1}${suffix}`)
         );
     await importMovies(db, 'p', answer([201], films('')));
@@ -225,7 +225,7 @@ const largeChange: Scenario = async (db) => {
         }),
         (error) => error === cancellation
     );
-    assert.deepEqual(writes(), { update: 5000 });
+    assert.deepEqual(writes(), { update: 10_000 });
     assert.equal(mergeArmed(db, 'p'), true);
     assert.deepEqual(
         db.all(sql`SELECT value FROM app_state
@@ -237,7 +237,7 @@ const largeChange: Scenario = async (db) => {
     // import, and every one of them is still the row it was.
     assert.deepEqual(await refreshMovies(db, 'p', retitled), {
         success: true,
-        count: 5200,
+        count: 10_200,
     });
     assert.deepEqual(writes(), { update: 200 });
     assert.deepEqual(movieRowIds(db, 'p'), before);

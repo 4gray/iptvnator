@@ -1,6 +1,10 @@
 jest.mock('./playlist.operations', () => ({
     setAppState: jest.fn().mockResolvedValue({ success: true }),
 }));
+const insertRowsMock = jest.fn();
+jest.mock('./xtream-content-rows', () => ({
+    insertXtreamContentRows: (...args: unknown[]) => insertRowsMock(...args),
+}));
 jest.mock('./xtream-catalog-merge-state', () => ({
     armXtreamCatalogMerge: jest.fn(),
     disarmXtreamCatalogMerge: jest.fn(),
@@ -229,13 +233,11 @@ describe('content.operations', () => {
             .mockReturnValueOnce({ from: existingContentFrom })
             .mockReturnValueOnce({ from: categoriesFrom });
 
-        const run = jest.fn();
-        const onConflictDoNothing = jest.fn().mockReturnValue({ run });
-        const values = jest.fn().mockReturnValue({ onConflictDoNothing });
-        const insert = jest.fn().mockReturnValue({ values });
+        insertRowsMock.mockClear();
+        const tx = {};
         const transactionResults: unknown[] = [];
         const transaction = jest.fn((callback: (tx: unknown) => unknown) => {
-            const result = callback({ insert });
+            const result = callback(tx);
             transactionResults.push(result);
 
             if (
@@ -277,7 +279,7 @@ describe('content.operations', () => {
             ''
         );
         expect(transactionResults).toEqual([undefined]);
-        expect(values).toHaveBeenCalledWith([
+        expect(insertRowsMock).toHaveBeenCalledWith(tx, [
             expect.objectContaining({
                 categoryId: 42,
                 title: 'News Live',
@@ -285,7 +287,6 @@ describe('content.operations', () => {
                 type: 'live',
             }),
         ]);
-        expect(run).toHaveBeenCalled();
     });
 
     it('merges the answer into the saved rows when a refresh kept them', async () => {
@@ -360,12 +361,10 @@ describe('content.operations', () => {
             .mockReturnValueOnce({ from: existingContentFrom })
             .mockReturnValueOnce({ from: categoriesFrom });
 
-        const run = jest.fn();
-        const onConflictDoNothing = jest.fn().mockReturnValue({ run });
-        const values = jest.fn().mockReturnValue({ onConflictDoNothing });
-        const insert = jest.fn().mockReturnValue({ values });
+        insertRowsMock.mockClear();
+        const tx = {};
         const transaction = jest.fn((callback: (tx: unknown) => unknown) =>
-            callback({ insert })
+            callback(tx)
         );
         const db = {
             select,
@@ -400,7 +399,7 @@ describe('content.operations', () => {
                 'movie'
             );
 
-            expect(values).toHaveBeenCalledWith([
+            expect(insertRowsMock).toHaveBeenCalledWith(tx, [
                 expect.objectContaining({
                     title: 'Future Movie',
                     added: '',
