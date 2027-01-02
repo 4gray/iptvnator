@@ -784,7 +784,9 @@ Local-only and read-only preferences survive refresh and profile switches.
 The viewer can turn off automatic sync without a connection. A new consent
 generation invalidates pending mode changes and old profile projections.
 Before Default is verified, unrelated settings saves preserve its hidden
-outbox. Selecting a profile never initializes other profiles' storage.
+outbox. After offline startup, a successful catalogue refresh retries failed
+profile discovery before restoring automatic sharing. Selecting a profile
+never initializes other profiles' storage.
 
 ## Shared profile discovery (transport foundation)
 

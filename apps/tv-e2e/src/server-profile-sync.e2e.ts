@@ -102,8 +102,22 @@ test('only the server client offers explicit, revocable profile synchronization'
             history: 'write',
         });
 
-    // A profile may opt out of one domain even with a verified device grant.
     const progress = page.getByRole('combobox', { name: 'Viewing progress' });
+    // An offline startup must hide the grant until fresh profile policy arrives.
+    await page.route(server + '/**', (route) => route.abort('failed'));
+    await page.reload();
+    await openLibrary(page);
+    await expect(progress).toContainText('This TV only');
+    await expect(refresh).toBeEnabled();
+    await page.unroute(server + '/**');
+    const [rechecked] = await Promise.all([
+        page.waitForResponse(server + '/v1/profiles'),
+        refresh.click(),
+    ]);
+    expect(rechecked.ok()).toBeTruthy();
+    await expect(progress).toContainText('Share with server');
+
+    // A profile may opt out of one domain even with a verified device grant.
     await chooseTv(page, 'Viewing progress', 'local');
     await expect
         .poll(() => savedConsent(page))

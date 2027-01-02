@@ -147,6 +147,17 @@ export function useProfileSession(serverClientOwner?: string) {
         view
     );
     useSessionEffects(data, repo);
+    // A successful catalogue refresh after offline startup is an opportunity
+    // to retry discovery, never permission to resume sharing on its own.
+    useEffect(() => {
+        if (
+            serverClientOwner &&
+            listFailed &&
+            data.library?.profileSync?.choice === 'all' &&
+            !repo.current?.isNamedProfile
+        )
+            setRefresh((n) => n + 1);
+    }, [data.library?.lastSync]);
     useProfileDiscovery({
         storageReady,
         library: data.library,
