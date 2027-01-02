@@ -1,5 +1,16 @@
 {
     "words": {
+        "Personal synchronization uses the selected server profile.": "Kişisel eşitleme, seçilen sunucu profilini kullanır.",
+        "Connect to your server and choose how personal viewing data is shared.": "Sunucunuzu bağlayın ve kişisel izleme verilerinin nasıl paylaşılacağını seçin.",
+        "Connect library and sync profiles": "Kitaplığı bağla ve profilleri eşitle",
+        "Pair with phone and sync profiles": "Telefonla eşleştir ve profilleri eşitle",
+        "Apply synchronization to all authorized profiles": "Eşitlemeyi tüm yetkili profillere uygula",
+        "Keep personal data on this TV": "Kişisel verileri bu TV’de tut",
+        "Cloudflare sign-in and sync profiles (QR code)": "Cloudflare oturumu aç ve profilleri eşitle (QR kodu)",
+        "Server profile synchronization": "Sunucu profili eşitlemesi",
+        "Viewing data for this server": "Bu sunucunun izleme verileri",
+        "Sync favorites, viewing progress and history in both directions for each authorized profile when you choose it. Each profile keeps its own data; locked profiles still require their PIN. Existing TV-only data is not uploaded unless you explicitly choose to upload it.": "Seçtiğiniz her yetkili profil için favorileri, izleme ilerlemesini ve geçmişi iki yönlü eşitleyin. Her profil kendi verilerini saklar; kilitli profiller yine PIN gerektirir. Yalnızca TV’de bulunan mevcut veriler, açıkça seçmediğiniz sürece yüklenmez.",
+        "Profile synchronization": "Profil eşitlemesi",
         "Live TV": "Canlı TV",
         "TV": "TV",
         "SERIES": "DİZİ",

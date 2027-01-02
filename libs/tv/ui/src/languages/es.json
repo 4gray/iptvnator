@@ -1,5 +1,16 @@
 {
     "words": {
+        "Personal synchronization uses the selected server profile.": "La sincronización personal utiliza el perfil del servidor seleccionado.",
+        "Connect to your server and choose how personal viewing data is shared.": "Conecta tu servidor y elige cómo compartir tus datos personales de visualización.",
+        "Connect library and sync profiles": "Conectar biblioteca y sincronizar perfiles",
+        "Pair with phone and sync profiles": "Emparejar con el teléfono y sincronizar perfiles",
+        "Apply synchronization to all authorized profiles": "Aplicar la sincronización a todos los perfiles autorizados",
+        "Keep personal data on this TV": "Mantener los datos personales en este televisor",
+        "Cloudflare sign-in and sync profiles (QR code)": "Iniciar sesión en Cloudflare y sincronizar perfiles (código QR)",
+        "Server profile synchronization": "Sincronización de perfiles del servidor",
+        "Viewing data for this server": "Datos de visualización de este servidor",
+        "Sync favorites, viewing progress and history in both directions for each authorized profile when you choose it. Each profile keeps its own data; locked profiles still require their PIN. Existing TV-only data is not uploaded unless you explicitly choose to upload it.": "Sincroniza favoritos, progreso e historial en ambas direcciones para cada perfil autorizado al seleccionarlo. Cada perfil conserva sus propios datos; los perfiles bloqueados siguen requiriendo su PIN. Los datos existentes solo en el televisor no se suben a menos que elijas hacerlo explícitamente.",
+        "Profile synchronization": "Sincronización de perfiles",
         "Live TV": "TV en vivo",
         "TV": "TV",
         "SERIES": "SERIE",
