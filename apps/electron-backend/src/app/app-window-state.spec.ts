@@ -1,6 +1,7 @@
 /**
  * Regression coverage for the WINDOW:STATE_CHANGED pushes that drive the
- * renderer-drawn window controls on Windows/Linux.
+ * renderer-drawn window controls on Windows/Linux and end the player's Fill
+ * window after app-window fullscreen on every platform.
  *
  * The handlers must never re-read window state at event time: on Windows,
  * isFullScreen() can still report true while 'leave-full-screen' fires for
@@ -110,13 +111,22 @@ describe('window state change pushes', () => {
         }
     });
 
-    it('registers no window-state listeners on macOS', () => {
+    it('pushes fullscreen on macOS too, where Fill window follows it', () => {
         setProcessPlatform('darwin');
         const win = createMockStateWindow();
-
         attachWindowStateEvents(win);
 
-        expect(win.on).not.toHaveBeenCalled();
+        fireWindowEvent(win, 'enter-full-screen');
+        expect(win.webContents.send).toHaveBeenLastCalledWith(
+            WINDOW_STATE_CHANGED,
+            { isMaximized: false, isFullScreen: true }
+        );
+
+        fireWindowEvent(win, 'leave-full-screen');
+        expect(win.webContents.send).toHaveBeenLastCalledWith(
+            WINDOW_STATE_CHANGED,
+            { isMaximized: false, isFullScreen: false }
+        );
     });
 
     it('pushes isFullScreen=false on leave-full-screen even while the window still reports fullscreen', () => {

@@ -890,7 +890,8 @@ handlers in `apps/electron-backend/src/app/events/window.events.ts`):
    fullscreen) — so the maximize/restore glyph stays correct for
    externally triggered changes (double-click on a drag region, OS
    snap, F11). The controls hide themselves while the window is
-   fullscreen.
+   fullscreen. It is pushed on macOS too, which has no such controls:
+   the player's Fill window ends when app-window fullscreen does.
 
     Window state is **never re-read at event time**. `attachWindowStateEvents`
     seeds `{ isMaximized, isFullScreen }` once at window creation and each
