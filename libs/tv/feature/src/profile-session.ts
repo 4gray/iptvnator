@@ -47,8 +47,20 @@ function createView(runtime: ProfileRuntime, key: number) {
 
 function useSessionEffects(
     data: UserData,
-    repo: { current?: UserDataRepository }
+    repo: { current?: UserDataRepository },
+    retryFailedDiscovery: boolean,
+    refreshProfiles: () => void
 ) {
+    // A successful catalogue refresh after offline startup is an opportunity
+    // to retry discovery, never permission to resume sharing on its own.
+    useEffect(() => {
+        if (
+            retryFailedDiscovery &&
+            data.library?.profileSync?.choice === 'all' &&
+            !repo.current?.isNamedProfile
+        )
+            refreshProfiles();
+    }, [data.library?.lastSync]);
     useEffect(() => {
         applyTvTheme(data.theme, document.documentElement.style);
     }, [data.theme]);
@@ -146,18 +158,13 @@ export function useProfileSession(serverClientOwner?: string) {
         storage,
         view
     );
-    useSessionEffects(data, repo);
-    // A successful catalogue refresh after offline startup is an opportunity
-    // to retry discovery, never permission to resume sharing on its own.
-    useEffect(() => {
-        if (
-            serverClientOwner &&
-            listFailed &&
-            data.library?.profileSync?.choice === 'all' &&
-            !repo.current?.isNamedProfile
-        )
-            setRefresh((n) => n + 1);
-    }, [data.library?.lastSync]);
+    const refreshProfiles = () => setRefresh((n) => n + 1);
+    useSessionEffects(
+        data,
+        repo,
+        !!serverClientOwner && listFailed,
+        refreshProfiles
+    );
     useProfileDiscovery({
         storageReady,
         library: data.library,
@@ -217,17 +224,17 @@ export function useProfileSession(serverClientOwner?: string) {
             restoreCloudflare(repo.current!, previous, next, signal, () => {
                 setReauthorizationRequired(false);
                 setListError('');
-                setRefresh((n) => n + 1);
+                refreshProfiles();
             }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
         openPicker: () => {
             setPickerOpen(true);
-            setRefresh((n) => n + 1);
+            refreshProfiles();
         },
         closePicker: () => setPickerOpen(false),
-        refreshProfiles: () => setRefresh((n) => n + 1),
+        refreshProfiles,
         select,
     };
 }

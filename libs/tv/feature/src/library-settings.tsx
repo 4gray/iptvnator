@@ -31,8 +31,10 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
 }
 function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
-    const savedUrl = saved?.url ?? '';
-    const savedToken = saved?.token ?? '';
+    const { url: savedUrl, token: savedToken } = saved ?? {
+        url: '',
+        token: '',
+    };
     const [url, setUrl] = useState(savedUrl);
     const [token, setToken] = useState(savedToken);
     const [pairing, setPairing] = useState<{
