@@ -198,6 +198,41 @@ describe('guide reads on a standalone database without the desktop catalogue', (
         }
     );
 
+    it.each(['indexed', 'catalogue', 'scoped'])(
+        'keeps the longest duplicate slot across a shared end handoff (%s)',
+        async (mode) => {
+            sqlite.pragma('query_only = OFF');
+            if (mode === 'indexed')
+                sqlite.exec('CREATE TABLE epg_cache_version(version INTEGER)');
+            sqlite
+                .prepare(
+                    `INSERT INTO epg_programs(channel_id, source_url, title, start, stop, description)
+                    VALUES ('relay', ?, 'News', '2032-01-02T03:00:00Z', '2032-01-02T04:00:00Z', 'Short'),
+                           ('relay', ?, 'Next', '2032-01-02T03:30:00Z', '2032-01-02T04:00:00Z', NULL)`
+                )
+                .run(first, first);
+            sqlite.pragma('query_only = ON');
+
+            const sourceUrls = mode === 'scoped' ? [first, second] : [];
+            const [news] = await queries.getChannelPrograms('relay', {
+                sourceUrls,
+            });
+            expect(news).toMatchObject({
+                title: 'News',
+                stop: '2032-01-02T04:00:00.000Z',
+                desc: null,
+            });
+            for (const nowMs of [now - 1, now]) {
+                const rows = await queries.getCurrentProgramsBatch(
+                    ['relay'],
+                    { sourceUrls, nowMs },
+                    'throw'
+                );
+                expect(rows['relay']).toEqual(news);
+            }
+        }
+    );
+
     it('preserves different starts across guides with the same end', async () => {
         sqlite.pragma('query_only = OFF');
         sqlite

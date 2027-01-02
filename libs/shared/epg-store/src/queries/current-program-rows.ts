@@ -56,13 +56,12 @@ export async function selectCurrentProgramsForChannelIds(
     const startTime = epgSlotInstant(schema.epgPrograms.start);
     const stopTime = epgSlotInstant(schema.epgPrograms.stop);
     const handoff = sharedEndHandoff();
-    const beforeHandoff = sql`coalesce(${handoff} > julianday(${now}), 1)`;
     const nowMs = Date.parse(now);
     const { fromSlackIso, toSlackIso } = epgTimePrefilterBounds(nowMs, nowMs);
     const chunkRows: EpgProgramSelectRow[][] = [];
     for (let offset = 0; offset < channelIds.length; offset += chunkSize) {
         const chunk = channelIds.slice(offset, offset + chunkSize);
-        const select = (ids: string[], filter?: SQL) => {
+        const select = (ids: string[], handoffToRank?: SQL) => {
             const channels = inArray(schema.epgPrograms.channelId, ids);
             const where = withProgramSourceScope(
                 and(
@@ -72,8 +71,7 @@ export async function selectCurrentProgramsForChannelIds(
                         toSlackIso,
                         scoped ? undefined : channels
                     ),
-                    epgStopAboveBound(schema.epgPrograms.stop, fromSlackIso),
-                    indexed ? undefined : isAiringAt(startTime, stopTime, now)
+                    epgStopAboveBound(schema.epgPrograms.stop, fromSlackIso)
                 ) as SQL,
                 sourceUrls,
                 options
@@ -86,44 +84,27 @@ export async function selectCurrentProgramsForChannelIds(
                     nextStart: epgSlotUtc(handoff),
                 })
                 .from(schema.epgPrograms);
-            const rows = indexed
-                ? query.where(rankedCurrentPrograms(where, now, filter))
-                : query
-                      .where(and(where, filter))
-                      .groupBy(schema.epgPrograms.channelId);
-            return rows.limit(ids.length);
+            return query
+                .where(
+                    rankedCurrentPrograms(where, now, indexed, handoffToRank)
+                )
+                .limit(ids.length);
         };
-        // Only overlapping schedules need to exclude a superseded winner
-        // before ranking. Ordinary batches look ahead once per returned row.
-        const superseded: string[] = [];
+        // A shortened winner can lose to another guide's copy even before
+        // the handoff. Only rerank channels whose winning end changed.
+        const shortened: string[] = [];
         const rows = (await select(chunk)).filter((row) => {
-            if (!row.nextStart || row.nextStart > now) return true;
-            superseded.push(row.channelId);
+            if (!row.nextStart) return true;
+            shortened.push(row.channelId);
             return false;
         });
-        if (superseded.length)
-            rows.push(...(await select(superseded, beforeHandoff)));
+        if (shortened.length) rows.push(...(await select(shortened, handoff)));
         for (const row of rows) {
             if (row.nextStart) row.stop = row.nextStart;
         }
         chunkRows.push(rows);
     }
     return chunkRows.flat();
-}
-
-/**
- * Timezone-aware "currently airing at `now`" predicate. EPG start/stop are
- * stored as ISO strings that often carry a UTC offset (e.g. `+03:00`) while
- * `now` is built as UTC (`new Date().toISOString()`, `…Z`). A raw string
- * comparison is lexical and therefore wrong by the offset. Use the same
- * normalized instants as the schedule and preserve inclusive endpoints.
- */
-function isAiringAt(start: SQL, stop: SQL, now: string): SQL {
-    const instant = sql`julianday(${now})`;
-    return and(
-        sql`${instant} BETWEEN ${start} AND ${stop}`,
-        sql`${stop} > ${start}`
-    ) as SQL;
 }
 
 /** Only the next distinct slot can shorten an airing. Keep the ordinary
