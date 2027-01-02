@@ -88,6 +88,9 @@ function remember(
     }
 }
 
+const supportsArtwork = (s: Source) =>
+    s.provider === 'xtream' && s.searchBrowsing === 'server' && !!s.libraryId;
+
 /** App-owned, bounded, memory-only artwork; no personal records are changed. */
 export function useCatalogueArtwork(
     tv: TvModel,
@@ -96,13 +99,7 @@ export function useCatalogueArtwork(
 ) {
     const { data } = tv;
     const enabled = catalogueArtworkEnabled();
-    const sources = data.sources.filter(
-        (s) =>
-            enabled &&
-            s.provider === 'xtream' &&
-            s.searchBrowsing === 'server' &&
-            s.libraryId
-    );
+    const sources = enabled ? data.sources.filter(supportsArtwork) : [];
     const supported = new Map(sources.map((s) => [s.id, s]));
     const scope = artworkScope(tv, sources);
     const owner = tv.viewSignal;

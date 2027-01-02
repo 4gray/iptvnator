@@ -8,6 +8,14 @@ import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 import { aId, bId, server, setup, signal } from './profile-runtime-fixture';
 
+async function wait(check: () => boolean) {
+    for (let n = 0; n < 100 && !check(); n++)
+        await act(async () => {
+            await settle();
+        });
+    assert.ok(check());
+}
+
 test('fresh already-active adult card dismisses immediately without reactivation, network, checkpoint or owner retirement', async (t) => {
     let cleanup: () => void = () => undefined;
     t.after(() => cleanup());
@@ -58,13 +66,6 @@ test('fresh already-active adult card dismisses immediately without reactivation
         storage.close();
         globalThis.fetch = original;
         globalThis.requestAnimationFrame = raf;
-    };
-    const wait = async (check: () => boolean) => {
-        for (let n = 0; n < 100 && !check(); n++)
-            await act(async () => {
-                await settle();
-            });
-        assert.ok(check());
     };
     await act(() => render(h(Session, {}), root));
     await wait(() => !!result.profiles && !result.listing);

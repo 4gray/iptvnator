@@ -111,15 +111,19 @@ export function useResumePreview(
                     !retired.has(source.id) &&
                     (!pages.has(source.id) || !!pages.get(source.id)?.cursor)
             );
-        function publishVisible() {
+        function publishVisible(finished = false) {
             if (!owns()) return;
             const rows = [...visible.values()].filter(
                 (row): row is NonNullable<typeof row> =>
                     !!row && sameActivitySource(current(), row.source)
             );
+            const count = countResumeEntries(rows);
+            // An empty page cannot settle the row while a different source
+            // or a filtered page can still provide the first visible entry.
+            if (!count && !finished) return 0;
             tracePreviewRows(rows);
             latest.current.publish({ started: data, sources: rows });
-            return countResumeEntries(rows);
+            return count;
         }
         async function load(count = initialResumeDemand) {
             if (busy || !owns() || !hasMore()) return;
@@ -143,6 +147,7 @@ export function useResumePreview(
                     if (count >= initialCount + demand || count === received)
                         break;
                 }
+                if (!lastVisibleCount) publishVisible(true);
             } finally {
                 busy = false;
             }

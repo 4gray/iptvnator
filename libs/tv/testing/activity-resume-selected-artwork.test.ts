@@ -17,7 +17,8 @@ import {
     type ActivitySnapshot,
 } from '@iptvnator/tv/data-access';
 import type { ActivityResumePreviewResponse } from '@iptvnator/shared/interfaces/activity-sync';
-import { identity, type UserData } from '@iptvnator/tv/util';
+import { identity, type Source, type UserData } from '@iptvnator/tv/util';
+import { browser } from './dom';
 import {
     source,
     data,
@@ -165,6 +166,87 @@ test('selected Home is exposed only with its first displayed compact snapshot, n
     await flush(() => pending[1](response()));
     assert.equal(root.textContent, 'home:0');
 });
+
+for (const outcome of ['empty first', 'visible first', 'both empty']) {
+    test(`two resume sources keep startup priority until useful or complete: ${outcome}`, async (t) => {
+        browser(t);
+        const root = document.createElement('div');
+        const selected = {
+            ...data,
+            sources: [
+                source,
+                { ...source, id: 'second', libraryId: 'second-source' },
+            ],
+        };
+        const signal = new AbortController().signal;
+        const slowSource =
+            outcome === 'visible first' ? selected.sources[1] : source;
+        let release!: () => void;
+        const delayed = new Promise<void>((resolve) => (release = resolve));
+        const user = {
+            data: selected,
+            repo: { current: { data: selected } },
+            storageReady: true,
+            viewSignal: signal,
+            ownsView: () => true,
+            resumePrefetch: {
+                async take(row: Source) {
+                    if (row === slowSource) await delayed;
+                    return {
+                        etag,
+                        incarnation: 'incarnation',
+                        revision: 'a'.repeat(64),
+                        entries:
+                            row === source && outcome !== 'both empty'
+                                ? [entry()]
+                                : [],
+                    };
+                },
+            },
+        } as unknown as ReturnType<typeof useUserData>;
+        function View() {
+            const snapshot = useActivitySnapshot(user);
+            useResumePreview(
+                user,
+                false,
+                false,
+                undefined,
+                snapshot.replacePreview
+            );
+            const ready = useInitialResumeGate(
+                true,
+                snapshot.previewSettled,
+                signal
+            );
+            return h(
+                'div',
+                null,
+                ready ? String(snapshot.previewResumes.length) : 'waiting'
+            );
+        }
+        try {
+            await act(async () => {
+                render(h(View, {}), root);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+            });
+            assert.equal(
+                root.textContent,
+                outcome === 'visible first' ? '1' : 'waiting'
+            );
+            await act(async () => {
+                release();
+                await new Promise((resolve) => setTimeout(resolve, 0));
+            });
+            assert.equal(
+                root.textContent,
+                outcome === 'both empty' ? '0' : '1'
+            );
+        } finally {
+            render(null, root);
+            release();
+        }
+    });
+}
 
 test('first visible artwork survives cursor and authoritative activity replacement but not source/consent change', () => {
     const selected = { ...data, library: paired, sources: [linked] };
