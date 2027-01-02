@@ -1501,6 +1501,16 @@ so the pin cannot be cleared from focus events alone. Without
 this distinction the fullscreen button kept the controls on screen until a
 click on the viewport took focus away — and that click also paused playback.
 
+On a device whose primary input cannot hover (`(hover: none)`: a TV remote, a
+phone or tablet) keyboard focus never pins the bar. A remote's focus always
+rests on some control, so the pin would never release. Focus and key presses
+reveal the controls and restart the normal hide delay instead, and a key that
+reaches a control of the hidden bar only reveals it: the press is cancelled
+before it can activate the control. The Android player menu button follows the
+same rule through `AndroidPlaybackActions.revealPulse`; an open menu still
+keeps the controls on screen. The media query is read on every event, because
+an Android TV WebView can report a hovering pointer while it starts.
+
 The episode play button also releases focus after a pointer click so Space
 can pause inline playback. Keyboard and remote activations retain focus.
 

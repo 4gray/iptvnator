@@ -31,8 +31,44 @@ export class AndroidPlayerMenuComponent {
 
     onFocusChange(origin: FocusOrigin): void {
         this.focusOrigin = origin;
-        this.actions.engaged.set(origin === 'keyboard' || origin === 'program');
+        const focusPins = origin === 'keyboard' || origin === 'program';
+        if (this.noHover) {
+            // A remote keeps focus on this button the whole session, so never
+            // pin: let the controls auto-hide, and let a keyboard/program focus
+            // land reveal them and re-arm the idle hide instead.
+            this.actions.engaged.set(false);
+            if (focusPins) this.actions.revealPulse.update((n) => n + 1);
+        } else {
+            this.actions.engaged.set(focusPins);
+        }
         this.releasePointerFocus();
+    }
+
+    // A remote press on the menu button reveals the controls and re-arms the
+    // idle hide, matching the control bar. It must not pin, and it clears any
+    // stale `engaged` latched from an early hover-capable reading of matchMedia.
+    // While the controls are hidden the press only brings them back: it must not
+    // also open the menu behind the invisible button.
+    onKeyDown(event: KeyboardEvent): void {
+        if (!this.noHover) return;
+        if (!this.actions.controlsVisible()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+        this.actions.engaged.set(false);
+        this.actions.revealPulse.update((n) => n + 1);
+    }
+
+    /**
+     * Read live, never cached: an Android TV WebView can report a hover-capable
+     * pointer during early init and settle on `hover: none` only afterwards, so
+     * a cached value can stick and pin the controls open on the remote.
+     */
+    private get noHover(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            window.matchMedia?.('(hover: none)').matches === true
+        );
     }
 
     onMenuClosed(): void {
@@ -53,8 +89,9 @@ export class AndroidPlayerMenuComponent {
                 host.closest('app-web-player-view')
                     ?.querySelector('video')
                     ?.focus({ preventScroll: true });
-                host.querySelector<HTMLButtonElement>('[data-tv-player-menu]')
-                    ?.blur();
+                host.querySelector<HTMLButtonElement>(
+                    '[data-tv-player-menu]'
+                )?.blur();
             }
         });
     }
