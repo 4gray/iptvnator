@@ -469,7 +469,8 @@
 
     // The eyebrow repeats what the tab and the page already say; the phone
     // spends that line on the title.
-    .details__kind {
+    .details__kind,
+    .skeleton--kind {
         display: none;
     }
 

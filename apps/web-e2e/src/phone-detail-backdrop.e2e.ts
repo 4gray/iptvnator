@@ -27,6 +27,17 @@ test('@mobile @xtream a phone shows the backdrop above the movie title', async (
     pwaMocks,
 }) => {
     await interceptPwaProviderRequests(page);
+    // Artwork is served locally so the backdrop loads without the network.
+    await page.route(
+        (url) => url.port !== '4200',
+        (route) =>
+            route.request().resourceType() === 'image'
+                ? route.fulfill({
+                      contentType: 'image/svg+xml',
+                      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="100%" height="100%" fill="#345"/></svg>',
+                  })
+                : route.fallback()
+    );
     await page.goto('/');
     await addXtreamPortal(page, 'Synthetic Phone Detail', pwaMocks);
 
@@ -50,6 +61,14 @@ test('@mobile @xtream a phone shows the backdrop above the movie title', async (
     await expect
         .poll(async () => (await top('h1.details__title')).top)
         .toBeGreaterThan((await top(':scope')).top + 150);
+    // The band shows a loaded image, not an empty layer.
+    await expect
+        .poll(() =>
+            hero
+                .locator('img.hero__backdrop-image')
+                .evaluate((image: HTMLImageElement) => image.naturalWidth)
+        )
+        .toBeGreaterThan(0);
     const backdrop = await top('.hero__backdrop');
     const actions = await top('.action-buttons');
     expect(backdrop.bottom).toBeLessThan(actions.top);
