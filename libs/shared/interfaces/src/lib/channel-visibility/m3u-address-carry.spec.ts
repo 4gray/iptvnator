@@ -83,4 +83,49 @@ describe('M3U favorites and history across a refresh', () => {
             carryM3uHistory([entry, portal], m3uAddressCarrier([], [fresh]))
         ).toEqual([{ ...entry, id: fresh.url, url: fresh.url }, portal]);
     });
+
+    it('leaves portal entries, unknown addresses and missing lists alone', () => {
+        const carry = m3uAddressCarrier(
+            [{ name: undefined, url: undefined } as never],
+            [channel('One', 'b'), { name: undefined, url: undefined } as never]
+        );
+        const portal = { id: '7' };
+        const favorites = [portal, 'http://stream.example.test/unknown', ' '];
+
+        expect(carryM3uFavorites(undefined, carry)).toBeUndefined();
+        expect(carryM3uHistory(undefined, carry)).toBeUndefined();
+        expect(carryM3uFavorites(favorites, carry)).toBe(favorites);
+    });
+
+    it('moves history by its guide id and keeps one entry per address', () => {
+        const fresh = channel('One HD', 'b', 'News', 'one.example');
+        const entry = (url: string, title: string) =>
+            ({
+                source: 'm3u',
+                id: 'row-' + title,
+                url,
+                title,
+                tvg_id: 'one.example',
+                category_id: 'live',
+                added_at: '2027-01-01T00:00:00.000Z',
+            }) as PlaylistRecentlyViewedItem;
+        const current = entry(fresh.url, 'One HD');
+        const history = [
+            current,
+            current,
+            entry(channel('One', 'a').url, 'One'),
+            entry(channel('Other', 'a').url, 'Other'),
+        ];
+        history[3] = { ...history[3], tvg_id: undefined } as never;
+        const carry = m3uAddressCarrier([], [fresh]);
+
+        expect(carryM3uHistory(history, carry)).toEqual([current, history[3]]);
+        expect(carryM3uHistory([current, history[3]], carry)).toEqual([
+            current,
+            history[3],
+        ]);
+
+        const moved = carryM3uHistory([history[2], history[3]], carry);
+        expect(moved).toEqual([{ ...history[2], url: fresh.url }, history[3]]);
+    });
 });
