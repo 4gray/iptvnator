@@ -1074,8 +1074,9 @@ never be saved to a favorite or playback checkpoint. Home retains its rails on
 detail return while refreshing the same source. Each ordinary catalogue section
 (movie, series, live) is published as it completes. Only positively classified
 transient transport failures retain a verified warm section under the same
-profile, source and category generation; authorization and identity failures
-clear the affected section instead. Continue watching uses the
+profile, source and category generation. Authorization, identity and invalid
+reply failures clear the affected section, even when the gateway reports a
+malformed reply as HTTP 502. Continue watching uses the
 effective synced position to decide which series need a next episode lookup.
 
 On a server advertising `xtream-catalogue-warm-artwork-v1`, artwork uses
@@ -1100,8 +1101,8 @@ with personal records remain available. Remove the setting to re-enable reads.
 
 For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
-the original provider route, aggregate Home catalogue loading and view-local artwork. Remove the setting and
-reload to re-enable these optimizations.
+the original provider route, aggregate Home catalogue loading and view-local
+artwork. Remove the setting and reload to re-enable these optimizations.
 
 Concurrent native reads can also share outstanding (never completed) public
 instance and exact linked-source preflights when callers opt in. The in-flight

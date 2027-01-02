@@ -156,21 +156,31 @@ for (const rollback of [false, true]) {
             kind,
         });
         let release!: () => void;
-        const held = new Promise<void>((resolve) => {
+        let held = new Promise<void>((resolve) => {
             release = resolve;
         });
         let phase = 0;
+        let generation = 1;
         const provider = {
             current: {
                 ...fixtureClient(() => undefined),
                 serverBrowsing: true as const,
                 catalog: async (kind: Media['kind']) => {
-                    if (phase === 0 && kind === 'series') await held;
-                    if (phase === 1 && kind === 'series')
+                    if ((phase === 1 || phase === 5) && kind === 'series')
                         throw new ProviderRequestError(503);
                     if (phase === 2 && kind === 'series')
                         throw new ProviderRequestError(503, false, false, true);
+                    if (phase === 3 && kind !== 'series')
+                        throw new ProviderRequestError(
+                            502,
+                            true,
+                            false,
+                            false,
+                            kind === 'movie' ? 'INVALID_REPLY' : 'INTERRUPTED'
+                        );
                     const items = [make(kind, `${kind}-${phase}`)];
+                    if ((phase === 0 || phase === 4) && kind === 'series')
+                        await held;
                     return {
                         items,
                         total: items.length,
@@ -186,7 +196,7 @@ for (const rollback of [false, true]) {
             current = useContent(
                 { view, kind: 'movie', page: 0, query: '', category: '' },
                 provider,
-                1,
+                generation,
                 undefined,
                 () => undefined,
                 false,
@@ -232,7 +242,37 @@ for (const rollback of [false, true]) {
             view = 'home';
             await draw();
             assert.deepEqual(ids(), ['live-2', 'movie-2']);
+            view = 'history';
+            await draw();
+            phase = 3;
+            view = 'home';
+            await draw();
+            // Both are 502, but only the interrupted live transfer is transient.
+            assert.deepEqual(
+                ids(),
+                rollback ? ['series-3'] : ['live-2', 'series-3']
+            );
+            // Reconnecting the same source with a new provider generation
+            // must drop both the warm section and its delayed replacement.
+            view = 'history';
+            await draw();
+            phase = 4;
+            held = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            view = 'home';
+            await draw();
+            if (rollback) assert.ok(!ids().includes('movie-4'));
+            else assert.deepEqual(ids(), ['live-2', 'movie-4', 'series-3']);
+            generation++;
+            phase = 5;
+            await draw();
+            assert.deepEqual(ids(), ['live-5', 'movie-5']);
+            release();
+            await draw();
+            assert.deepEqual(ids(), ['live-5', 'movie-5']);
         } finally {
+            release();
             await act(() => render(null, root));
         }
     });

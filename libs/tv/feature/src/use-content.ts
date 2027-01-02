@@ -48,6 +48,19 @@ function finishCatalogueFocus(pending: string, finish: () => void) {
     finish();
 }
 
+function transientHomeFailure(error: unknown) {
+    if (isTransientLibraryError(error)) return true;
+    // The gateway also uses 502 for a complete but malformed JSON response.
+    return (
+        error instanceof ProviderRequestError &&
+        !error.tokenRejected &&
+        !error.missingTarget &&
+        !exceedsSizeLimit(error) &&
+        error.code !== 'INVALID_REPLY' &&
+        [502, 503, 504].includes(error.status)
+    );
+}
+
 async function homeTitles(
     client: ProviderClient,
     signal: AbortSignal,
@@ -65,15 +78,7 @@ async function homeTitles(
             })
             .catch((error) => {
                 failures.push(error);
-                if (
-                    !isTransientLibraryError(error) &&
-                    !(
-                        error instanceof ProviderRequestError &&
-                        !error.tokenRejected &&
-                        [502, 503, 504].includes(error.status)
-                    )
-                )
-                    publish(kind, []);
+                if (!transientHomeFailure(error)) publish(kind, []);
                 return [];
             })
     );

@@ -90,11 +90,17 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     // two simultaneous builds, so Home must queue the third kind.
     let active = 0;
     let peak = 0;
+    let releaseSeries!: () => void;
+    const seriesGate = new Promise<void>((resolve) => {
+        releaseSeries = resolve;
+    });
     const homeRoute = '**/catalog?**';
     await page.route(homeRoute, async (route) => {
         peak = Math.max(peak, ++active);
         try {
             const result = await route.fetch();
+            if (new URL(result.url()).searchParams.get('kind') === 'series')
+                await seriesGate;
             await new Promise((resolve) => setTimeout(resolve, 30));
             await route.fulfill({ response: result });
         } finally {
@@ -109,6 +115,20 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         )
     );
     await nav(page, 'Home');
+    try {
+        // The slow section must not delay the first usable row.
+        await expect(
+            page.getByRole('heading', { name: /Films/ }).last()
+        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: /Series/ })).toHaveCount(
+            0
+        );
+        await page.screenshot({
+            path: testInfo.outputPath('progressive-home.png'),
+        });
+    } finally {
+        releaseSeries();
+    }
     for (const result of await Promise.all(cold)) {
         expect(result.ok()).toBe(true);
         const body = await result.json();
