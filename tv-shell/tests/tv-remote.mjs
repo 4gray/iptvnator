@@ -136,10 +136,22 @@ await key('Enter');
 await page.waitForURL('**/workspace/sources');
 const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
-// Down enters the paste field. Right reaches its action, which has the
+// Up/Down walk the rail itself: past the gap above its footer to Settings and back, never
+// sideways into the page. Right leaves the rail for the page.
+const inRail = () => page.evaluate(() => !!document.activeElement.closest('aside.app-rail'));
+const settingsLink = page.locator('aside.app-rail').getByRole('link', { name: /settings/i });
+for (let i = 0; i < 12 && await inRail() && !(await settingsLink.evaluate((link) => link === document.activeElement)); i++) {
+    await key('ArrowDown');
+}
+await expect(settingsLink).toBeFocused();
+await key('ArrowDown');
+check(await inRail(), 'Down on the last rail shortcut stays in the rail: ' + await focused());
+for (let i = 0; i < 12 && !/Sources/.test(await focused()); i++) await key('ArrowUp');
+await expect(page.getByRole('link', { name: 'Sources', exact: true })).toBeFocused();
+// Right enters the page. Right from the paste field reaches its action, which has the
 // same name as the header button. Down then visits the source types.
 const welcome = page.locator('app-welcome-paste');
-await key('ArrowDown', 3);
+await key('ArrowRight');
 await expect(welcome.getByRole('textbox')).toBeFocused();
 await key('ArrowRight');
 await expect(welcome.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
