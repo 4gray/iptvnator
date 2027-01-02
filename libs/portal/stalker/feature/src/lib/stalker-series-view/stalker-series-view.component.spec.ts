@@ -52,6 +52,27 @@ describe('StalkerSeriesViewComponent', () => {
         fixture?.destroy();
     });
 
+    it('shows the season poster until the entry turns out to hold several seasons', async () => {
+        const item = selectedItem();
+        selectedItem.set({
+            ...item,
+            info: {
+                ...item.info,
+                movie_image: 'season-4.jpg',
+                tmdb_show_poster: 'show.jpg',
+            },
+        });
+        await stabilize();
+        expect(fixture.componentInstance.heroPosterUrl()).toBe('season-4.jpg');
+
+        serialSeasonsResource.update((seasons) => [
+            ...seasons,
+            { ...seasons[0], id: 'season-2', name: 'Season 2' },
+        ]);
+        await stabilize();
+        expect(fixture.componentInstance.heroPosterUrl()).toBe('show.jpg');
+    });
+
     it('renders quick start for regular series and starts the first episode', async () => {
         await stabilize();
         fixture.detectChanges();

@@ -23,6 +23,10 @@ import {
     unifiedTvCast,
 } from './tmdb-credits';
 import { extractYear } from '@iptvnator/shared/interfaces';
+import {
+    pickSeriesPoster,
+    type SeriesPosterChoice,
+} from './tmdb-series-poster';
 import { TmdbDetails, TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
 
 /**
@@ -185,7 +189,9 @@ export function mergeVodInfoWithTmdb(
 
 export function mergeSerieInfoWithTmdb(
     info: XtreamSerieInfo,
-    details: TmdbTvDetails
+    details: TmdbTvDetails,
+    /** Seasons the provider entry holds; several keep the show poster */
+    seasonCount = 1
 ): XtreamSerieInfo {
     const seriesCast = limitCast(unifiedTvCast(details));
     const tmdbCast = enrichedCast(seriesCast);
@@ -199,7 +205,11 @@ export function mergeSerieInfoWithTmdb(
     const tmdbGenres = genreFacets(details);
     const tmdbCountries = countryFacets(details);
     const rating = tmdbRating(details);
-    const poster = tmdbPosterUrl(details.poster_path);
+    const { poster } = pickSeriesPoster(
+        details,
+        info.cover,
+        seasonCount > 1 ? [] : [info.name]
+    );
 
     return {
         ...info,
@@ -213,7 +223,7 @@ export function mergeSerieInfoWithTmdb(
             rating !== null ? Math.round(rating * 5) / 10 : info.rating_5based,
         releaseDate: info.releaseDate || (details.first_air_date ?? ''),
         ...(info.releaseDate ? {} : { tmdb_supplied_release_date: true }),
-        cover: prefer(poster, info.cover),
+        cover: poster,
         backdrop_path: mergedBackdrops(details, info.backdrop_path),
         youtube_trailer: prefer(trailer, info.youtube_trailer),
         tmdb_id: details.id,
@@ -264,7 +274,18 @@ export function mergeStalkerInfoWithTmdb(
     const tmdbGenres = genreFacets(details);
     const tmdbCountries = countryFacets(details);
     const rating = tmdbRating(details);
-    const poster = tmdbPosterUrl(details.poster_path);
+    const { poster, showPoster }: SeriesPosterChoice =
+        mediaType === 'tv'
+            ? pickSeriesPoster(details as TmdbTvDetails, info.movie_image, [
+                  info.name,
+                  info.o_name,
+              ])
+            : {
+                  poster: prefer(
+                      tmdbPosterUrl(details.poster_path),
+                      info.movie_image
+                  ),
+              };
     const backdrop = tmdbBackdropUrl(details.backdrop_path);
     const releaseDate =
         mediaType === 'movie'
@@ -280,7 +301,8 @@ export function mergeStalkerInfoWithTmdb(
         genre: prefer(genre, info.genre),
         releasedate: info.releasedate || (releaseDate ?? ''),
         ...(info.releasedate ? {} : { tmdb_supplied_release_date: true }),
-        movie_image: prefer(poster, info.movie_image),
+        movie_image: poster,
+        ...(showPoster ? { tmdb_show_poster: showPoster } : {}),
         rating_imdb:
             info.rating_imdb || (rating !== null ? String(rating) : ''),
         tmdb_id: details.id,

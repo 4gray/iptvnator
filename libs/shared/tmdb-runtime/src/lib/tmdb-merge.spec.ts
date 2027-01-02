@@ -379,6 +379,25 @@ describe('mergeSerieInfoWithTmdb', () => {
         );
     });
 
+    it('takes the poster of the one season the title names', () => {
+        const details = {
+            ...tmdbTv,
+            seasons: [
+                { season_number: 1, poster_path: '/dark-poster.jpg' },
+                { season_number: 2, poster_path: '/dark-s2.jpg' },
+            ],
+        };
+        const info = { ...providerSerieInfo, name: 'Dark S02' };
+
+        expect(mergeSerieInfoWithTmdb(info, details).cover).toBe(
+            'https://image.tmdb.org/t/p/w500/dark-s2.jpg'
+        );
+        // Several seasons inside outweigh the title
+        expect(mergeSerieInfoWithTmdb(info, details, 2).cover).toBe(
+            'https://image.tmdb.org/t/p/w500/dark-poster.jpg'
+        );
+    });
+
     it('keeps provider values for missing TMDB fields', () => {
         const merged = mergeSerieInfoWithTmdb(providerSerieInfo, {
             id: 70523,

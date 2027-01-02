@@ -8,7 +8,7 @@ import {
     StalkerVodSeriesSeason,
     StalkerVodSource,
 } from './models';
-import { hasSeasonRangeInTitle } from './stalker-season-range.util';
+import { hasSeasonRangeInTitle } from '@iptvnator/shared/interfaces/season-range';
 import {
     isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,

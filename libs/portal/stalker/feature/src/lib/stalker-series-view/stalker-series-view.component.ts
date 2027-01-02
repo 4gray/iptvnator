@@ -790,6 +790,13 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
     );
 
+    /** An entry titled after one season but holding several shows the show poster. */
+    readonly heroPosterUrl = computed(() => {
+        const info = this.displayItem()?.info;
+        const holdsSeveral = Object.keys(this.mappedSeasons()).length > 1;
+        return (holdsSeveral && info?.tmdb_show_poster) || info?.movie_image;
+    });
+
     readonly quickStartAction = computed<StalkerQuickStartButton | null>(() => {
         return getStalkerSeriesQuickStartButton({
             isVodSeries: this.isVodSeries(),

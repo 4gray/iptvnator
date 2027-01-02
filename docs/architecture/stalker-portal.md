@@ -2001,9 +2001,11 @@ embedded episode-list shape and falsy, empty, or missing scalars remain movies.
   is inferred from TMDB. Numeric grouping, episode IDs, commands and activity
   identities retain their historical values for progress/download matching;
   the number is an internal coordinate, not a claimed season.
-- Range matching stays local to the lazy Stalker adapter. The shared numeric
-  season-marker helpers are used by title normalization at startup; placing the
-  range parser there also pulls it into the initial bundle.
+- Range matching lives behind its own subpath,
+  `@iptvnator/shared/interfaces/season-range`, used by the lazy Stalker adapter
+  and the lazy TMDB merge. The shared numeric season-marker helpers are used by
+  title normalization at startup; placing the range parser there or exporting
+  it from the interfaces barrel also pulls it into the initial bundle.
 
 3. VOD with a lazy series marker (`is_series=1` or scalar `series`):
 
