@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "emitDecoratorMetadata": false,
+        "outDir": "../../../dist/out-tsc",
+        "types": ["jest", "node"]
+    },
+    "files": ["src/index.ts"],
+    "include": ["jest.config.ts", "src/**/*.spec.ts"]
+}

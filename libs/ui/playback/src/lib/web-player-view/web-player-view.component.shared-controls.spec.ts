@@ -27,6 +27,7 @@ import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from '.
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
     StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
@@ -90,6 +91,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 set: {
                     imports: [
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
                         StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,

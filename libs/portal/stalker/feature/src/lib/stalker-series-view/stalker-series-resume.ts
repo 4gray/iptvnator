@@ -1,11 +1,15 @@
 import { InjectionToken, Signal, signal, WritableSignal } from '@angular/core';
 import type { SeriesResumeTarget } from '@iptvnator/portal/shared/util';
 import {
+    getVodSeriesSeasonKey,
     getVodSeriesSeasonNumber,
+    normalizeStalkerEntityId,
     type StalkerMappedEpisode,
     type VodSeriesSeasonVm,
 } from '@iptvnator/portal/stalker/data-access';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
+import { toStalkerSeriesId } from './stalker-series-id';
+import type { StalkerSeriesPositionsService } from './stalker-series-positions.service';
 
 /**
  * One-shot "resume this episode" handoff for a Stalker series, the
@@ -20,11 +24,72 @@ export const STALKER_SERIES_RESUME_TARGET = new InjectionToken<
     factory: () => signal(null),
 });
 
+/** A running player also knows the original portal identifiers and offset. */
+export interface StalkerSeriesResumeTarget extends SeriesResumeTarget {
+    miniPlayer?: {
+        playlistId: string;
+        identity: Extract<
+            NonNullable<XtreamSerieEpisode['activityIdentity']>,
+            { provider: 'stalker'; kind: 'episode' }
+        >;
+        positionSeconds: number;
+        request: number;
+    };
+}
+
+/** Only a dashboard handoff needs a persisted numeric position. */
+export function canResumeStalkerSeries(
+    target: StalkerSeriesResumeTarget,
+    playlistId: string,
+    itemId: string | number,
+    positions: Pick<
+        StalkerSeriesPositionsService,
+        'seriesPositionsKey' | 'seriesPositionsLoadedKey'
+    >
+): boolean {
+    if (target.miniPlayer) {
+        const { identity, playlistId: source } = target.miniPlayer;
+        return (
+            source === playlistId &&
+            normalizeStalkerEntityId(itemId) === identity.seriesId
+        );
+    }
+    const seriesId = toStalkerSeriesId(itemId);
+    return (
+        seriesId > 0 &&
+        target.seriesXtreamId === seriesId &&
+        positions.seriesPositionsLoadedKey() ===
+            positions.seriesPositionsKey(playlistId, seriesId)
+    );
+}
+
+/** A pending window checkpoint can be newer than either stored offset. */
+export function stalkerResumeOffset(
+    target: StalkerSeriesResumeTarget,
+    episode: XtreamSerieEpisode,
+    positions: Pick<
+        StalkerSeriesPositionsService,
+        'episodePlaybackPositions' | 'rawSeriesPositions'
+    >
+): number | undefined {
+    return (
+        target.miniPlayer?.positionSeconds ??
+        positions.episodePlaybackPositions().get(Number(episode.id))
+            ?.positionSeconds ??
+        positions
+            .rawSeriesPositions()
+            .find((row) => row.contentXtreamId === target.contentXtreamId)
+            ?.positionSeconds
+    );
+}
+
 /** Identity of one handoff, so a target is consumed at most once per series. */
 export function stalkerSeriesResumeKey(
     playlistId: string,
-    target: SeriesResumeTarget
+    target: StalkerSeriesResumeTarget
 ): string {
+    // A second explicit return can retry a failed playback request.
+    if (target.miniPlayer) return `mini:${target.miniPlayer.request}`;
     return [
         playlistId,
         target.seriesXtreamId,
@@ -38,19 +103,36 @@ export function stalkerSeriesResumeKey(
  * The mapped episode a resume target names, or null while it is not on the
  * page yet (lazy VOD season not hydrated) or does not exist.
  *
- * The exact tracking id wins — for lazy VOD that is the scoped id the
- * position row was saved under — then the pre-scope legacy id, then the
- * season/episode coordinates, which also cover embedded-VOD rows whose
- * tracking id derives from the command string.
+ * Dashboard targets prefer the exact tracking id, then the pre-scope
+ * legacy id, then season/episode coordinates. The latter also cover
+ * embedded VOD rows whose tracking id derives from the command string.
  */
 export function resolveStalkerResumeEpisode(options: {
-    target: SeriesResumeTarget;
+    target: StalkerSeriesResumeTarget;
     episodesBySeason: Readonly<Record<string, readonly XtreamSerieEpisode[]>>;
 }): XtreamSerieEpisode | null {
     const { target } = options;
     const episodes: StalkerMappedEpisode[] = [];
     for (const seasonEpisodes of Object.values(options.episodesBySeason)) {
         episodes.push(...(seasonEpisodes as StalkerMappedEpisode[]));
+    }
+
+    const playing = target.miniPlayer?.identity;
+    if (playing) {
+        // A numeric prefix, a tracking hash or coordinates alone can also
+        // name a sibling episode. The running player has the precise identity.
+        return (
+            episodes.find(
+                ({ activityIdentity: row }) =>
+                    row?.provider === 'stalker' &&
+                    row.kind === 'episode' &&
+                    row.seriesId === playing.seriesId &&
+                    row.mode === playing.mode &&
+                    row.seasonKey === playing.seasonKey &&
+                    row.id === playing.id &&
+                    row.episodeNumber === playing.episodeNumber
+            ) ?? null
+        );
     }
 
     return (
@@ -145,7 +227,7 @@ export class StalkerResumeSeasonHydration {
  * Null once that season is loaded, loading, or unknown.
  */
 export function findStalkerResumeLazySeason(options: {
-    target: SeriesResumeTarget;
+    target: StalkerSeriesResumeTarget;
     seasons: ReadonlyArray<VodSeriesSeasonVm>;
 }): VodSeriesSeasonVm | null {
     const { target, seasons } = options;
@@ -155,8 +237,12 @@ export function findStalkerResumeLazySeason(options: {
                 !season.episodesLoaded &&
                 !season.isLoading &&
                 season.episodes.length === 0 &&
-                getVodSeriesSeasonNumber(season, seasons) ===
-                    target.seasonNumber
+                (target.miniPlayer
+                    ? (season.providerSeasonKey ??
+                          getVodSeriesSeasonKey(season)) ===
+                      target.miniPlayer.identity.seasonKey
+                    : getVodSeriesSeasonNumber(season, seasons) ===
+                      target.seasonNumber)
         ) ?? null
     );
 }

@@ -145,7 +145,13 @@
 
         <div class="fullscreen-channel-panel__body">
             @if (state.mounted() && template(); as template) {
-                <ng-container *ngTemplateOutlet="template; context: context" />
+                <ng-container
+                    *ngTemplateOutlet="
+                        template;
+                        context: context;
+                        injector: peekInjector
+                    "
+                />
             }
         </div>
     </aside>

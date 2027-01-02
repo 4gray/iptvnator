@@ -544,7 +544,7 @@
         "CARD_RAILS": "内容行",
         "CARD_CACHE": "缓存",
         "EPG_SUBTITLE": "节目指南显示与 XMLTV 来源。",
-        "PROXY_SUBTITLE": "通过代理发送播放列表、EPG、门户和内置播放器的流量。mpv、VLC 和 Embedded MPV 目前仍为直接连接。",
+        "PROXY_SUBTITLE": "通过代理发送播放列表、EPG、门户和所有播放器的流量。在 macOS 上，VLC 使用系统代理。",
         "PROXY_CONFIG_ERROR": "无法读取已保存的代理设置，因此网络请求已被阻止。请检查下方设置并重新保存，以修复该文件。",
         "PROXY_BLOCKED": "无法读取已保存的代理设置，因此网络请求已被阻止。",
         "PROXY_OPEN": "打开代理设置",
@@ -568,7 +568,6 @@
         "PROXY_TEST_FAILED": "无法连接：",
         "PROXY_SAVE": "保存",
         "PROXY_SAVE_FAILED": "无法保存代理设置：",
-        "PROXY_SOCKS_AUTH_NOTE": "内置播放器尚不支持带用户名的 SOCKS5。播放列表和 EPG 请求会使用这些凭据。",
         "EPG_ENABLED": "节目指南（EPG）",
         "EPG_ENABLED_DESCRIPTION": "加载并显示所有来源的节目指南。关闭后，也会隐藏通过节目指南浏览往期节目的功能。",
         "EPG_DISABLED_HINT": "所有来源的 EPG 均已关闭。您的设置会保留。",
@@ -692,6 +691,8 @@
         "SHOW_CAPTIONS": "显示字幕",
         "SHOW_DASHBOARD": "显示仪表盘",
         "SHOW_DASHBOARD_DESCRIPTION": "在工作区导航栏中保留仪表盘。禁用后，「源」将成为工作区的首页。",
+        "CHANNEL_FRAME_COVERS": "观看过的频道封面",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "每天保存一次你在内置播放器中观看的直播频道画面。它会显示在仪表板、频道详情中，以及频道启动时。画面仅保存在此设备上，关闭此功能时会被删除。",
         "ADD_EPG_SOURCE": "添加EPG源",
         "CLEAR_EPG_DATA": "清除 EPG 数据",
         "CLEAR_EPG_DIALOG": {
@@ -1078,6 +1079,8 @@
             "DESC_DOWNLOADS": "下载文件夹中的文件。",
             "PART_IMAGE_CACHE": "浏览器缓存",
             "DESC_IMAGE_CACHE": "海报、台标、已编译的代码和图形着色器。需要时会自动重建。",
+            "PART_CHANNEL_FRAMES": "频道画面",
+            "DESC_CHANNEL_FRAMES": "从观看过的频道截取的仪表板封面。需要时会重新截取。",
             "PART_DB_FREE": "数据库中的未使用空间",
             "DESC_DB_FREE": "由之前的更新和删除留下。",
             "ITEM_COUNT": "{{count}} 项",
@@ -1103,6 +1106,8 @@
             "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "SERVER_AUDIO": "在服务器上转换声音",
+            "SERVER_AUDIO_DESCRIPTION": "当浏览器无法解码 Dolby 或 DTS，直播频道没有声音时，播放器会提示开启声音。你的服务器只转换声音，画面保持不变。视频会经过你的服务器。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",
@@ -1140,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
                 "LIBRARY_RUNTIME_HINT": "媒体库读取桌面应用保存的目录。",
                 "LIBRARY_SOURCE": "Xtream 或 Stalker 源",
-                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。"
+                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。",
+                "SERVER_AUDIO": "服务器上的 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 镜像已包含 FFmpeg。在其他服务器上，请安装 FFmpeg 并重启服务器。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1462,7 +1469,11 @@
         "REPORT_PRIVACY": "复制技术信息，不包含流地址、凭据或原始错误消息。",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。嵌入式 MPV 可以播放。",
+            "TRY_BUILT_IN_PLAYER": "未解码到音频。如果此视频应该有声音，网页播放器可能无法播放其音频格式（如 Dolby 或 DTS）。内置播放器可以播放。",
             "TRY_EXTERNAL": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。请尝试 MPV 或 VLC。",
+            "TRY_SERVER_AUDIO": "没有解码到音频。浏览器播放器可能无法播放此频道的音频格式（如 Dolby 或 DTS）。你的服务器可以转换它。",
+            "TURN_ON_SOUND": "开启声音",
+            "SERVER_AUDIO_FAILED": "服务器无法转换声音。",
             "SWITCH_TO_EMBEDDED_MPV": "切换到嵌入式 MPV"
         }
     },
@@ -2109,7 +2120,6 @@
             "PROBE_FAIL": "不可用",
             "PROBE_CHECKING": "检测中",
             "AUTO_FAILOVER": "出错时自动切换",
-            "PLAYING_FROM": "播放来源：",
             "SWITCH_TITLE": "播放源不可用: 正在切换到 {{playlist}}",
             "SWITCH_DETAIL": "从 {{timecode}} 继续播放",
             "SWITCHED_TO": "已切换到 {{playlist}}",
@@ -2131,7 +2141,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "所有语言",
             "LANGUAGE": "语言",
-            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}",
+            "WHERE_TO_WATCH": "观看来源",
+            "NOTHING_KNOWN": "画质和语言未知",
+            "SHOW_MORE": "再显示 {{count}} 个",
+            "SHOW_LESS": "收起"
         },
         "GRID": {
             "LOADING_MORE": "正在加载更多…",
@@ -2151,7 +2165,6 @@
             "EPISODE_NUMBER": "第 {{episode}} 集",
             "RESET_PROGRESS": "重置进度",
             "PLAY_FROM_BEGINNING": "从头播放",
-            "OTHER_SOURCES": "其他来源",
             "OPEN_IN_EXTERNAL_PLAYER": "在外部播放器中打开",
             "SHOW_IN_CATEGORY": "在分类中显示",
             "HIDE_FROM_CONTINUE_WATCHING": "从“继续观看”中隐藏",
@@ -2530,6 +2543,7 @@
             "M3U": "M3U",
             "PROVIDER": "源",
             "TYPE_LIVE": "直播",
+            "FRAME_CAPTURED": "画面 · {{when}}",
             "TYPE_MOVIE": "电影",
             "TYPE_SERIES": "剧集",
             "SEASON_EPISODE_BADGE": "S{{season}}·E{{episode}}",
@@ -2573,6 +2587,7 @@
             "RAIL_RECENT": "最近观看",
             "RAIL_FAVORITES": "收藏",
             "RAIL_DOWNLOADS": "下载",
+            "TAB_BAR_MORE": "更多",
             "EXTERNAL_PLAYBACK_CLOSE": "关闭播放器",
             "EXTERNAL_PLAYBACK_DISMISS": "隐藏",
             "EXTERNAL_PLAYBACK_OPENING": "正在打开播放器…",
@@ -3016,7 +3031,8 @@
         "LOCKED_CATEGORIES_ROW": "已锁定 {{count}} 个",
         "UNLOCK_TO_SHOW": "输入 PIN 码以显示",
         "HEADER_LOCK": "立即锁定（家长控制）",
-        "HEADER_UNLOCK": "输入家长 PIN 码"
+        "HEADER_UNLOCK": "输入家长 PIN 码",
+        "HEADER_UNLOCKED": "已解锁"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "正在 {{player}} 中打开…",
@@ -3247,6 +3263,18 @@
         "PAIR_SCAN": "在“连接”(Connectivity)页面中,点击二维码图标进行扫描。您也可以使用手机摄像头扫描该二维码,并在 IPTVnator 应用中打开链接以申请访问权限。请确保两台设备处于同一网络下。"
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "网络中的服务器",
+        "FIND_HINT": "查找在家庭网络中运行的 IPTVnator 服务器。",
+        "FIND": "在网络中查找",
+        "FINDING": "正在搜索您的网络…",
+        "FOUND_COUNT": "找到的服务器：{{count}}",
+        "FIND_EMPTY": "未找到服务器。请确认服务器正在运行并位于同一网络，或输入其地址。",
+        "FIND_EMPTY_MAC": "如果 macOS 请求访问本地网络，请允许并重新搜索。",
+        "FIND_ADDED": "已添加",
+        "FIND_MOVED": "已保存为 {{address}}，但该地址没有响应。",
+        "FIND_TOKEN": "需要访问令牌。",
+        "FIND_PAIRED_ONLY": "另一台计算机上的 IPTVnator。它仅接受已配对的浏览器和 Android 设备，因此桌面应用无法连接。",
+        "FIND_USE_ADDRESS": "使用此地址",
         "ACTIVE": "使用中",
         "USE_LOCAL": "使用本地媒体库",
         "ADD": "添加服务器",
@@ -3741,6 +3769,9 @@
         "NEW_CATEGORIES_HIDDEN": "新分类保持隐藏",
         "NEW_CATEGORIES_SHOWN": "新分类会显示",
         "HIDE_NEW_CATEGORIES": "隐藏新分类",
+        "HIDE_SEPARATORS": "隐藏分隔条目",
+        "SEPARATORS_HIDDEN": "分隔条目保持隐藏",
+        "SEPARATORS_SHOWN": "分隔条目会显示",
         "HIDE_ALL": "隐藏所有频道",
         "SHOW_ALL": "显示所有频道",
         "HIDE_FOUND": "隐藏找到的频道",
@@ -3829,5 +3860,27 @@
         "COPY_NOT_CHECKED": "无法检查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有源合在一起"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新内容",
+        "CARD_HEADING": "IPTVnator {{version}} 新功能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "下一步",
+        "DONE": "完成",
+        "ALL_CHANGES": "所有更改",
+        "ALSO": "此版本还包括",
+        "FULL_NOTES": "完整发行说明",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "一键跳过片头",
+            "SKIP_INTRO_TEXT": "播放片头时会出现一个按钮。点击它或按 S 键，正片随即开始。",
+            "PASTE_SOURCE_TITLE": "粘贴一次即可添加源",
+            "PASTE_SOURCE_TEXT": "复制服务商发来的整条消息并粘贴，IPTVnator 会自动找出其中的链接、用户名和密码。",
+            "COPIES_TITLE": "查看一部电影的所有副本",
+            "COPIES_TEXT": "电影页面会列出拥有该片的源及其画质，选择一个即可观看。",
+            "THEMES_TITLE": "十六款新配色主题",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin 等，浅色深色都有，可在设置中选择。",
+            "ALSO_PICTURE": "播放器新增亮度、对比度和色彩滑块",
+            "ALSO_LANGUAGE": "播放器会记住您的音频和字幕语言"
+        }
     }
 }

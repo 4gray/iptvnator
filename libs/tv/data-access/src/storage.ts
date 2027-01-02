@@ -1,4 +1,5 @@
 import {
+    tvStorageKey,
     initialData,
     hydrateUserData,
     type UserData,
@@ -23,7 +24,7 @@ import {
     foldJournal,
     journalKey,
 } from './playback-journal';
-const DATABASE = 'iptvnator-tv-user-data';
+const DATABASE = tvStorageKey('iptvnator-tv-user-data');
 const VERSION = 1;
 type Checkpoint = { progress: Progress; fingerprint: string };
 class SaveError extends Error {

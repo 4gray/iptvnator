@@ -5,8 +5,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from './models';
 import { StalkerContentTypes } from './stalker-content-types';
-import { getStalkerRequestErrorStatus } from './stalker-portal-discovery.utils';
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    getStalkerRequestErrorStatus,
+    type StalkerRequestOptions,
+} from '@iptvnator/portal/stalker/client';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { processItemUrls } from './stores/utils/stalker-content-mappers';
 import {

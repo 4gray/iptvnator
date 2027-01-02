@@ -1732,11 +1732,42 @@ jobs:
                   mkdir -p dist/tv-webos-release
                   if [ -n "${NIGHTLY_VERSION}" ]; then
                       [[ "${packages[0]}" == dist/tv-package/com.iptvnator.tv.nightly_*_all.ipk ]]
-                      cp "${packages[0]}" dist/tv-webos-release/
+                      mv "${packages[0]}" dist/tv-webos-release/
                   else
                       VERSION="$(node -p "require('./package.json').version")"
                       cp "${packages[0]}" "dist/tv-webos-release/iptvnator-tv-webos-${VERSION}.ipk"
                   fi
+                  ls -l dist/tv-webos-release
+
+            # The Server Client has a distinct app/service identity and native
+            # database permission. It must not replace the ordinary Nightly.
+            - name: Build and package the Nightly Server Client
+              if: needs.nightly-version.outputs.version != ''
+              env:
+                  TV_NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
+                  TV_NIGHTLY_SERVER_CLIENT: '1'
+                  CI: true
+                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
+              run: pnpm nx run tv:package --skip-nx-cache --output-style=static
+
+            - name: Stage the Nightly Server Client release asset
+              if: needs.nightly-version.outputs.version != ''
+              shell: bash
+              env:
+                  NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  shopt -s nullglob
+                  [[ "${NIGHTLY_VERSION}" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+-nightly\.[0-9]{8}\.([1-9][0-9]{0,8})$ ]]
+                  TV_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+                  packages=(dist/tv-package/*.ipk)
+                  if [ "${#packages[@]}" -ne 1 ] ||
+                      [ "${packages[0]}" != "dist/tv-package/com.iptvnator.tv.nightly.serverclient_${TV_VERSION}_all.ipk" ]; then
+                      echo "::error::Expected exactly one matching Nightly Server Client webOS package."
+                      exit 1
+                  fi
+                  [[ -f "dist/tv-webos-release/com.iptvnator.tv.nightly_${TV_VERSION}_all.ipk" ]]
+                  mv "${packages[0]}" dist/tv-webos-release/
                   ls -l dist/tv-webos-release
 
             - name: Upload webOS package
@@ -2242,9 +2273,13 @@ jobs:
                       exit 0
                   fi
 
-                  ipks=(artifacts/tv-webos-artifacts/com.iptvnator.tv.nightly_*_all.ipk)
-                  if [ "${#ipks[@]}" -ne 1 ]; then
-                      echo "::error::Expected exactly one Nightly webOS package."
+                  [[ "${VERSION}" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+-nightly\.[0-9]{8}\.([1-9][0-9]{0,8})$ ]]
+                  TV_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+                  ipks=(artifacts/tv-webos-artifacts/*.ipk)
+                  if [ "${#ipks[@]}" -ne 2 ] ||
+                      [ ! -f "artifacts/tv-webos-artifacts/com.iptvnator.tv.nightly_${TV_VERSION}_all.ipk" ] ||
+                      [ ! -f "artifacts/tv-webos-artifacts/com.iptvnator.tv.nightly.serverclient_${TV_VERSION}_all.ipk" ]; then
+                      echo "::error::Expected matching, separate Nightly and Nightly Server Client webOS packages."
                       exit 1
                   fi
                   for required in \

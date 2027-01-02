@@ -121,8 +121,13 @@ test('@stalker @electron a recommendation opens in a source that answers', async
         await expect(
             page.getByRole('heading', { name: otherTitle, exact: true })
         ).toBeVisible();
-        await expect(page.locator('body')).toContainText('Nova TV');
-        await expect(page.locator('body')).not.toContainText('Old Portal');
+        const hero = page.locator('app-content-hero');
+        await expect(hero).toContainText('Nova TV');
+        await expect(hero).not.toContainText('Old Portal');
+        // The page still names the other copy, as one that does not answer.
+        await expect(
+            page.locator('[data-test-id="sources-unreachable"] + ul')
+        ).toContainText('Old Portal');
     } finally {
         await closeElectronApp(app);
         await oldPortal.stop().catch(() => undefined);

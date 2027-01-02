@@ -169,9 +169,10 @@ The shell is intentionally split into four persistent regions:
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
        status shortcut sits above it: its dot shows online, offline or
        sign-in needed, and it opens Settings → Server. With household
-       profiles on, a profile switcher button (the active profile's avatar,
-       a `mat-menu` of the others and "Manage profiles") sits between the
-       two; the app provides it through `PROFILE_SWITCHER`, and other hosts
+       profiles on, a profile switcher button (the active profile's avatar;
+       a `mat-menu` with the active profile checked, the others and "Manage
+       profiles") sits between the two. The menu opens beside the rail, or
+       below the phone's top bar, with an arrow to the avatar; the app provides it through `PROFILE_SWITCHER`, and other hosts
        render nothing.
     4. No brand mark: it only repeated the first workspace link (Dashboard,
        or Sources when the dashboard is off).
@@ -517,8 +518,7 @@ switcher. The platform gestures above and browser Back still work there.
    "Back to Downloads" button beside Retry or Remove. It is the error state's
    recovery action, not page chrome; the header shows the same Back.
 2. Back controls internal to a surface, which leave a panel rather than the
-   page: the Embedded MPV dock panel and the alternative-sources panel inside
-   the VOD "…" menu.
+   page: the Embedded MPV dock panel.
 3. The M3U player sidebar's Home button, which renders only outside the
    workspace shell.
 

@@ -1169,6 +1169,14 @@ session. Applying a different source under the same key, including another
 catch-up programme, clears only the VOD handoff position; attempts and the
 temporary player override remain available for the recovery session.
 
+The HTML5 player can receive a native `playing` event before Chromium
+decodes any video (#1959). When a video has dimensions, time is zero and
+the browser reports zero frames, the player keeps the one-time format
+retry available until it sees a frame or progress. A decode error before
+then can still trigger the existing response check, for example when a
+`.htm` URL serves HLS. Audio-only streams and MediaSource playback keep
+their existing start signal.
+
 On a terminal failure, the current binding is accepted only when both its
 generation and inline target still match. The current target becomes attempted,
 the sanitized diagnostic is stored, and recommendations are reranked. The

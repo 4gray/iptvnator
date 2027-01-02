@@ -1,11 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { TvDialog, backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    asName,
+    TvDialog,
+    backspaceEdits,
+    restoreFocus,
+} from '@iptvnator/tv/ui';
 import { isBackKey } from '@iptvnator/tv/util';
 import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import type { ProfileSession } from './profile-session';
 
-export function ProfilePicker({ session }: { session: ProfileSession }) {
+type ProfilePickerProps = { session: ProfileSession; recover?: () => void };
+
+export function ProfilePicker({ session, recover }: ProfilePickerProps) {
     const [choice, setChoice] = useState<ServerProfile>();
     const [pin, setPin] = useState('');
     const [busy, setBusy] = useState(false);
@@ -18,8 +25,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         if (choice && !busy) field.current?.focus();
     }, [choice, busy]);
     useLayoutEffect(() => {
-        if (!choice && !busy && session.profiles && !session.listing)
-            restoreFocus(`profile:${session.profiles.profiles[0]?.id}`);
+        if (!choice && !busy && !session.listing) restorePickerCard(session);
     }, [session.profiles, session.listing, choice, busy]);
     function close() {
         controller.current?.abort();
@@ -39,16 +45,9 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         return () => document.removeEventListener('keydown', back, true);
     });
     async function confirm(profile: ServerProfile, value: string) {
-        if (busy || profile.kids) return;
+        if (controller.current || busy || profile.kids) return;
         const abort = new AbortController();
-        controller.current?.abort();
         controller.current = abort;
-        // Keep an enabled cancellation target focused before disabling the form.
-        document
-            .querySelector<HTMLElement>(
-                '.profile-picker .tv-dialog-header button'
-            )
-            ?.focus();
         setBusy(true);
         setOpening(profile);
         setPin('');
@@ -63,6 +62,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                         : 'Could not open profile. Check the PIN or try again.'
                 );
         } finally {
+            if (controller.current === abort) controller.current = undefined;
             if (!abort.signal.aborted) {
                 setPin('');
                 setBusy(false);
@@ -71,7 +71,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         }
     }
     function choose(profile: ServerProfile) {
-        if (busy || profile.kids) return;
+        if (controller.current || busy || profile.kids) return;
         setError('');
         setPin('');
         if (profile.hasPin) setChoice(profile);
@@ -83,11 +83,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
             close={close}
             className={`profile-picker${busy ? ' profile-picker-busy' : ''}`}
         >
-            {session.listing && (
-                <p class="profile-status" role="status">
-                    Loading profiles…
-                </p>
-            )}
+            {session.listing && <ProfileLoading />}
             {choice ? (
                 <form
                     class="profile-pin-form"
@@ -96,7 +92,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                         void confirm(choice, pin);
                     }}
                 >
-                    <h3 class="profile-pin-name">{choice.name}</h3>
+                    <h3 class="profile-pin-name">{asName(choice.name)}</h3>
                     <label>
                         Profile PIN
                         <input
@@ -109,12 +105,13 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                             onInput={(event) =>
                                 setPin(event.currentTarget.value)
                             }
-                            disabled={busy}
+                            readOnly={busy}
                         />
                     </label>
                     <div class="filters">
                         <button
-                            disabled={busy || !/^[0-9]{4,8}$/.test(pin)}
+                            disabled={!busy && !/^[0-9]{4,8}$/.test(pin)}
+                            aria-disabled={busy || !/^[0-9]{4,8}$/.test(pin)}
                             aria-label="Unlock profile"
                             type="submit"
                         >
@@ -140,6 +137,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                         <ProfileCards
                             profiles={session.profiles.profiles}
                             busy={busy}
+                            opening={opening}
                             choose={choose}
                         />
                     ) : !session.listing ? (
@@ -154,26 +152,53 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                 opening={opening}
                 error={error}
                 session={session}
+                recover={recover}
             />
         </TvDialog>
+    );
+}
+
+function restorePickerCard(session: ProfileSession) {
+    const cardFocused = () =>
+        !!document.activeElement?.closest('.profile-card');
+    const first = session.profiles?.profiles.find((profile) => !profile.kids);
+    if (!first || cardFocused()) return;
+    restoreFocus(
+        `profile:${first.id}`,
+        '',
+        undefined,
+        () =>
+            !!document.querySelector('.profile-picker .profile-card') &&
+            !cardFocused()
+    );
+}
+
+function ProfileLoading() {
+    return (
+        <p class="profile-status" role="status">
+            Loading profiles…
+        </p>
     );
 }
 
 function ProfileCards({
     profiles,
     busy,
+    opening,
     choose,
 }: {
     profiles: ServerProfile[];
     busy: boolean;
+    opening?: ServerProfile;
     choose: (profile: ServerProfile) => void;
 }) {
+    const initial = profiles.find((profile) => !profile.kids);
     return (
         <div class="profile-cards">
-            {profiles.map((profile, index) => (
+            {profiles.map((profile) => (
                 <button
                     key={profile.id}
-                    class="profile-card"
+                    class={`profile-card${opening?.id === profile.id ? ' profile-card-pending' : ''}`}
                     aria-label={
                         profile.name +
                         (profile.kids
@@ -183,9 +208,19 @@ function ProfileCards({
                               : '')
                     }
                     data-focus={`profile:${profile.id}`}
-                    data-dialog-initial={index === 0 ? '' : undefined}
-                    disabled={busy || profile.kids}
-                    onClick={() => choose(profile)}
+                    data-dialog-initial={
+                        profile.id === initial?.id ? '' : undefined
+                    }
+                    disabled={
+                        profile.kids || (busy && opening?.id !== profile.id)
+                    }
+                    aria-disabled={busy || profile.kids}
+                    aria-busy={opening?.id === profile.id || undefined}
+                    onClick={(event) => {
+                        if (busy || profile.kids) return;
+                        event.currentTarget.focus();
+                        choose(profile);
+                    }}
                 >
                     <span
                         class="profile-avatar"
@@ -196,7 +231,7 @@ function ProfileCards({
                     >
                         {profile.emoji || profile.name.slice(0, 1)}
                     </span>
-                    <span class="profile-name">{profile.name}</span>
+                    <span class="profile-name">{asName(profile.name)}</span>
                     {profile.kids || profile.hasPin ? (
                         <span class="profile-hint" aria-hidden="true">
                             {profile.kids ? 'Unavailable' : 'PIN required'}
@@ -213,31 +248,36 @@ function ProfileFeedback({
     opening,
     error,
     session,
+    recover,
 }: {
     busy: boolean;
     opening?: ServerProfile;
     error: string;
     session: ProfileSession;
+    recover?: () => void;
 }) {
     return (
         <>
             {busy && opening && (
                 <div class="profile-opening" role="status" aria-live="polite">
-                    <span
-                        class="profile-opening-avatar"
-                        aria-hidden="true"
-                        style={{ backgroundColor: opening.colour }}
-                    >
-                        {opening.emoji || opening.name.slice(0, 1)}
-                    </span>
-                    <strong>{opening.name}</strong>
-                    <span>Opening profile…</span>
+                    <span>Opening profile: {asName(opening.name)}</span>
                 </div>
             )}
             {(error || session.listError) && (
                 <p class="profile-status" role="alert">
                     {error || session.listError}
                 </p>
+            )}
+            {session.reauthorizationRequired && recover && (
+                <div class="filters profile-retry">
+                    <button
+                        data-focus="profile:reauthorize"
+                        disabled={busy}
+                        onClick={recover}
+                    >
+                        Sign in again
+                    </button>
+                </div>
             )}
             {session.listFailed && (
                 <div class="filters profile-retry">

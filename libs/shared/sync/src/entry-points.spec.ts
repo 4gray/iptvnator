@@ -9,4 +9,14 @@ describe('shared-sync entry points', () => {
             () => new IndexedDbActivityLocalStore('instance-1')
         ).not.toThrow();
     });
+
+    it('validates the optional activity namespace independently of the instance id', () => {
+        const create = (namespace: string) =>
+            new IndexedDbActivityLocalStore('instance-1', { namespace });
+
+        expect(() => create('viewer-1')).not.toThrow();
+        expect(() => create(' viewer-1 ')).toThrow(
+            'Invalid activity identifier'
+        );
+    });
 });

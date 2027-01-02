@@ -39,6 +39,33 @@ describe('createStalkerCatalogFastSync', () => {
         expect(fast.caughtUp).toBe(true);
     });
 
+    it('ends early on a portal that counts titles its list never delivers', () => {
+        // The last pass stored 4,996 of the 5,000 titles the portal counts
+        const state = refresh({ stored: 4_996, total: 5_000 });
+        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+
+        expect(fast.afterPage(14, 11, { total: 5_003 })).toBeUndefined();
+        expect(fast.afterPage(14, 14, { total: 5_003 })).toBeUndefined();
+        expect(fast.afterPage(14, 14, { total: 5_003 })).toBe('stop');
+        expect(fast.caughtUp).toBe(true);
+    });
+
+    it.each([
+        ['a removed title', { stored: 4_996, total: 5_000 }, 4_999],
+        ['a copy far short of its count', { stored: 90, total: 120 }, 120],
+        ['a copy larger than its count', { stored: 100, total: 90 }, 90],
+    ])('reads %s to its end', (_name, overrides, total) => {
+        const fast = createStalkerCatalogFastSync(
+            refresh(overrides),
+            NOW,
+            storage(null)
+        );
+
+        fast.afterPage(14, 14, { total });
+        expect(fast.afterPage(14, 14, { total })).toBeUndefined();
+        expect(fast.caughtUp).toBe(false);
+    });
+
     it('needs the known pages in a row', () => {
         const fast = createStalkerCatalogFastSync(
             refresh(),

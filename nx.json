@@ -15,6 +15,13 @@
             "!{projectRoot}/src/test-setup.[jt]s",
             "!{projectRoot}/test-setup.[jt]s"
         ],
+        "eslintConfig": [
+            "{workspaceRoot}/.eslintrc.json",
+            "{workspaceRoot}/.eslintignore",
+            "{workspaceRoot}/eslint.config.mjs",
+            "{workspaceRoot}/tools/eslint-rules/**/*",
+            "{workspaceRoot}/tools/eslint/**/*"
+        ],
         "sharedGlobals": [
             "{workspaceRoot}/.github/workflows/ci.yml",
             "{workspaceRoot}/.nvmrc",
@@ -40,11 +47,7 @@
             "cache": true,
             "inputs": [
                 "default",
-                "{workspaceRoot}/.eslintrc.json",
-                "{workspaceRoot}/.eslintignore",
-                "{workspaceRoot}/eslint.config.mjs",
-                "{workspaceRoot}/tools/eslint-rules/**/*",
-                "{workspaceRoot}/tools/eslint/**/*"
+                "eslintConfig"
             ]
         },
         "@nx/js:tsc": {
@@ -109,6 +112,8 @@
                         "portal-catalog-feature",
                         "portal-downloads-feature",
                         "portal-shared-util",
+                        "portal-stalker-client",
+                        "portal-xtream-client",
                         "shared-epg",
                         "shared-epg-parser",
                         "shared-host-health",
@@ -127,6 +132,7 @@
                         "workspace-profiles-ui",
                         "workspace-profiles-util",
                         "workspace-release-notes-ui",
+                        "workspace-whats-new-ui",
                         "workspace-settings-feature"
                     ]
                 },
@@ -217,6 +223,7 @@
                 "libs/shared/epg-store/**/*",
                 "libs/shared/marketing-fixtures/**/*",
                 "libs/shared/sync/**/*",
+                "libs/shared/sync-storage/**/*",
                 "libs/ui/remote-control/**/*",
                 "libs/workspace/dashboard/data-access/**/*",
                 "libs/workspace/dashboard/feature/**/*",

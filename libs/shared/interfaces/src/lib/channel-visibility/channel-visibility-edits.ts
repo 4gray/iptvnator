@@ -122,3 +122,9 @@ export function acceptNewCategory(state: State, category: string): State {
               knownCategories: [...state.knownCategories, category],
           };
 }
+
+/** Whether the provider's headings ("### SPORT ###") stay out of the lists. */
+export function hideSeparatorChannels(state: State, hide: boolean): State {
+    const { separators: _previous, ...rest } = state;
+    return hide ? rest : { ...rest, separators: 'shown' };
+}

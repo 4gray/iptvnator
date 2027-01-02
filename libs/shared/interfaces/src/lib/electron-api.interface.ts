@@ -836,6 +836,9 @@ export interface ElectronBridgeApi {
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
+    sourceSyncDiscover?: () => Promise<
+        import('./source-sync.interface').DiscoveredSourceServer[]
+    >;
     sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
@@ -1515,10 +1518,12 @@ export interface ElectronBridgeApi {
         titles: string[],
         options?: CatalogTitleMatchOptions
     ) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
+    /** VOD multi-source: every copy of a movie in the user's sources */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
+        /** Also read the finished local copies of Stalker catalogs. */
+        stalker?: boolean;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

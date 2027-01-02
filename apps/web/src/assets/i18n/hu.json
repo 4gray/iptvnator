@@ -544,7 +544,7 @@
         "CARD_RAILS": "Tartalomsávok",
         "CARD_CACHE": "Gyorsítótár",
         "EPG_SUBTITLE": "Műsorújság megjelenítése és XMLTV-források.",
-        "PROXY_SUBTITLE": "A lejátszási listák, az EPG, a portálok és a beépített lejátszó forgalmát proxyn keresztül küldi. Az mpv, a VLC és az Embedded MPV egyelőre közvetlenül csatlakozik.",
+        "PROXY_SUBTITLE": "Küldje a lejátszási listák, EPG, portálok és az összes lejátszó forgalmát proxyn keresztül. macOS rendszeren a VLC a rendszer proxyját használja.",
         "PROXY_CONFIG_ERROR": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva. A fájl javításához ellenőrizze az alábbi beállításokat, majd mentse őket újra.",
         "PROXY_BLOCKED": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva.",
         "PROXY_OPEN": "Proxybeállítások megnyitása",
@@ -568,7 +568,6 @@
         "PROXY_TEST_FAILED": "Nem sikerült csatlakozni:",
         "PROXY_SAVE": "Mentés",
         "PROXY_SAVE_FAILED": "Nem sikerült menteni a proxybeállításokat:",
-        "PROXY_SOCKS_AUTH_NOTE": "A beépített lejátszó még nem támogatja a felhasználóneves SOCKS5-öt. A lejátszási listák és az EPG kérései ezeket az adatokat használják.",
         "EPG_ENABLED": "Műsorújság (EPG)",
         "EPG_ENABLED_DESCRIPTION": "A műsorújságok betöltése és megjelenítése valamennyi forrásnál. A beállítás kikapcsolásával az archív műsorok sem böngészhetők a műsorújságban.",
         "EPG_DISABLED_HINT": "Az EPG minden forrásnál ki van kapcsolva. A beállítások megmaradnak.",
@@ -692,6 +691,8 @@
         "SHOW_CAPTIONS": "Feliratok megjelenítése",
         "SHOW_DASHBOARD": "Vezérlőpult megjelenítése",
         "SHOW_DASHBOARD_DESCRIPTION": "A Vezérlőpult maradjon elérhető a munkaterület oldalsávjában. Kikapcsolásakor a Források lesz a munkaterület első oldala.",
+        "CHANNEL_FRAME_COVERS": "Borítók a nézett csatornákból",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Naponta egyszer megtart egy képkockát a beépített lejátszóban nézett élő csatornából. Megjelenik az irányítópulton, a csatorna részleteiben és a csatorna indulása közben. A képkockák ezen az eszközön maradnak, és kikapcsoláskor törlődnek.",
         "ADD_EPG_SOURCE": "EPG-forrás hozzáadása",
         "CLEAR_EPG_DATA": "EPG-adatok törlése",
         "CLEAR_EPG_DIALOG": {
@@ -1078,6 +1079,8 @@
             "DESC_DOWNLOADS": "A letöltési mappákban lévő fájlok.",
             "PART_IMAGE_CACHE": "Böngésző-gyorsítótár",
             "DESC_IMAGE_CACHE": "Borítóképek, logók, lefordított szkriptek és grafikus árnyalóprogramok. A gyorsítótár tartalma szükség esetén újraépül.",
+            "PART_CHANNEL_FRAMES": "Csatorna-képkockák",
+            "DESC_CHANNEL_FRAMES": "Az irányítópult nézett csatornákból készült borítói. Szükség esetén újra készülnek.",
             "PART_DB_FREE": "Kihasználatlan hely az adatbázisban",
             "DESC_DB_FREE": "A korábbi frissítések és törlések után visszamaradt, felszabadítható lemezterület.",
             "ITEM_COUNT": "{{count}} elem",
@@ -1103,6 +1106,8 @@
             "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
             "EXPLORE": "Felfedezés",
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
+            "SERVER_AUDIO": "A szerveren átalakított hang",
+            "SERVER_AUDIO_DESCRIPTION": "Ha egy élő csatorna hang nélkül megy, mert a böngésző nem tudja dekódolni a Dolby vagy DTS hangot, a lejátszó felajánlja a hang bekapcsolását. A szervered csak a hangot alakítja át, a képhez nem nyúl. A videó a szervereden halad át.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",
@@ -1140,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal.",
                 "LIBRARY_RUNTIME_HINT": "A Médiatár az asztali alkalmazás által mentett katalógusokat olvassa.",
                 "LIBRARY_SOURCE": "Xtream- vagy Stalker-forrás",
-                "LIBRARY_SOURCE_HINT": "Adjon hozzá egy Xtream-forrást, és hagyja betölteni a filmeket és sorozatokat. Egy Stalker-forrás akkor vesz részt, ha a katalógusa helyben el van mentve (a helyi Stalker-katalógusok kísérlete). Az M3U-források még nem részei a Médiatárnak."
+                "LIBRARY_SOURCE_HINT": "Adjon hozzá egy Xtream-forrást, és hagyja betölteni a filmeket és sorozatokat. Egy Stalker-forrás akkor vesz részt, ha a katalógusa helyben el van mentve (a helyi Stalker-katalógusok kísérlete). Az M3U-források még nem részei a Médiatárnak.",
+                "SERVER_AUDIO": "FFmpeg a szervereden",
+                "SERVER_AUDIO_HINT": "A Docker-kép tartalmazza az FFmpeget. Más szerveren telepítsd az FFmpeget, és indítsd újra a szervert."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
@@ -1462,7 +1469,11 @@
         "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV viszont támogatja ezt a hangformátumot.",
+            "TRY_BUILT_IN_PLAYER": "Nincs dekódolt hang. Ha ennek a videónak lennie kellene hangjának, a webes lejátszó valószínűleg nem tudja lejátszani a hangformátumát (például Dolby vagy DTS). A beépített lejátszó igen.",
             "TRY_EXTERNAL": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
+            "TRY_SERVER_AUDIO": "Nincs dekódolt hang. A böngésző lejátszója valószínűleg nem tudja lejátszani a csatorna hangformátumát (például Dolby vagy DTS). A szervered át tudja alakítani.",
+            "TURN_ON_SOUND": "Hang bekapcsolása",
+            "SERVER_AUDIO_FAILED": "A szerver nem tudta átalakítani a hangot.",
             "SWITCH_TO_EMBEDDED_MPV": "Váltás a beágyazott MPV-re"
         }
     },
@@ -2109,7 +2120,6 @@
             "PROBE_FAIL": "Nem elérhető",
             "PROBE_CHECKING": "Ellenőrzés…",
             "AUTO_FAILOVER": "Automatikus váltás hiba esetén",
-            "PLAYING_FROM": "Lejátszás innen:",
             "SWITCH_TITLE": "A forrás nem érhető el: váltás erre: {{playlist}}",
             "SWITCH_DETAIL": "folytatás innen: {{timecode}}",
             "SWITCHED_TO": "Átváltva erre: {{playlist}}",
@@ -2131,7 +2141,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Minden nyelv",
             "LANGUAGE": "Nyelv",
-            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}",
+            "WHERE_TO_WATCH": "Hol nézhető",
+            "NOTHING_KNOWN": "A minőség és a nyelv ismeretlen",
+            "SHOW_MORE": "Még {{count}} megjelenítése",
+            "SHOW_LESS": "Kevesebb"
         },
         "GRID": {
             "LOADING_MORE": "További elemek betöltése…",
@@ -2151,7 +2165,6 @@
             "EPISODE_NUMBER": "{{episode}}. epizód",
             "RESET_PROGRESS": "Lejátszási előrehaladás visszaállítása",
             "PLAY_FROM_BEGINNING": "Lejátszás az elejétől",
-            "OTHER_SOURCES": "Más források",
             "OPEN_IN_EXTERNAL_PLAYER": "Megnyitás külső lejátszóban",
             "SHOW_IN_CATEGORY": "Megjelenítés a kategóriában",
             "HIDE_FROM_CONTINUE_WATCHING": "Elrejtés a „Megtekintés folytatása” sávból",
@@ -2530,6 +2543,7 @@
             "M3U": "M3U",
             "PROVIDER": "Forrás",
             "TYPE_LIVE": "Élő adás",
+            "FRAME_CAPTURED": "Képkocka · {{when}}",
             "TYPE_MOVIE": "Film",
             "TYPE_SERIES": "Sorozat",
             "SEASON_EPISODE_BADGE": "{{season}}. évad · {{episode}}. rész",
@@ -2573,6 +2587,7 @@
             "RAIL_RECENT": "Legutóbb megtekintett tartalmak",
             "RAIL_FAVORITES": "Kedvencek",
             "RAIL_DOWNLOADS": "Letöltések",
+            "TAB_BAR_MORE": "Továbbiak",
             "EXTERNAL_PLAYBACK_CLOSE": "Lejátszó bezárása",
             "EXTERNAL_PLAYBACK_DISMISS": "Elrejtés",
             "EXTERNAL_PLAYBACK_OPENING": "Lejátszó megnyitása…",
@@ -3016,7 +3031,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} zárolva",
         "UNLOCK_TO_SHOW": "A megjelenítéshez adja meg a PIN-kódot",
         "HEADER_LOCK": "Zárolás most (szülői felügyelet)",
-        "HEADER_UNLOCK": "Szülői PIN-kód megadása"
+        "HEADER_UNLOCK": "Szülői PIN-kód megadása",
+        "HEADER_UNLOCKED": "Feloldva"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Megnyitás ezzel a lejátszóval: {{player}}…",
@@ -3247,6 +3263,18 @@
         "PAIR_SCAN": "A kód beolvasásához koppintson a QR-ikonra a „Kapcsolat” menüpontban. Telefonja kamerájával is beolvashatja a kódot, majd az IPTVnator alkalmazásban megnyithatja a hivatkozást a hozzáférés kérelmezéséhez. Mindkét eszköz ugyanahhoz a hálózathoz csatlakozzon."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Kiszolgálók a hálózatodon",
+        "FIND_HINT": "Keresd meg az otthoni hálózatodon futó IPTVnator-kiszolgálókat.",
+        "FIND": "Keresés a hálózaton",
+        "FINDING": "Keresés a hálózatodon…",
+        "FOUND_COUNT": "Talált kiszolgálók: {{count}}",
+        "FIND_EMPTY": "Nem található kiszolgáló. Ellenőrizd, hogy a kiszolgáló fut-e és ugyanazon a hálózaton van-e, vagy add meg a címét.",
+        "FIND_EMPTY_MAC": "Ha a macOS hozzáférést kér a helyi hálózathoz, engedélyezd, majd keress újra.",
+        "FIND_ADDED": "Már hozzáadva",
+        "FIND_MOVED": "Mentve ezen a címen: {{address}}, de nem válaszol.",
+        "FIND_TOKEN": "Hozzáférési token szükséges.",
+        "FIND_PAIRED_ONLY": "IPTVnator egy másik számítógépen. Csak párosított böngészőket és Android-eszközöket fogad el, ezért az asztali alkalmazás nem tud csatlakozni.",
+        "FIND_USE_ADDRESS": "Cím használata",
         "ACTIVE": "Kiválasztva",
         "USE_LOCAL": "Helyi könyvtár használata",
         "ADD": "Kiszolgáló hozzáadása",
@@ -3741,6 +3769,9 @@
         "NEW_CATEGORIES_HIDDEN": "Az új kategóriák rejtve maradnak",
         "NEW_CATEGORIES_SHOWN": "Az új kategóriák megjelennek",
         "HIDE_NEW_CATEGORIES": "Új kategóriák elrejtése",
+        "HIDE_SEPARATORS": "Elválasztó bejegyzések elrejtése",
+        "SEPARATORS_HIDDEN": "Az elválasztó bejegyzések rejtve maradnak",
+        "SEPARATORS_SHOWN": "Az elválasztó bejegyzések megjelennek",
         "HIDE_ALL": "Minden csatorna elrejtése",
         "SHOW_ALL": "Minden csatorna megjelenítése",
         "HIDE_FOUND": "Találatok elrejtése",
@@ -3829,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Nem sikerült ellenőrizni",
         "SUBTITLES": "Felirat: {{language}}",
         "SWITCHER_NOTE": "Minden forrás együtt"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Újdonságok",
+        "CARD_HEADING": "Az IPTVnator {{version}} újdonságai",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "Következő",
+        "DONE": "Kész",
+        "ALL_CHANGES": "Minden változás",
+        "ALSO": "Szintén ebben a verzióban",
+        "FULL_NOTES": "Teljes kiadási megjegyzések",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Intró átugrása egy kattintással",
+            "SKIP_INTRO_TEXT": "A főcím alatt megjelenik egy gomb. Kattints rá, vagy nyomd meg az S billentyűt, és indul az epizód.",
+            "PASTE_SOURCE_TITLE": "Forrás hozzáadása beillesztéssel",
+            "PASTE_SOURCE_TEXT": "Másold ki a szolgáltató teljes üzenetét, és illeszd be. Az IPTVnator megtalálja benne a linket és a belépést.",
+            "COPIES_TITLE": "Egy film összes példánya",
+            "COPIES_TEXT": "A film oldalán látod, melyik forrásodban van meg és milyen minőségben. Válassz egyet, és nézd.",
+            "THEMES_TITLE": "Tizenhat új színtéma",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin és mások, világosak és sötétek. A Beállításokban választhatsz.",
+            "ALSO_PICTURE": "Fényerő-, kontraszt- és színcsúszkák a lejátszóban",
+            "ALSO_LANGUAGE": "A lejátszó megjegyzi a hang és a felirat nyelvét"
+        }
     }
 }

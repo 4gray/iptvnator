@@ -22,6 +22,7 @@ import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
     StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
@@ -92,6 +93,7 @@ describe('WebPlayerViewComponent playback history', () => {
                 set: {
                     imports: [
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
                         StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,

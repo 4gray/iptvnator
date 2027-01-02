@@ -3,10 +3,12 @@
 <aside
     class="app-rail"
     [class.is-macos]="isMacOS()"
+    [class.app-rail--labelled]="labelled()"
     [attr.aria-label]="'WORKSPACE.SHELL.RAIL_LABEL' | translate"
 >
     <app-workspace-shell-rail-links
         [label]="'WORKSPACE.SHELL.RAIL_MAIN_NAVIGATION' | translate"
+        [labelled]="labelled()"
         [links]="workspaceLinks()"
     />
 
@@ -16,6 +18,7 @@
                 activeClass="is-active"
                 [selectedSection]="selectedSection()"
                 [label]="'WORKSPACE.SHELL.RAIL_SOURCE_SECTIONS' | translate"
+                [labelled]="labelled()"
                 [links]="primaryContextLinks()"
             />
 
@@ -25,6 +28,7 @@
                     activeClass="is-active"
                     [selectedSection]="selectedSection()"
                     [label]="'WORKSPACE.SHELL.RAIL_SOURCE_TOOLS' | translate"
+                    [labelled]="labelled()"
                     [links]="secondaryContextLinks()"
                 />
             }
@@ -79,33 +83,87 @@
             </button>
             <mat-menu
                 #profileMenu="matMenu"
+                class="app-menu--anchored app-menu--beside"
                 xPosition="after"
+                [yPosition]="phoneViewport() ? 'below' : 'above'"
+                [overlapTrigger]="!phoneViewport()"
                 [attr.data-test-id]="'rail-profile-menu'"
             >
-                @for (profile of switcher?.others() ?? []; track profile.id) {
-                    <button
-                        type="button"
-                        mat-menu-item
-                        [attr.data-test-id]="'rail-profile-' + profile.id"
-                        (click)="switcher?.choose(profile.id)"
-                    >
-                        <span
-                            class="rail-profile__avatar rail-profile__avatar--menu"
-                            aria-hidden="true"
-                            [style.background-color]="profile.colour"
-                            [style.color]="profile.textColour"
-                            >{{ profile.glyph }}</span
+                <div
+                    role="group"
+                    [attr.aria-label]="'PROFILES.PICKER.TITLE' | translate"
+                >
+                    <div class="app-menu__title" aria-hidden="true">
+                        {{ 'PROFILES.PICKER.TITLE' | translate }}
+                    </div>
+                    <div class="app-menu__list" role="none">
+                        <button
+                            type="button"
+                            mat-menu-item
+                            role="menuitemradio"
+                            aria-checked="true"
+                            data-test-id="rail-profile-current"
                         >
-                        <span>{{ profile.name }}</span>
-                    </button>
-                }
+                            <span
+                                class="rail-profile__avatar rail-profile__avatar--menu"
+                                aria-hidden="true"
+                                [style.background-color]="current.colour"
+                                [style.color]="current.textColour"
+                                >{{ current.glyph }}</span
+                            >
+                            <span class="rail-profile__name">{{
+                                current.name
+                            }}</span>
+                            @if (current.kids) {
+                                <span class="rail-profile__kids">{{
+                                    'SETTINGS.PROFILES.KIDS' | translate
+                                }}</span>
+                            }
+                            <!-- In a span: Material moves a direct icon ahead of the label. -->
+                            <span class="rail-profile__check"
+                                ><mat-icon aria-hidden="true"
+                                    >check</mat-icon
+                                ></span
+                            >
+                        </button>
+                        @for (
+                            profile of switcher?.others() ?? [];
+                            track profile.id
+                        ) {
+                            <button
+                                type="button"
+                                mat-menu-item
+                                role="menuitemradio"
+                                aria-checked="false"
+                                [attr.data-test-id]="
+                                    'rail-profile-' + profile.id
+                                "
+                                (click)="switcher?.choose(profile.id)"
+                            >
+                                <span
+                                    class="rail-profile__avatar rail-profile__avatar--menu"
+                                    aria-hidden="true"
+                                    [style.background-color]="profile.colour"
+                                    [style.color]="profile.textColour"
+                                    >{{ profile.glyph }}</span
+                                >
+                                <span class="rail-profile__name">{{
+                                    profile.name
+                                }}</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <mat-divider />
                 <button
                     type="button"
                     mat-menu-item
                     data-test-id="rail-profile-manage"
                     (click)="switcher?.manage()"
                 >
-                    <mat-icon aria-hidden="true">manage_accounts</mat-icon>
+                    <mat-icon class="rail-profile__manage" aria-hidden="true"
+                        >manage_accounts</mat-icon
+                    >
                     <span>{{ 'PROFILES.SWITCHER.MANAGE' | translate }}</span>
                 </button>
             </mat-menu>
@@ -114,11 +172,18 @@
             class="rail-shortcut nav-item"
             routerLink="/workspace/settings"
             [class.is-active]="isSettingsRoute()"
+            [class.rail-shortcut--labelled]="labelled()"
             [matTooltip]="'WORKSPACE.SHELL.RAIL_SETTINGS' | translate"
             [matTooltipPosition]="'right'"
+            [matTooltipDisabled]="labelled()"
             [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
         >
             <mat-icon aria-hidden="true">settings</mat-icon>
+            @if (labelled()) {
+                <span class="rail-link-label" aria-hidden="true">{{
+                    'WORKSPACE.SHELL.RAIL_SETTINGS' | translate
+                }}</span>
+            }
         </a>
     </div>
 </aside>

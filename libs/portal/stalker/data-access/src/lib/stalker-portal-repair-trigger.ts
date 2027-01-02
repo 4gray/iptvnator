@@ -6,7 +6,7 @@ import {
     getStalkerRequestErrorStatus,
     isStalkerAuthFailureMessage,
     isStalkerAuthFailureResponse,
-} from './stalker-portal-discovery.utils';
+} from '@iptvnator/portal/stalker/client';
 
 /** Only failures that can prove a wrong endpoint or mode trigger discovery. */
 export function shouldAttemptStalkerPortalRepair(

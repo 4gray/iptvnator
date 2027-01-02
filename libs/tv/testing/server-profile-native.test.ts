@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { ServerLibrary } from '@iptvnator/tv/data-access';
 import { url, id, instance, adult, list, info } from './server-profile-fixture';
 
-for (const changed of [false, true]) {
-    test(`native profile activation fences revision without duplicate identity requests (changed=${changed})`, async () => {
+for (const scenario of ['unchanged', 'changed', 'refused'] as const) {
+    const changed = scenario === 'changed';
+    test(`native profile activation fences revision without duplicate identity requests (changed=${scenario})`, async () => {
         const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
         const paths: string[] = [];
         let reads = 0;
@@ -25,7 +26,7 @@ for (const changed of [false, true]) {
                         this.onservicecallback?.(
                             JSON.stringify({
                                 returnValue: true,
-                                status: 200,
+                                status: scenario === 'refused' ? 401 : 200,
                                 body: JSON.stringify(value),
                             })
                         ),
@@ -47,7 +48,15 @@ for (const changed of [false, true]) {
         });
         try {
             const client = new ServerLibrary(url, 'synthetic-token', instance);
-            if (changed)
+            if (scenario === 'refused')
+                await assert.rejects(
+                    client.selectProfile(
+                        id,
+                        '1234',
+                        new AbortController().signal
+                    )
+                );
+            else if (changed)
                 await assert.rejects(
                     client.selectProfile(
                         id,
@@ -65,12 +74,16 @@ for (const changed of [false, true]) {
                     ),
                     adult
                 );
-            assert.deepEqual(paths, [
-                '/v1/instance',
-                '/v1/profiles',
-                `/v1/profiles/${id}/unlock`,
-                '/v1/profiles',
-            ]);
+            assert.deepEqual(
+                paths,
+                scenario === 'refused'
+                    ? ['/v1/profiles']
+                    : [
+                          '/v1/profiles',
+                          `/v1/profiles/${id}/unlock`,
+                          '/v1/profiles',
+                      ]
+            );
         } finally {
             if (original) Object.defineProperty(globalThis, 'window', original);
             else Reflect.deleteProperty(globalThis, 'window');

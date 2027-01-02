@@ -17,6 +17,7 @@ import {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import type { PendingExternalLaunch } from './stalker-vod-detail-actions';
+import type { StalkerVodSourcesHost } from './stalker-vod-sources/stalker-vod-sources.service';
 
 interface StalkerVodPlaybackControllerConfig {
     inlinePlayback: WritableSignal<ResolvedPortalPlayback | null>;
@@ -28,6 +29,8 @@ interface StalkerVodPlaybackControllerConfig {
     logger: Logger;
     playbackErrorLogMessage: string;
     playbackOwnerKey?: () => string;
+    /** False for the position of a copy in another source, which has its own row. */
+    tracksPosition?: (position: PlaybackPositionData) => boolean;
 }
 
 export class StalkerVodPlaybackController {
@@ -64,7 +67,11 @@ export class StalkerVodPlaybackController {
                     playlistId,
                     position
                 ),
-            onSaved: (position) => config.selectedVodPosition.set(position),
+            onSaved: (position) => {
+                if (config.tracksPosition?.(position) !== false) {
+                    config.selectedVodPosition.set(position);
+                }
+            },
             // A held position flushed after the page moved on must not
             // become the next movie's resume point.
             ownerKey: () => config.playbackOwnerKey?.() ?? null,
@@ -88,6 +95,20 @@ export class StalkerVodPlaybackController {
             rebase: () => {
                 requestId = this.playbackRequestId;
             },
+        };
+    }
+
+    /** How copies of the movie in other sources use this player. */
+    sourcesHost(): Omit<StalkerVodSourcesHost, 'item' | 'playlist'> {
+        return {
+            inlinePlayback: this.config.inlinePlayback,
+            position: this.config.selectedVodPosition,
+            beginStart: () => this.beginPendingStart(),
+            mount: (playback) => {
+                this.positionWriter.reset();
+                this.config.inlinePlayback.set(playback);
+            },
+            closeInlinePlayer: () => this.closeInlinePlayer(),
         };
     }
 

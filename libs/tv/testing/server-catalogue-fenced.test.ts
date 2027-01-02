@@ -86,21 +86,24 @@ test('current native catalogue fence reuses verified source revision across boun
     );
     const signal = new AbortController().signal;
     try {
-        const result = await provider.catalog(
-            'movie',
-            '',
-            0,
-            '',
-            signal,
-            'recent'
-        );
-        assert.equal(result.items.length, 40);
-        assert.equal(calls.length, 3);
-        assert.equal(calls[2].requireCatalogueFence, true);
-        await provider.catalog('live', '', 1, '', signal, 'recent');
+        const results = await Promise.all([
+            provider.catalog('movie', '', 0, '', signal, 'recent'),
+            provider.catalog('live', '', 0, '', signal, 'recent'),
+        ]);
+        assert.ok(results.every((result) => result.items.length === 40));
         assert.equal(calls.length, 4);
-        assert.equal(calls[3].ifMatch, '"generation-1"');
+        assert.equal(calls[2].requireCatalogueFence, true);
         assert.equal(calls[3].requireCatalogueFence, true);
+        assert.equal(calls.filter((c) => c.path === '/v1/instance').length, 1);
+        assert.equal(
+            calls.filter((c) => c.path === '/v1/playlists/stored-source')
+                .length,
+            1
+        );
+        await provider.catalog('live', '', 1, '', signal, 'recent');
+        assert.equal(calls.length, 5);
+        assert.equal(calls[4].ifMatch, '"generation-1"');
+        assert.equal(calls[4].requireCatalogueFence, true);
         refusal = true;
         await assert.rejects(
             provider.catalog('movie', '', 0, '', signal, 'recent')

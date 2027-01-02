@@ -1,0 +1,12 @@
+:host {
+    color: var(--app-body-color);
+}
+
+strong {
+    color: var(--app-heading-color);
+    font-weight: 600;
+}
+
+.facts__separator {
+    margin: 0 var(--app-space-1);
+}

@@ -224,3 +224,10 @@
     font-size: var(--app-text-sm);
     opacity: 0.7;
 }
+
+// A touch screen has no key to press.
+@media (pointer: coarse) {
+    .palette-search__kbd {
+        display: none;
+    }
+}

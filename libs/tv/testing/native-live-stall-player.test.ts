@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { NativePlayer } from '@iptvnator/tv/data-access';
+import { TvHlsSession } from '@iptvnator/tv/data-access/tv-hls-session';
 import type { Media } from '@iptvnator/tv/util';
 
 const hls = 'https://fixture.invalid/live.m3u8',
@@ -21,6 +22,83 @@ const playback = {
         { format: 'ts' as const, url: ts },
     ],
 };
+
+test('early HLS retry keeps native video until the decoder is usable and the same request is still empty', async (t) => {
+    const dom = new JSDOM('<video></video>', { pretendToBeVisual: true });
+    const prior = {
+        window: globalThis.window,
+        document: globalThis.document,
+        MediaSource: globalThis.MediaSource,
+    };
+    Object.assign(globalThis, {
+        window: dom.window,
+        document: dom.window.document,
+        MediaSource: { isTypeSupported: () => true },
+    });
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const video = dom.window.document.querySelector('video')!;
+    let picture = false;
+    Object.defineProperties(video, {
+        load: { value: () => undefined },
+        pause: { value: () => undefined },
+        play: { value: async () => undefined },
+        readyState: { get: () => (picture ? 2 : 0) },
+    });
+    let finish!: (supported: boolean) => void;
+    const check = t.mock.method(
+        TvHlsSession.prototype,
+        'canStart',
+        () =>
+            new Promise<boolean>((resolve) => {
+                finish = resolve;
+            })
+    );
+    const attach = t.mock.method(
+        TvHlsSession.prototype,
+        'start',
+        async () => 'started' as const
+    );
+    const player = new NativePlayer(
+        video,
+        async () => undefined,
+        assert.fail,
+        () => undefined
+    );
+    const tick = () => {
+        for (let second = 0; second < 10; second++) t.mock.timers.tick(1000);
+    };
+    try {
+        await player.play(item, { url: hls }, 0);
+        tick();
+        assert.equal(check.mock.callCount(), 0, 'unadvertised playlist');
+        for (const action of [
+            'unsupported',
+            'late picture',
+            'pause',
+            'retry',
+        ]) {
+            picture = false;
+            await player.play(item, playback, 0);
+            tick();
+            assert.equal(video.querySelector('source')?.src, hls);
+            if (action === 'pause') player.pause();
+            if (action === 'late picture') picture = true;
+            finish(action !== 'unsupported');
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            if (action !== 'retry') {
+                assert.equal(video.querySelector('source')?.src, hls);
+                assert.equal(attach.mock.callCount(), 0);
+            }
+        }
+        assert.equal(check.mock.callCount(), 4);
+        assert.equal(attach.mock.callCount(), 1);
+        assert.equal(attach.mock.calls[0].arguments[1], hls);
+    } finally {
+        player.dispose();
+        dom.window.close();
+        Object.assign(globalThis, prior);
+    }
+});
 
 test('confirmed audio clock with frozen first picture retries the advertised alternate once; late decoder failure does not loop', async (t) => {
     const dom = new JSDOM('<video></video>', { pretendToBeVisual: true });

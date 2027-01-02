@@ -18,7 +18,7 @@ const SECTIONS: VodMoreMenuSection[] = [
         labelKey: 'GROUP_A',
         items: [
             { id: 'copy', labelKey: 'COPY', testId: 'menu-copy' },
-            { id: 'sources', labelKey: 'SOURCES', kind: 'sources', hint: 2 },
+            { id: 'category', labelKey: 'CATEGORY', hint: 2 },
         ],
     },
     {
@@ -52,9 +52,8 @@ describe('VodMoreMenuComponent', () => {
         translate.setTranslation('en', {
             GROUP_A: 'Watching',
             COPY: 'Copy stream URL',
-            SOURCES: 'Other sources',
+            CATEGORY: 'Show in category',
             RESET: 'Reset progress',
-            BACK: 'Back',
         });
         translate.use('en');
         overlay = TestBed.inject(OverlayContainer).getContainerElement();
@@ -87,7 +86,7 @@ describe('VodMoreMenuComponent', () => {
         expect(trigger().getAttribute('aria-expanded')).toBe('true');
         expect(overlay.querySelector('[role="menu"]')).toBeTruthy();
         expect(overlay.textContent).toContain('Watching');
-        expect(overlay.textContent).toContain('Other sources');
+        expect(overlay.textContent).toContain('Show in category');
         expect(
             overlay.querySelector('.more-menu__hint')?.textContent?.trim()
         ).toBe('2');
@@ -229,26 +228,6 @@ describe('VodMoreMenuComponent', () => {
         );
         fixture.detectChanges();
         expect(fixture.componentInstance.isOpen()).toBe(false);
-    });
-
-    it('switches to the sources panel, moves focus into it, and back', async () => {
-        fixture.componentRef.setInput('sources', []);
-        trigger().click();
-        fixture.detectChanges();
-        rows()
-            .find((row) => row.textContent?.includes('Other sources'))!
-            .click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.view()).toBe('sources');
-        expect(overlay.querySelector('app-vod-sources-menu')).toBeTruthy();
-        // The focused row is gone; keyboard focus lands on the panel's first control.
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(document.activeElement).toBe(
-            overlay.querySelector('.more-menu__back')
-        );
-        overlay.querySelector<HTMLButtonElement>('.more-menu__back')!.click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.view()).toBe('menu');
     });
 
     it('disables the trigger when there are no rows', () => {

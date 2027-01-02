@@ -227,15 +227,19 @@ test('@ui @collections all content filters and actions fit localized narrow pane
                 await expectCollectionFits(page);
                 if (width <= 640) {
                     const tab = page.locator('app-unified-live-tab');
-                    await expect(tab).toHaveCSS('flex-direction', 'column');
+                    // The player sits above the channel list on a phone.
+                    await expect(tab).toHaveCSS(
+                        'flex-direction',
+                        'column-reverse'
+                    );
                     const rail = await tab.locator('.sidebar').boundingBox();
                     const player = await tab
                         .locator('.content-container')
                         .boundingBox();
                     expect(rail).not.toBeNull();
                     expect(player).not.toBeNull();
-                    expect(player!.y).toBeGreaterThanOrEqual(
-                        rail!.y + rail!.height - 1
+                    expect(rail!.y).toBeGreaterThanOrEqual(
+                        player!.y + player!.height - 1
                     );
                 }
                 await page.screenshot({

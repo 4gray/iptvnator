@@ -830,7 +830,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
     it('still offers provider playback for a downloaded movie with no alternatives', async () => {
         // The primary button plays the local file once downloaded, and the
-        // sources chip only appears when another playlist carries the film —
+        // list of copies only appears when the film has several of them,
         // so without this control a single-playlist library loses every way
         // to stream the provider's copy.
         selectedItem.set(sparseItem());
@@ -843,8 +843,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         fixture.detectChanges();
 
         const host = fixture.nativeElement as HTMLElement;
-        expect(fixture.componentInstance.multiSource.hasAlternatives()).toBe(
-            false
+        expect(fixture.componentInstance.multiSource.alternatives()).toEqual(
+            []
         );
         const providerButton = host.querySelector<HTMLButtonElement>(
             '[data-testid="vod-play-provider"]'

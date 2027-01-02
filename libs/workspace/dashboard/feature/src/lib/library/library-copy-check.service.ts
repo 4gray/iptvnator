@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import {
+    probePlayback,
     SecondStreamVodService,
     VodSourceProbeCacheService,
     VodSourceResolverService,
@@ -39,9 +40,11 @@ const UNKNOWN: LibraryCopyCheck = {
 };
 
 function libraryCopyId(kind: LibraryKind, copy: LibraryCopy): string {
-    // The film page's id of an Xtream copy: both share the kept verdicts.
-    if (!copy.stalker && kind === 'movie') {
-        return `${copy.playlistId}:xtream:${copy.xtreamId}`;
+    // The film page's id of a copy: both share the kept verdicts.
+    if (kind === 'movie') {
+        return copy.stalker
+            ? `${copy.playlistId}:stalker:${copy.stalker.providerId}`
+            : `${copy.playlistId}:xtream:${copy.xtreamId}`;
     }
     return copy.stalker
         ? `${copy.playlistId}:stalker:${copy.stalker.section}:${copy.stalker.providerId}`
@@ -111,17 +114,7 @@ export class LibraryCopyCheckService {
         );
         if (!resolved || signal.aborted) return UNKNOWN;
         const { playback, quality } = resolved;
-        const headers = playback.headers ?? {};
-        let probe = await this.probes.probe(playback.streamUrl, 'HEAD', {
-            userAgent: playback.userAgent ?? headers['User-Agent'],
-            referer: playback.referer ?? headers['Referer'],
-            origin: playback.origin ?? headers['Origin'],
-        });
-        // The probe cannot send a portal's cookie or token, playback does.
-        const refused = probe.httpStatus === 401 || probe.httpStatus === 403;
-        if (refused && (headers['Cookie'] || headers['Authorization'])) {
-            probe = { status: 'unknown' };
-        }
+        const probe = await probePlayback(this.probes, playback);
         const id = libraryCopyId(kind, copy);
         this.verdicts.store(id, probe);
         if (quality) this.qualities.set(id, quality);

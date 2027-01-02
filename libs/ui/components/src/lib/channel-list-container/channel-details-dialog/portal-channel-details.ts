@@ -10,6 +10,8 @@ export interface PortalChannelFields {
     readonly streamUrl?: string;
     readonly shownStreamUrl?: string;
     readonly archiveDays?: number;
+    /** The source, for the channel's kept frame (Labs). */
+    readonly playlistId?: string;
 }
 
 /** An Xtream or Stalker channel in the shape the details dialog reads. */
@@ -34,6 +36,7 @@ export function toPortalChannelDetails(
         portalChannel,
         archiveDays: fields.archiveDays,
         shownStreamUrl: fields.shownStreamUrl,
+        playlistId: fields.playlistId,
     };
 }
 

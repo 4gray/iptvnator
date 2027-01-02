@@ -1,6 +1,12 @@
 import { useRef, useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
-import { ResumeCard, TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    ResumeCard,
+    TvDialog,
+    restoreFocus,
+    tvDisplayTitle,
+    asName,
+} from '@iptvnator/tv/ui';
 import {
     mediaTitle,
     watchLabel,
@@ -12,6 +18,13 @@ import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
 import { WatchedButton } from './watched-button';
 
+export interface ViewingCardActions {
+    play: (item: Media, origin?: NavigationOrigin) => void;
+    open: (item: Media, origin?: NavigationOrigin) => void;
+    leave: () => void;
+    pendingItemId?: string;
+}
+
 /** One cover owns the focus origin for all of its menu actions. */
 export function ViewingCard({
     tv,
@@ -19,19 +32,17 @@ export function ViewingCard({
     actions,
     date,
     poster,
+    onArtworkFailure,
     historyOnly = false,
     serverHistory = false,
     focusKey = progress.item.id,
 }: {
     tv: TvModel;
     progress: Progress;
-    actions: {
-        play: (item: Media, origin?: NavigationOrigin) => void;
-        open: (item: Media, origin?: NavigationOrigin) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     date?: number;
     poster?: string;
+    onArtworkFailure?: (src: string) => void;
     historyOnly?: boolean;
     serverHistory?: boolean;
     focusKey?: string;
@@ -57,7 +68,8 @@ export function ViewingCard({
                     historyOnly ? 'Recently viewed on server' : undefined
                 }
                 focusKey={focusKey}
-                sourceName={source?.name ?? 'Source unavailable'}
+                sourceName={asName(source?.name) ?? 'Source unavailable'}
+                onArtworkFailure={onArtworkFailure}
                 poster={
                     poster ??
                     storedMediaPoster(item, source, [
@@ -66,6 +78,7 @@ export function ViewingCard({
                     ])
                 }
                 open={() => {
+                    if (actions.pendingItemId === item.id) return;
                     actions.leave();
                     origin.current = navigationOrigin(focusKey);
                     setMenu(true);
@@ -73,7 +86,7 @@ export function ViewingCard({
             />
             {menu ? (
                 <TvDialog
-                    title={mediaTitle(item)}
+                    title={tvDisplayTitle(mediaTitle(item))}
                     close={close}
                     className="tv-card-menu"
                 >
@@ -104,7 +117,7 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
-                        {serverHistory ? (
+                        {serverHistory && !item.activityPreviewKey ? (
                             <button
                                 onClick={() => {
                                     close();
@@ -115,6 +128,7 @@ export function ViewingCard({
                             </button>
                         ) : null}
                         {!historyOnly &&
+                        !item.activityPreviewKey &&
                         (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
                                 tv={tv}
@@ -191,8 +205,9 @@ function RemoveServerHistory({
     return (
         <TvDialog title="Remove from server history?" close={cancel}>
             <p>
-                Remove {mediaTitle(item)} from this profile's server history?
-                This TV's local history and viewing progress remain.
+                Remove {tvDisplayTitle(mediaTitle(item))} from this profile's
+                server history? This TV's local history and viewing progress
+                remain.
             </p>
             <div class="tv-card-options">
                 <button data-dialog-initial onClick={cancel}>

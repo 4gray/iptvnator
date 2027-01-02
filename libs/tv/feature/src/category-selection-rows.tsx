@@ -1,3 +1,4 @@
+import { asName } from '@iptvnator/tv/ui';
 import type { Category } from '@iptvnator/tv/util';
 
 export function CategoryRows({
@@ -15,7 +16,11 @@ export function CategoryRows({
     disabled: boolean;
 }) {
     return (
-        <div>
+        <div
+            class="category-editor-rows"
+            role="region"
+            aria-label="Category choices"
+        >
             {rows.map((row) => (
                 <div class="category-choice-row" key={row.id}>
                     <button
@@ -33,7 +38,7 @@ export function CategoryRows({
                                 draft.effective(row.id) ? 'true' : 'false'
                             }
                         />
-                        <span class="category-name">{row.name}</span>
+                        <span class="category-name">{asName(row.name)}</span>
                     </button>
                     {!shared && (
                         <button

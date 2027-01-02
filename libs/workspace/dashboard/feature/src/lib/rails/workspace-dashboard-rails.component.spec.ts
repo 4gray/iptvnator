@@ -956,8 +956,10 @@ describe('Recent rail availability projection', () => {
                 WorkspaceDashboardRailsComponent.prototype
             ) as {
                 data: object;
+                channelFrame: () => null;
                 toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             };
+            component.channelFrame = () => null;
             component.data = {
                 getPlaybackPositionForItem: () => null,
                 getRecentItemLink: () => null,
@@ -1019,6 +1021,7 @@ describe('Recently watched live TV removal', () => {
             notifications: { error: jest.Mock };
             router: { navigate: jest.Mock };
             translate: { instant: (key: string) => string };
+            channelFrame: () => null;
             toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             onRecentLiveActionSelected: (selection: {
                 card: DashboardRailCard;
@@ -1037,6 +1040,7 @@ describe('Recently watched live TV removal', () => {
         component.notifications = { error: jest.fn() };
         component.router = { navigate: jest.fn().mockResolvedValue(true) };
         component.translate = { instant: (key: string) => key };
+        component.channelFrame = () => null;
         return { component, remove, toggle };
     };
 

@@ -2,9 +2,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     inject,
     input,
+    signal,
 } from '@angular/core';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -19,11 +22,17 @@ import {
     type ServerConnectionState,
     ServerStorageStatusService,
 } from '@iptvnator/services';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
+import { touchRailLabels } from '../workspace-shell-rail-links/rail-labels';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 
 @Component({
     selector: 'app-workspace-shell-rail',
     imports: [
+        MatDivider,
         MatIcon,
         MatMenu,
         MatMenuItem,
@@ -56,6 +65,26 @@ export class WorkspaceShellRailComponent {
     readonly serverLabelKey = computed(
         () => SERVER_LABEL_KEYS[this.serverState()]
     );
+    /** Touch tablets: names under the icons, in place of hover tooltips. */
+    protected readonly labelled = touchRailLabels();
+    private readonly phoneQuery = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+    /**
+     * On a phone the rail is a top bar, so the profile menu drops below it;
+     * beside the desktop rail it opens to the side of the avatar.
+     */
+    protected readonly phoneViewport = signal(
+        this.phoneQuery?.matches ?? false
+    );
+
+    constructor() {
+        const query = this.phoneQuery;
+        if (!query) return;
+        const onChange = () => this.phoneViewport.set(query.matches);
+        query.addEventListener('change', onChange);
+        inject(DestroyRef).onDestroy(() =>
+            query.removeEventListener('change', onChange)
+        );
+    }
 }
 
 const SERVER_ICONS: Record<ServerConnectionState, string> = {

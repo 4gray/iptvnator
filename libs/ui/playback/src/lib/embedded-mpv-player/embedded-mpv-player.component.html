@@ -32,6 +32,7 @@
             <canvas
                 class="embedded-mpv-player__frame-canvas"
                 data-embedded-mpv-frame
+                [attr.data-playing]="isPlaying() ? '' : null"
             ></canvas>
         }
         @if (isErrored() || isReconnecting() || isLiveEnded()) {

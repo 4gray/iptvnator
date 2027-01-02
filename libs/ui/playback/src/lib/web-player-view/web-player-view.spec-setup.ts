@@ -9,6 +9,7 @@ import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import type { Provider, Type } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    StubChannelFramePosterComponent,
     StubArtPlayerComponent,
     StubEmbeddedMpvPlayerComponent,
     StubSecondStreamComponent,
@@ -31,6 +32,7 @@ export async function configureWebPlayerViewTest(
             set: {
                 imports: [
                     StubArtPlayerComponent,
+                    StubChannelFramePosterComponent,
                     StubEmbeddedMpvPlayerComponent,
                     StubSecondStreamComponent,
                     StubFullscreenChannelPanelComponent,

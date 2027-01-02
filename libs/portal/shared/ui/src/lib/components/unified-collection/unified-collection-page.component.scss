@@ -41,7 +41,8 @@
 .collection-header {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr) auto;
+    // The toggles never give way: a long title is cut before they wrap.
+    grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr) auto;
     grid-template-areas: 'title actions filters more';
     align-items: center;
     gap: var(--app-space-2) var(--app-space-3);
@@ -181,7 +182,6 @@
 .collection-header-toggles {
     grid-area: filters;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--app-space-2);
@@ -224,41 +224,81 @@
     }
 }
 
-@mixin compact-collection-header {
+// One row at every desktop window size, in two steps. First the source switch
+// drops to its icons (the names stay for screen readers and the tooltip); on
+// phone-wide panes the toggles then take a row of their own.
+@mixin icon-scope-toggle {
+    .scope-toggle span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+@mixin stacked-collection-header {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
         'title actions more'
         'filters filters filters';
+
+    .collection-header-toggles {
+        flex-wrap: wrap;
+    }
 }
 
 @container collection-page (max-width: 800px) {
     .collection-header {
-        @include compact-collection-header;
-    }
-
-    .collection-header-toggles {
-        justify-content: flex-start;
+        @include icon-scope-toggle;
     }
 }
 
-// Choose compact mode before the folders rail can narrow the pane to 800px.
-// Only Favorites needs this width, so it stays out of the shared scale
-// (and out of the startup bundle's matchMedia table).
-$favorites-compact-width: 1200px;
+// Recently viewed has a fourth tab, Watched.
+@container collection-page (max-width: 960px) {
+    .collection-header--watched {
+        @include icon-scope-toggle;
+    }
+}
 
-@media (max-width: $favorites-compact-width) {
+@container collection-page (max-width: 600px) {
+    .collection-header:not(.collection-header--favorites) {
+        @include stacked-collection-header;
+
+        .collection-header-toggles {
+            justify-content: flex-start;
+        }
+    }
+}
+
+// Global Favorites steps by the window, not the pane: the folders rail shows
+// on Live TV only and can be resized, and the tabs must not move when it
+// opens or closes. Only Favorites needs these widths, so they stay out of the
+// shared scale (and out of the startup bundle's matchMedia table).
+// Above this, the widest folders rail still leaves the pane over 800px.
+$favorites-icon-scope-width: 1200px;
+// One below the desktop window's minimum width.
+$favorites-rail-stacked-width: 899px;
+
+@media (max-width: $favorites-icon-scope-width) {
     .collection-header--favorites {
-        @include compact-collection-header;
+        @include icon-scope-toggle;
     }
 }
 
-@include bp.width-above(phone) {
-    .collection-header--favorites .collection-header-toggles {
-        justify-content: flex-end;
+@media (max-width: $favorites-rail-stacked-width) {
+    .collection-header--rail {
+        @include stacked-collection-header;
+    }
+}
 
-        @include bp.width-below(desktop) {
-            flex-direction: column;
-            align-items: flex-end;
+@include bp.width-below(phone) {
+    .collection-header--favorites {
+        @include stacked-collection-header;
+
+        .collection-header-toggles {
+            justify-content: flex-start;
         }
     }
 }

@@ -62,7 +62,7 @@ build_abi() (
         --libdir="$libs" --incdir="$PWD/include" --enable-shared --disable-static --disable-autodetect --disable-symver \
         --disable-programs --disable-doc --disable-everything --disable-x86asm \
         --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-postproc \
-        --enable-decoder=ac3,mp3
+        --enable-decoder=ac3,eac3,dca,mp3
     make -j "$jobs"
     make install-libs install-headers
 

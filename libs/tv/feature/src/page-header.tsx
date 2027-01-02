@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvSelect } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { FavoriteSources, favoritesFor } from './favorites';
 import { useCatalogSync } from './use-catalog-sync';
@@ -57,9 +57,7 @@ export function PageHeader({
                     {title ? <h1>{title}</h1> : null}
                     {count !== undefined ? (
                         <span class="catalog-count">
-                            {count}{' '}
-                            {tv.route.kind === 'live' ? 'channel' : 'title'}
-                            {count === 1 ? '' : 's'}
+                            {`${count} ${tv.route.kind === 'live' ? 'channel' : 'title'}${count === 1 ? '' : 's'}`}
                         </span>
                     ) : null}
                 </div>
@@ -93,7 +91,7 @@ export function PageHeader({
                     placeholder="No source connected"
                     options={tv.data.sources.map((s) => ({
                         value: s.id,
-                        label: `${s.name} · ${s.provider.toUpperCase()}`,
+                        label: `${asName(s.name)} · ${s.provider.toUpperCase()}`,
                     }))}
                     onChange={(value) => {
                         void tv.switchSource(value);

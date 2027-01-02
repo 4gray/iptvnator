@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
 import {
+    ACTIVITY_RESUME_PREVIEW_MAX_LIMIT,
     parseActivityAddress,
     parseActivityOperation,
 } from '@iptvnator/shared/interfaces/activity-sync';
@@ -48,6 +49,74 @@ export function createActivityRouter(storage: ServerStorage): Router {
                 scopeQuery(storage, req)
             )
         );
+    });
+    router.get('/activity/sources/:id/resume-preview', (req, res) => {
+        const { scope: requestedScope, limit, cursor } = req.query;
+        if (
+            typeof requestedScope !== 'string' ||
+            typeof limit !== 'string' ||
+            !/^[1-9][0-9]?$/.test(limit) ||
+            Number(limit) > ACTIVITY_RESUME_PREVIEW_MAX_LIMIT ||
+            (cursor !== undefined &&
+                (typeof cursor !== 'string' ||
+                    cursor.length > 512 ||
+                    !/^[A-Za-z0-9_-]+$/.test(cursor))) ||
+            Object.keys(req.query).some(
+                (key) => !['scope', 'limit', 'cursor'].includes(key)
+            )
+        ) {
+            throw new StorageRequestError(
+                400,
+                'invalid_resume_preview',
+                'Invalid resume preview request.'
+            );
+        }
+        const scope = scopeQuery(storage, req);
+        const sourceEtag = req.get('if-match');
+        if (
+            !sourceEtag ||
+            sourceEtag !== storage.revisions.etag(req.params.id)
+        ) {
+            throw new StorageRequestError(
+                412,
+                'catalogue_source_changed',
+                'Source changed. Refresh and retry.'
+            );
+        }
+        // Only a verified source may initialize an activity incarnation.
+        const context = service.context(req.params.id);
+        try {
+            res.json(
+                service.states.resumePreview(
+                    storage.database.instanceId,
+                    context,
+                    sourceEtag,
+                    scope,
+                    Number(limit),
+                    cursor as string | undefined
+                )
+            );
+        } catch (error) {
+            if (
+                error instanceof Error &&
+                error.message === 'Stale resume cursor'
+            )
+                throw new StorageRequestError(
+                    409,
+                    'resume_preview_changed',
+                    'Resume preview changed. Refresh and retry.'
+                );
+            if (
+                error instanceof Error &&
+                error.message === 'Invalid resume cursor'
+            )
+                throw new StorageRequestError(
+                    400,
+                    'invalid_cursor',
+                    'Invalid resume cursor.'
+                );
+            throw error;
+        }
     });
     router.use('/activity', express.json({ limit: 64 * 1024 }));
     router.post('/activity/read', (req, res) => {

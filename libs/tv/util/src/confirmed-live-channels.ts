@@ -1,4 +1,4 @@
-import type { Media, Source } from './index';
+import type { Media, Source } from './models';
 import { availableChannel } from './recent-channels';
 
 /** Connection identity stays in memory and must never be logged or persisted. */

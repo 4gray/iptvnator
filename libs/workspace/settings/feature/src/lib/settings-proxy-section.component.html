@@ -139,18 +139,6 @@
                     </div>
                 </div>
 
-                @if (socksAuthWarning()) {
-                    <div
-                        class="settings-callout settings-callout--info proxy-note"
-                        data-test-id="proxy-socks-note"
-                    >
-                        <mat-icon>info</mat-icon>
-                        <div>
-                            {{ 'SETTINGS.PROXY_SOCKS_AUTH_NOTE' | translate }}
-                        </div>
-                    </div>
-                }
-
                 <div class="setting-item" data-setting-id="proxy-bypass">
                     <div class="setting-item__meta">
                         <div class="setting-item__title">

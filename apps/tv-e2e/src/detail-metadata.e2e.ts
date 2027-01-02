@@ -84,6 +84,17 @@ async function setup(page: Page) {
     );
 }
 
+async function afterFocusFrame(page: Page) {
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve())
+                )
+            )
+    );
+}
+
 async function enable(page: Page) {
     await nav(page, 'Settings');
     await page
@@ -225,7 +236,24 @@ for (const kind of ['movie', 'series'] as const) {
         await expect(page.locator('.person-page h1')).toHaveText(
             'Fixture Actor'
         );
+        if (kind === 'series') {
+            // Return cached credits before the provider supplies the play action.
+            await page.route('**/xtream?**', async (route) => {
+                const url = new URL(route.request().url());
+                if (url.searchParams.get('action') === 'get_series_info') {
+                    await people.nth(1).waitFor();
+                    await afterFocusFrame(page);
+                }
+                await route.fallback();
+            });
+        }
         await page.keyboard.press('Escape');
+        if (kind === 'series') {
+            await expect(
+                page.locator('[data-focus="detail-play"]')
+            ).toBeVisible();
+            await afterFocusFrame(page);
+        }
         await expect(people.nth(1)).toBeFocused();
         for (let index = 1; index < 9; index++)
             await page.keyboard.press('ArrowRight');

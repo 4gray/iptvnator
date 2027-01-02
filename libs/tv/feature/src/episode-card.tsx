@@ -1,3 +1,4 @@
+import { tvDisplayTitle } from '@iptvnator/tv/ui';
 import {
     progressLabel,
     watchPercent,
@@ -25,7 +26,7 @@ export function EpisodeCard({
             data-focus={e.id}
             data-episode-index={index}
             class={`episode ${e.episodeStill ? 'with-still' : ''} ${state}`}
-            aria-label={`Episode ${e.episode ?? 1}: ${e.title}${
+            aria-label={`Episode ${e.episode ?? 1}: ${tvDisplayTitle(e.title)}${
                 !progress || state === 'unwatched'
                     ? ''
                     : ` · ${progressLabel(progress)}`
@@ -68,7 +69,7 @@ export function EpisodeCard({
             </span>
             <span class="episode-title">
                 <span class="episode-index">{e.episode ?? 1} · </span>
-                <strong>{e.title}</strong>
+                <strong>{tvDisplayTitle(e.title)}</strong>
             </span>
             <span class="episode-meta">
                 {!progress || state === 'unwatched'

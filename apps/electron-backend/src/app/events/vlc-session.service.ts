@@ -11,8 +11,6 @@ import {
     store,
 } from '../services/store.service';
 import {
-    buildExternalPlayerSpawnSpec,
-    buildPlayerArgsWithCustomArguments,
     getDefaultVlcPath,
     isRunningInFlatpak,
     normalizeCustomPlayerPath,
@@ -49,10 +47,9 @@ export {
     parseVlcRcNumericResponse,
     parseVlcRcPlaybackState,
 } from './vlc-rc';
-import {
-    VlcReusableProcess,
-    VlcReuseAttemptState,
-} from './vlc-reusable-process';
+import { buildVlcSpawnSpec } from './vlc-proxy';
+import { VlcReusableProcess } from './vlc-reusable-process';
+import type { VlcReuseAttemptState } from './vlc-reuse-types';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('VLC');
@@ -456,12 +453,10 @@ export async function openVlcPlayer({
                     }
                     return;
                 }
-                const spawnSpec = buildExternalPlayerSpawnSpec(
+                const spawnSpec = buildVlcSpawnSpec(
                     vlcLaunchContext,
-                    buildPlayerArgsWithCustomArguments(
-                        customVlcArguments,
-                        playerArgs
-                    )
+                    customVlcArguments,
+                    playerArgs
                 );
                 const trackProcess =
                     reuseInstance && (guideLaunch || (!isRetry && !!rcPort));
@@ -470,7 +465,8 @@ export async function openVlcPlayer({
                     spawnSpec.args,
                     trackProcess,
                     isRetry ? undefined : privateEndpoint,
-                    guideLaunch ? 'ignore' : undefined
+                    guideLaunch ? 'ignore' : undefined,
+                    spawnSpec.env
                 );
                 getPlaybackRcPort = () =>
                     !isRetry &&

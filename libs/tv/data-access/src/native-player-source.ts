@@ -62,9 +62,11 @@ export function clearNativeSource(video: HTMLVideoElement) {
 export class LiveFormatSwitch {
     private variants: LivePlaybackVariant[] = [];
     private tried = false;
+    switching = false;
     reset(variants: LivePlaybackVariant[] = []) {
         this.variants = variants;
         this.tried = false;
+        this.switching = false;
     }
     choices(current?: string) {
         return this.variants.map(({ format, url }) => ({
@@ -73,26 +75,35 @@ export class LiveFormatSwitch {
         }));
     }
     select(format: LivePlaybackVariant['format'], current?: string) {
+        if (this.switching) return undefined;
         const variant = this.variants.find(
             (v) => v.format === format && v.url !== current
         );
-        if (variant) this.tried = true;
+        if (variant) {
+            this.tried = true;
+            this.switching = true;
+        }
         return variant;
     }
     alternative(current?: string) {
-        return !this.tried
+        return !this.tried && !this.switching
             ? this.variants.find((v) => v.url !== current)
             : undefined;
     }
+    finish() {
+        this.switching = false;
+    }
 }
 
-export function nativeSourcePlaying(video: HTMLVideoElement) {
+export function nativeSourceMatches(video: HTMLVideoElement) {
     const source = video.getAttribute('src')
         ? video.src
         : video.querySelector('source')?.src;
+    return !!source && video.currentSrc === source;
+}
+export function nativeSourcePlaying(video: HTMLVideoElement) {
     return (
-        !!source &&
-        video.currentSrc === source &&
+        nativeSourceMatches(video) &&
         video.readyState >= 2 &&
         !video.paused &&
         !video.ended
@@ -116,4 +127,9 @@ export function nativeSeekable(video: HTMLVideoElement, target: number) {
         Number.isFinite(video.duration) &&
         video.duration > 0
     );
+}
+export function nativeStartupFailure(reason: string, resuming: boolean) {
+    return resuming
+        ? 'Playback could not resume.'
+        : `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`;
 }

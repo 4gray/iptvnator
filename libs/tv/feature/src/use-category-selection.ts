@@ -20,8 +20,12 @@ import type {
 
 import { useSelectionRefresh } from './use-category-selection-refresh';
 
-type Section = CategorySelectionSnapshot['address']['section'];
-type Snapshots = Partial<Record<Section, CategorySelectionSnapshot>>;
+import {
+    readSelections,
+    sections,
+    type Section,
+    type Snapshots,
+} from './category-selection-read';
 type State = {
     key: string;
     status: 'loading' | 'legacy' | 'ready' | 'stale' | 'blocked';
@@ -29,9 +33,6 @@ type State = {
     requiresSelection?: boolean;
     error?: string;
 };
-const sections = (source: Source): Section[] =>
-    source.provider === 'm3u' ? ['live'] : ['live', 'movie', 'series'];
-
 function compile(
     snapshot: CategorySelectionSnapshot,
     onConflict: (fence: string) => void
@@ -67,7 +68,6 @@ function projections(
     }
     return result;
 }
-
 export function useCategorySelection(
     source: Source | undefined,
     library: LibrarySettings | undefined,
@@ -86,6 +86,7 @@ export function useCategorySelection(
     });
     const [revision, setRevision] = useState(0);
     const [saving, setSaving] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const request = useRef<AbortController>();
     const saveRequest = useRef<AbortController>();
     const current = useRef({ key, state, owns, playing });
@@ -97,33 +98,29 @@ export function useCategorySelection(
             library!.instanceId,
             library!.access
         );
-    const reload = () => setRevision((value) => value + 1);
+    const reload = () => {
+        setRefreshing(true);
+        setRevision((value) => value + 1);
+    };
     const onConflict = useSelectionConflict(key, owns, () => {
         setState((old) =>
             old.key === key ? { ...old, status: 'blocked' } : old
         );
         reload();
     });
-    useEffect(() => {
-        if (!linked || !source || !library) return;
-        const controller = new AbortController();
-        request.current = controller;
-        const owned = () =>
-            !controller.signal.aborted &&
-            current.current.key === key &&
-            current.current.owns();
-        void refreshSelections(
-            client(),
-            source,
-            scope,
-            controller.signal,
-            stateForKey(current.current.state, key),
-            (next) => {
-                if (owned()) setState(next);
-            }
-        );
-        return () => controller.abort();
-    }, [key, revision, source?.m3uItems, linked]);
+    useSelectionRead({
+        linked,
+        source,
+        library,
+        scope,
+        key,
+        revision,
+        request,
+        current,
+        client,
+        setState,
+        setRefreshing,
+    });
     useSelectionRefresh(
         key,
         linked,
@@ -152,6 +149,7 @@ export function useCategorySelection(
             !snapshot ||
             !owns() ||
             status !== 'ready' ||
+            refreshing ||
             saveRequest.current ||
             (!changes.length && defaultEnabled === undefined)
         )
@@ -201,6 +199,7 @@ export function useCategorySelection(
         error: shown.error,
         snapshots: shown.snapshots,
         saving,
+        refreshing,
         save,
         reload,
         scope,
@@ -214,6 +213,65 @@ export function useCategorySelection(
         sectionOf: (kind: Kind): Section =>
             source?.provider === 'm3u' || kind === 'episode' ? 'live' : kind,
     };
+}
+function useSelectionRead({
+    linked,
+    source,
+    library,
+    scope,
+    key,
+    revision,
+    request,
+    current,
+    client,
+    setState,
+    setRefreshing,
+}: {
+    linked: boolean;
+    source?: Source;
+    library?: LibrarySettings;
+    scope: PersonalScope;
+    key: string;
+    revision: number;
+    request: { current?: AbortController };
+    current: {
+        current: {
+            key: string;
+            state: State;
+            owns: () => boolean;
+            playing: boolean;
+        };
+    };
+    client: () => CategorySelectionLibrary;
+    setState: (value: State | ((old: State) => State)) => void;
+    setRefreshing: (value: boolean) => void;
+}) {
+    useEffect(() => {
+        if (!linked || !source || !library) {
+            setRefreshing(false);
+            return;
+        }
+        setRefreshing(true);
+        const controller = new AbortController();
+        request.current = controller;
+        const owned = () =>
+            !controller.signal.aborted &&
+            current.current.key === key &&
+            current.current.owns();
+        void refreshSelections(
+            client(),
+            source,
+            scope,
+            controller.signal,
+            stateForKey(current.current.state, key),
+            (next) => {
+                if (owned()) setState(next);
+            }
+        ).finally(() => {
+            if (owned() && request.current === controller) setRefreshing(false);
+        });
+        return () => controller.abort();
+    }, [key, revision, source?.m3uItems, linked]);
 }
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
 
@@ -252,73 +310,6 @@ async function refreshSelections(
     }
 }
 
-async function readSelections(
-    server: CategorySelectionLibrary,
-    source: Source,
-    scope: PersonalScope,
-    signal: AbortSignal,
-    known?: Snapshots
-): Promise<Snapshots> {
-    const previouslyVerified =
-        known && Object.values(known)[0]?.address.sourceIncarnation;
-    const before = previouslyVerified
-        ? undefined
-        : await server.verifySource(source, signal);
-    const snapshots: Snapshots = {};
-    // At most three independent section requests. Check all settled witnesses
-    // even if a transient failure races a changed or refused sibling.
-    const results = await Promise.all(
-        sections(source).map(async (section) => {
-            try {
-                return {
-                    section,
-                    snapshot: await server.selection(
-                        source,
-                        section,
-                        scope,
-                        signal
-                    ),
-                } as const;
-            } catch (error) {
-                return { error } as const;
-            }
-        })
-    );
-    const failures: unknown[] = [];
-    for (const result of results) {
-        if ('error' in result) failures.push(result.error);
-        else snapshots[result.section] = result.snapshot;
-    }
-    if (failures.length) {
-        if (
-            known &&
-            Object.entries(snapshots).some(
-                ([section, next]) =>
-                    !known[section as Section] ||
-                    categorySelectionFenceKey(known[section as Section]!) !==
-                        categorySelectionFenceKey(next)
-            )
-        )
-            throw new Error('Category selections changed during refresh.');
-        // Any non-transient failure blocks rather than falling back to stale.
-        for (const error of failures)
-            if (!isTransientLibraryError(error)) throw error;
-        throw failures[0];
-    }
-    const incarnations = new Set(
-        Object.values(snapshots).map((s) => s.address.sourceIncarnation)
-    );
-    if (incarnations.size !== 1) throw new Error('Source changed.');
-    const incarnation = Object.values(snapshots)[0]?.address.sourceIncarnation;
-    // An unchanged verified source incarnation does not need to download the
-    // entire linked M3U document again during every periodic preference read.
-    if (previouslyVerified === incarnation) return snapshots;
-    if (previouslyVerified)
-        throw new Error('Source incarnation changed. Refresh the library.');
-    if ((await server.verifySource(source, signal)) !== before)
-        throw new Error('Source changed.');
-    return snapshots;
-}
 function unsupportedState(old: State): State {
     const known = old.requiresSelection || !!Object.keys(old.snapshots).length;
     return {
@@ -354,7 +345,6 @@ function stateForKey(state: State, key: string): State {
         ? state
         : { key, status: 'loading', snapshots: {} };
 }
-
 function useSelectionKey(
     source: Source | undefined,
     library: LibrarySettings | undefined,
@@ -377,7 +367,6 @@ function useSelectionKey(
         scope,
     ]);
 }
-
 function useSelectionConflict(
     key: string,
     owns: () => boolean,

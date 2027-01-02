@@ -1,9 +1,10 @@
 import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
+    asName,
     Empty,
     HorizontalRail,
     TvSelect,
@@ -13,8 +14,9 @@ import {
 } from '@iptvnator/tv/ui';
 import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
-import { ViewingCard } from './viewing-card';
+import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
+import { ContinueWatchingRail } from './continue-watching-rail';
 /** Home rails after Continue watching and Recent channels, in order. */
 export function homeRails(
     tv: TvModel,
@@ -47,17 +49,17 @@ export function homeRails(
         ],
         [
             'catalog-movies',
-            `Films · ${catalogSource}`,
+            `Films · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'movie'),
         ],
         [
             'catalog-series',
-            `Series · ${catalogSource}`,
+            `Series · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'series'),
         ],
         [
             'catalog-live',
-            `On television · ${catalogSource}`,
+            `On television · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'live'),
         ],
     ];
@@ -69,15 +71,13 @@ export function Home({
     detailsBusy,
     artwork,
 }: {
-    tv: TvModel;
+    tv: TvModel & { featuredDescription?: string };
     feature: HomeFeature;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     detailsBusy: boolean;
-    artwork: (item: Media) => string | undefined;
+    artwork: ((item: Media) => string | undefined) & {
+        failed: (item: Media, url: string) => void;
+    };
 }) {
     const sourceName = (item: Media) =>
         tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
@@ -90,11 +90,11 @@ export function Home({
     });
     const favorites = tv.favoriteItems();
     const rails = homeRails(tv, favorites);
-    const parents = [...tv.home, ...favorites];
     return (
         <>
             <Hero
                 item={feature.item}
+                description={tv.featuredDescription}
                 progress={feature.progress}
                 play={actions.play}
                 open={actions.open}
@@ -103,33 +103,31 @@ export function Home({
                 compact={tv.data.layout === 'shelf'}
             />
             <div class="home-rows" ref={rows}>
-                {history.length ? (
-                    <section>
-                        <h2>Continue watching</h2>
-                        <HorizontalRail label="Continue watching">
-                            <div class="rail" data-tv-horizontal>
-                                {history.map((p) => (
-                                    <ViewingCard
-                                        key={p.item.id}
-                                        tv={tv}
-                                        progress={p}
-                                        poster={
-                                            storedMediaPoster(
-                                                p.item,
-                                                tv.data.sources.find(
-                                                    (s) =>
-                                                        s.id === p.item.sourceId
-                                                ),
-                                                parents
-                                            ) || artwork(p.item)
-                                        }
-                                        actions={actions}
-                                    />
-                                ))}
-                            </div>
-                        </HorizontalRail>
-                    </section>
-                ) : null}
+                <section hidden={!history.length}>
+                    <h2>Continue watching</h2>
+                    <ContinueWatchingRail
+                        items={history}
+                        viewSignal={tv.viewSignal}
+                        restoreKey={tv.restoreKey}
+                        hidden={tv.fullscreen}
+                        playbackKey={tv.playbackOrigin.focus}
+                        onWindow={feature.setResumeWindow}
+                        onMore={tv.activitySync.moreResumes}
+                        render={(p, focusKey) => (
+                            <ViewingCard
+                                key={focusKey}
+                                focusKey={focusKey}
+                                tv={tv}
+                                progress={feature.resumeProgress(p)}
+                                poster={artwork(p.item)}
+                                onArtworkFailure={(url) =>
+                                    artwork.failed(p.item, url)
+                                }
+                                actions={actions}
+                            />
+                        )}
+                    />
+                </section>
                 <RecentChannels
                     data={tv.data}
                     play={actions.play}
@@ -153,17 +151,11 @@ export function Home({
                                             item={{
                                                 ...item,
                                                 title: mediaTitle(item),
-                                                poster:
-                                                    storedMediaPoster(
-                                                        item,
-                                                        tv.data.sources.find(
-                                                            (s) =>
-                                                                s.id ===
-                                                                item.sourceId
-                                                        ),
-                                                        parents
-                                                    ) || artwork(item),
+                                                poster: artwork(item),
                                             }}
+                                            onArtworkFailure={(url) =>
+                                                artwork.failed(item, url)
+                                            }
                                             open={() => actions.open(item)}
                                             sourceName={sourceName(item)}
                                         />
@@ -248,23 +240,26 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                         />
                     </label>
                 ) : null}
-                <label>
-                    <span class="filter-label">Category</span>
-                    <TvSelect
-                        label="Category"
-                        value={r.category}
-                        options={[
-                            { value: '', label: 'All categories' },
-                            ...tv.catalog.categories.map((c) => ({
-                                value: c.id,
-                                label: c.name,
-                            })),
-                        ]}
-                        onChange={(value) =>
-                            tv.setRoute({ ...r, category: value, page: 0 })
-                        }
-                    />
-                </label>
+                <CategoryPicker
+                    key={JSON.stringify([
+                        tv.data.activeId,
+                        tv.categorySelection.scope,
+                        r.kind,
+                    ])}
+                    selection={tv.categorySelection}
+                    client={tv.guideClient}
+                    m3u={
+                        tv.data.sources.find((s) => s.id === tv.data.activeId)
+                            ?.provider === 'm3u'
+                    }
+                    kind={r.kind}
+                    browse={{
+                        current: r.category,
+                        categories: tv.catalog.categories,
+                        choose: (value) =>
+                            tv.setRoute({ ...r, category: value, page: 0 }),
+                    }}
+                />
                 {r.kind === 'movie' || r.kind === 'series' ? (
                     <CatalogOrder tv={tv} kind={r.kind} />
                 ) : null}
@@ -273,6 +268,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             <VirtualCollection
                 key={tv.catalogKey}
                 layout={r.kind === 'live' ? 'stations' : 'posters'}
+                widePosterColumns={7}
                 items={list}
                 more={tv.hasMore}
                 busy={tv.catalogBusy}
@@ -291,7 +287,9 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             />
             {!tv.busy && !list.length ? (
                 <Empty>
-                    No titles in this category. Try another category or search.
+                    {r.view === 'search' && !r.query.trim()
+                        ? 'Enter a title to search.'
+                        : 'No titles in this category. Try another category or search.'}
                 </Empty>
             ) : null}
         </>

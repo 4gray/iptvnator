@@ -265,7 +265,6 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
         await expect(banner.getByTestId('playback-fallback-vlc')).toBeVisible();
 
         const locales = localeTexts();
-        const textCount = locales.length * CARD_LABEL_KEYS.length;
         expect(locales.length).toBeGreaterThan(1);
 
         // 1280x720 is the default window (a 760x461 player beside the channel
@@ -292,18 +291,16 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             expect(layout.scrolled, `${viewport.width}px`).toBe(0);
         }
 
-        // A player shorter than its content scrolls from the top: nothing is
-        // pushed above the scroll origin or left below the scroll range.
+        // A player under 300px tall gets the compact layout (two-line
+        // message, hints left to Details), so nothing is cut and nothing
+        // has to scroll.
         await page.setViewportSize({ width: 1440, height: 460 });
         await waitForStableBox(banner);
         expect((await banner.boundingBox())?.width ?? 0).toBeGreaterThan(760);
         const shortLayout = await measureLocales(banner, locales);
         expect(shortLayout.truncated).toEqual([]);
         expect(shortLayout.clipped).toEqual([]);
-        // The longest labels still overflow this player and scroll. The
-        // shorter ones now fit, and `clipped` covers those as well.
-        expect(shortLayout.scrolled).toBeGreaterThan(0);
-        expect(shortLayout.scrolled).toBeLessThanOrEqual(textCount);
+        expect(shortLayout.scrolled).toBe(0);
     } finally {
         await closeElectronApp(app);
         await server.close();

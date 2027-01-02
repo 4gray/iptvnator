@@ -50,6 +50,25 @@ $_sizes: (
     }
 }
 
+/// The smallest target a finger hits reliably.
+$touch-target-size: 44px;
+
+/// On a touch screen every icon button keeps its look and gets Material's
+/// invisible touch target back, 44px and centred on the button. The kit's
+/// icon buttons turn that target off so dense rows of actions do not overlap
+/// under a mouse. Emitted once, by the global stylesheet: a rule in each
+/// component would cost every one of them its style budget.
+@mixin touch-targets {
+    @media (pointer: coarse) {
+        .mat-mdc-icon-button.mat-mdc-icon-button
+            > .mat-mdc-button-touch-target {
+            display: block;
+            width: $touch-target-size;
+            height: $touch-target-size;
+        }
+    }
+}
+
 @mixin _disabled {
     &[disabled],
     &.mat-mdc-button-disabled {
@@ -408,6 +427,40 @@ $_sizes: (
 
     &:has(> .mat-menu-before)::after {
         inset-inline: auto 20px;
+    }
+}
+
+/// The pointer of an `app-menu--anchored` menu that also carries
+/// `app-menu--beside`: it opens to the side of a 44px rail button and points
+/// back at it. The menu overlaps its trigger for Material (`overlapTrigger`),
+/// and the margin moves the panel past it. The pane still covers the button,
+/// so it lets clicks through to the backdrop: a second click closes the menu.
+@mixin menu-pointer-beside {
+    $target: 44px;
+    $gap: 12px;
+    $size: 10px;
+
+    pointer-events: none !important;
+
+    > .app-menu--beside {
+        margin-block: 0;
+        margin-inline-start: $target + $gap;
+        pointer-events: auto;
+    }
+
+    &::after {
+        inset-inline: ($target + $gap - $size * 0.5) auto;
+    }
+
+    // Level with the middle of the button, which shares the panel's edge.
+    &:has(> .mat-menu-above)::after {
+        bottom: ($target - $size) * 0.5;
+        border-width: 0 0 1px 1px;
+    }
+
+    &:has(> .mat-menu-below)::after {
+        top: ($target - $size) * 0.5;
+        border-width: 0 0 1px 1px;
     }
 }
 
