@@ -1401,6 +1401,13 @@
             "TITLE": "瀏覽器播放器無法解碼此串流",
             "DESCRIPTION": "播放已開始，但媒體管線在解碼時失敗。外部播放器可能能更好地處理此串流。"
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "無法載入此串流的部分內容。請選擇其他來源或稍後再試。",
+        "HTTP_NOT_FOUND": "伺服器找不到此串流。請選擇其他來源或稍後再試。",
+        "HTTP_DENIED": "伺服器拒絕存取此串流。請向提供者確認您是否有存取權限。",
+        "HTTP_NETWORK_AUTH": "您可能需要登入網路。請檢查網路連線或聯絡提供者。",
+        "HTTP_RATE_LIMIT": "請求過多。請稍候再試。",
+        "HTTP_SERVER": "串流伺服器發生錯誤。請稍後再試。",
+        "HTTP_REJECTED": "伺服器拒絕了播放請求。請聯絡提供者。",
         "NETWORK_ERROR": {
             "TITLE": "無法載入此串流",
             "DESCRIPTION": "播放器回報了網路或提供者載入錯誤。請檢查串流 URL、請求標頭或提供者可用性。"
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "再次檢查",
+        "XTREAM_ACCOUNT_ACTIVE": "帳號有效。系統會另外檢查串流是否可用。",
+        "PLAYBACK_FAILED": "播放失敗",
+        "PLAYING": "已開始播放",
         "M3U_SCOPE": "檢查播放清單網址，而非個別頻道",
         "REASON": {
             "available": "可用",

@@ -38,6 +38,7 @@
 
 #include "frame_helper_io.h"
 #include "frame_helper_render.h"
+#include "../src/embedded_mpv_http_error.h"
 
 namespace {
 
@@ -634,6 +635,7 @@ void handlePropertyChange(const mpv_event_property& property) {
 }
 
 void runMpvEventLoop() {
+    iptvnator::MpvHttpOpenError httpError;
     while (g_state.running.load()) {
         mpv_event* event = mpv_wait_event(g_state.mpv, 0.1);
         if (!event) continue;
@@ -719,27 +721,13 @@ void runMpvEventLoop() {
                 case MPV_EVENT_LOG_MESSAGE: {
                     const auto* logMessage =
                         static_cast<mpv_event_log_message*>(event->data);
-                    if (!logMessage || !logMessage->level ||
-                        !logMessage->text) {
-                        break;
-                    }
-                    const std::string level = logMessage->level;
-                    if (level == "error" || level == "fatal") {
-                        s.error = logMessage->text;
-                        markDirtyLocked();
-                    }
-                    if (level == "fatal") {
+                    // Raw diagnostics can include a complete stream URL.
+                    if (logMessage && logMessage->log_level == MPV_LOG_LEVEL_FATAL) {
+                        s.error = "Embedded MPV engine failed.";
                         s.status = "error";
                         s.engineError = true;
+                        markDirtyLocked();
                     }
-                    emitLine(JsonWriter()
-                                 .str("event", "log")
-                                 .str("level", level)
-                                 .str("prefix", logMessage->prefix
-                                                    ? logMessage->prefix
-                                                    : "mpv")
-                                 .str("text", logMessage->text)
-                                 .finish());
                     break;
                 }
                 case MPV_EVENT_SHUTDOWN:
@@ -750,6 +738,7 @@ void runMpvEventLoop() {
                 default:
                     break;
             }
+            if (httpError.update(*event, s.error)) markDirtyLocked();
         }
         maybeEmitSnapshot();
     }
@@ -1191,8 +1180,8 @@ int main(int argc, char** argv) {
     mpv_set_option_string(g_state.mpv, "osc", "no");
     /* Keep parity with the native-view addons and the external MPV launch
      * path: with mpv's youtube-dl hook enabled, a refused HTTP open falls
-     * through to yt-dlp and the session error reads "youtube-dl failed"
-     * instead of the load error. A user `ytdl=yes` session option
+     * through to yt-dlp and delays reporting the failure. A user
+     * `ytdl=yes` session option
      * (applied below, before mpv_initialize) still overrides it. */
     mpv_set_option_string(g_state.mpv, "ytdl", "no");
     if (!args.audioDelay.empty()) {

@@ -22,6 +22,7 @@ describe('Android player menu pointer dismissal', () => {
             controlsVisible: signal(true),
             menuOpen: signal(false),
             engaged: signal(false),
+            revealPulse: signal(0),
             openBuiltIn: vi.fn(),
             openSettings: vi.fn(),
             openExternal: vi.fn(),
@@ -70,4 +71,91 @@ describe('Android player menu pointer dismissal', () => {
             expect(document.activeElement).not.toBe(trigger);
         }
     );
+});
+
+describe('Android player menu on a no-hover remote', () => {
+    let fixture: ComponentFixture<AndroidPlayerMenuComponent>;
+    let actions: AndroidPlaybackActions;
+
+    beforeEach(async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('hover: none'),
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        }));
+        actions = {
+            visible: signal(true),
+            pending: signal(false),
+            builtInStatus: signal('ready'),
+            externalStatus: signal('ready'),
+            controlsVisible: signal(true),
+            menuOpen: signal(false),
+            engaged: signal(false),
+            revealPulse: signal(0),
+            openBuiltIn: vi.fn(),
+            openSettings: vi.fn(),
+            openExternal: vi.fn(),
+        };
+        await TestBed.configureTestingModule({
+            imports: [AndroidPlayerMenuComponent, TranslateModule.forRoot()],
+            providers: [
+                { provide: ANDROID_PLAYBACK_ACTIONS, useValue: actions },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(AndroidPlayerMenuComponent);
+        fixture.detectChanges();
+    });
+
+    afterEach(() => {
+        fixture.destroy();
+        vi.unstubAllGlobals();
+    });
+
+    it('keyboard focus reveals and re-arms instead of pinning the controls', async () => {
+        const before = actions.revealPulse();
+        const trigger = fixture.nativeElement.querySelector(
+            '[data-tv-player-menu]'
+        ) as HTMLButtonElement;
+        TestBed.inject(FocusMonitor).focusVia(trigger, 'keyboard');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(actions.engaged()).toBe(false);
+        expect(actions.revealPulse()).toBe(before + 1);
+    });
+
+    it('a remote key press reveals, re-arms and clears a stale engaged latch', () => {
+        actions.engaged.set(true);
+        const before = actions.revealPulse();
+        const event = pressEnter();
+        expect(event.defaultPrevented).toBe(false);
+        expect(actions.engaged()).toBe(false);
+        expect(actions.revealPulse()).toBe(before + 1);
+    });
+
+    it('a key on hidden controls only reveals and never opens the menu', () => {
+        actions.controlsVisible.set(false);
+        const before = actions.revealPulse();
+        const event = pressEnter();
+        expect(event.defaultPrevented).toBe(true);
+        expect(actions.revealPulse()).toBe(before + 1);
+    });
+
+    function pressEnter(): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        (
+            fixture.nativeElement.querySelector(
+                '[data-tv-player-menu]'
+            ) as HTMLButtonElement
+        ).dispatchEvent(event);
+        return event;
+    }
 });

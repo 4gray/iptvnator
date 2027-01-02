@@ -538,10 +538,14 @@ function buildTitleKeys(
 
     const cleaned = normalizeAfterLeadingTag(
         raw
-            .replace(WRAPPED_TAG_PREFIX, '')
             // Inner classes exclude the opening delimiter too, so runaway
             // inputs like "[[[[[..." backtrack linearly (CodeQL js/polynomial-redos)
-            .replace(/\[[^\][]*\]|\([^()]*\)|\{[^{}]*\}/g, ' '),
+            .replace(/\[[^\][]*\]|\([^()]*\)|\{[^{}]*\}/g, ' ')
+            // After the brackets, so "[4K] |DE| ARD" still starts with its tag.
+            .replace(WRAPPED_TAG_PREFIX, '')
+            // The prefix patterns are anchored at the start: a space after
+            // the M3U title comma or a stripped "[4K]" must not hide the tag.
+            .replace(/^\s+/, ''),
         fold
     );
 

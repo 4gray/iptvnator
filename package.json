@@ -315,6 +315,7 @@
         "eslint-plugin-playwright": "^1.6.2",
         "express": "5.3.0",
         "express-rate-limit": "8.7.6",
+        "fast-check": "5.0.1",
         "github-slugger": "2.0.0",
         "globals": "17.15.1",
         "html-escaper": "3.0.3",

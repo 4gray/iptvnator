@@ -13,7 +13,7 @@ import {
 
 describe('playback diagnostic view formatters', () => {
     it('shows separate source DRM and failure-stage facts', () => {
-        const details = getDiagnosticDetails({
+        const diagnostic: PlaybackDiagnostic = {
             code: PlaybackDiagnosticCode.NetworkError,
             source: PlaybackDiagnosticSource.Shaka,
             sourceUrl: 'https://example.test/live.mpd',
@@ -30,7 +30,9 @@ describe('playback diagnostic view formatters', () => {
                 failure: 'network',
                 httpStatus: 403,
             },
-        });
+        };
+        expect(getDiagnosticFacts(diagnostic)).toEqual([{ value: 'HTTP 403' }]);
+        const details = getDiagnosticDetails(diagnostic);
         expect(details).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({

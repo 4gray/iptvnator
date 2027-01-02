@@ -771,6 +771,23 @@ and a narrowly configured gateway to an existing PWA library without touching it
 service or database. The existing server remains authoritative; the gateway does not
 create a second shared database. Electron still does not activate server storage.
 
+The separate Server Client package keeps viewing data local on a new
+connection unless the viewer explicitly chooses to sync authorized profiles.
+Changing the server address or token clears any pending choice. Connecting
+to the same verified owner without a new choice preserves existing settings.
+The paired owner, exact server instance and support for favorites, progress
+and history must be verified before an automatic grant takes effect.
+Each profile gets its own consent generation only after verified selection,
+including any required PIN. Existing local items are never uploaded automatically.
+Local-only and read-only preferences survive refresh and profile switches.
+
+The viewer can turn off automatic sync without a connection. A new consent
+generation invalidates pending mode changes and old profile projections.
+Before Default is verified, unrelated settings saves preserve its hidden
+outbox. After offline startup, a successful catalogue refresh retries failed
+profile discovery before restoring automatic sharing. Selecting a profile
+never initializes other profiles' storage.
+
 ## Shared profile discovery (transport foundation)
 
 The TV's server-library client understands the existing `profiles-v1` capability

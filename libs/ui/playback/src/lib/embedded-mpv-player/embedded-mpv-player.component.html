@@ -35,7 +35,7 @@
                 [attr.data-playing]="isPlaying() ? '' : null"
             ></canvas>
         }
-        @if (isErrored() || isReconnecting() || isLiveEnded()) {
+        @if (showRecovery()) {
             <div
                 class="embedded-mpv-player__stalled"
                 role="alert"
@@ -45,7 +45,9 @@
                 <mat-icon>{{
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
-                <p>{{ statusLabel() }}</p>
+                <p [class.embedded-mpv-player__http-error]="httpError()">
+                    {{ statusLabel() }}
+                </p>
                 <button
                     mat-flat-button
                     class="embedded-mpv-player__retry"

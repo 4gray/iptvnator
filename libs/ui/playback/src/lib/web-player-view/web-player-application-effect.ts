@@ -6,6 +6,7 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import type { Channel, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { startChannelFrameCapture } from '../channel-frame-capture/channel-frame-capture';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
@@ -27,6 +28,9 @@ export function bindWebPlayerApplication(options: {
 }): void {
     const { recovery, session, handoff, channel, vjsOptions, application } =
         options;
+    inject(SourcePlaybackStatusService).track(() =>
+        options.pending() ? null : recovery.sourcePlaybackStatus()
+    );
     // Runs in the player view's constructor: its host element holds every
     // engine's <video>, so the dashboard cover capture watches it from here.
     startChannelFrameCapture({
