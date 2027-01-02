@@ -1,7 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PLAYBACK_SOURCE_SEARCH } from '../playback-diagnostic-panel/playback-source-search';
-import { connectEmbeddedMpvSourceSearch } from './embedded-mpv-source-search';
+import {
+    connectEmbeddedMpvSourceSearch,
+    EMBEDDED_MPV_DROP_GRACE_MS,
+} from './embedded-mpv-source-search';
 
 describe('connectEmbeddedMpvSourceSearch', () => {
     const setup = (isMain = true, provide = true) => {
@@ -40,6 +43,22 @@ describe('connectEmbeddedMpvSourceSearch', () => {
         set('failed');
         set('playing');
         expect(calls).toEqual(['failed', 'failed', 'started']);
+    });
+
+    it('gives a stream that played and dropped time to reconnect', () => {
+        vi.useFakeTimers();
+        const { calls, set } = setup();
+        set('playing');
+        set('failed');
+        set('other');
+        vi.advanceTimersByTime(EMBEDDED_MPV_DROP_GRACE_MS);
+        expect(calls).toEqual(['started']);
+
+        set('playing');
+        set('failed');
+        vi.advanceTimersByTime(EMBEDDED_MPV_DROP_GRACE_MS);
+        expect(calls).toEqual(['started', 'started', 'failed']);
+        vi.useRealTimers();
     });
 
     it('stays silent for a multiview tile', () => {

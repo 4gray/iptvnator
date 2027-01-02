@@ -302,7 +302,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         computed(() =>
             this.isPlaying()
                 ? 'playing'
-                : this.isErrored() || this.isLiveEnded()
+                : !this.isReconnecting() &&
+                    (this.isErrored() || this.isLiveEnded())
                   ? 'failed'
                   : 'other'
         ),
