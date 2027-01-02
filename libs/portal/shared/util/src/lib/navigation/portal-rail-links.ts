@@ -29,6 +29,11 @@ export interface PortalRailLink {
     section?: PortalRailSection;
     /** Marked as current although the URL belongs to another page. */
     active?: boolean;
+    /**
+     * Among the first to move into the rail's "More" menu when the window
+     * is too short for every link (Labs pages).
+     */
+    yields?: boolean;
 }
 
 interface BuildPortalRailLinksOptions {

@@ -2461,6 +2461,18 @@ already stacked but the component has not.
   (`railShortLabelKey`). The profile avatar and the server status keep
   their icon alone. A phone on its side keeps the icon rail: taller links
   would not fit its height.
+- A window too short for every rail link (the 600px minimum with a Stalker
+  source and the four Labs pages needs 737px) moves links into a "More"
+  menu (`data-test-id="rail-overflow"`, `rail-overflow.ts`) instead of
+  scrolling them out of sight: only as many as needed, never a lone one,
+  the Labs pages first from the last one (`PortalRailLink.yields`), then
+  the source's tools. Dashboard, Sources, search, favorites, recent and the
+  source's sections never move. The trigger is marked while the page on
+  screen is one of the menu's. The count is measured after render and on
+  resize, with 8px of hysteresis. The footer (server, profile, settings) is
+  sticky, so where the menu cannot take enough the links scroll under it
+  and settings stay in reach. Not on a phone, whose rail is the top bar.
+  `rail-overflow.e2e.ts` covers it.
 - The tab bar owns the bottom edge. `index.html` asks for
   `viewport-fit=cover`, without which iOS reports every
   `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset
