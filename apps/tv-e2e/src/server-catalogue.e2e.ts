@@ -90,12 +90,26 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     // two simultaneous builds, so Home must queue the third kind.
     let active = 0;
     let peak = 0;
+    let releaseSeries!: () => void;
+    const seriesGate = new Promise<void>((resolve) => {
+        releaseSeries = resolve;
+    });
     const homeRoute = '**/catalog?**';
     await page.route(homeRoute, async (route) => {
         peak = Math.max(peak, ++active);
         try {
             const result = await route.fetch();
+            const kind = new URL(result.url()).searchParams.get('kind');
+            if (kind === 'series') await seriesGate;
             await new Promise((resolve) => setTimeout(resolve, 30));
+            if (kind === 'movie') {
+                const body = await result.json();
+                for (const [index, row] of body.items.entries()) {
+                    row.name = 'Synthetic film ' + (index + 1);
+                    row.stream_icon = '';
+                }
+                return await route.fulfill({ response: result, json: body });
+            }
             await route.fulfill({ response: result });
         } finally {
             active--;
@@ -108,7 +122,25 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
                 new URL(r.url()).searchParams.get('kind') === kind
         )
     );
-    await nav(page, 'Home');
+    // The usual nav helper waits for all three sections to settle.
+    await page
+        .getByRole('navigation')
+        .getByRole('button', { name: 'Home', exact: true })
+        .click();
+    try {
+        // The slow section must not delay the first usable row.
+        await expect(
+            page.getByRole('heading', { name: /Films/ }).last()
+        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: /Series/ })).toHaveCount(
+            0
+        );
+        await page.screenshot({
+            path: testInfo.outputPath('progressive-home.png'),
+        });
+    } finally {
+        releaseSeries();
+    }
     for (const result of await Promise.all(cold)) {
         expect(result.ok()).toBe(true);
         const body = await result.json();
@@ -131,6 +163,7 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         }
     }
     expect(peak).toBe(2);
+    await expect(page.locator('.loading')).toBeHidden();
     expect(localLists).toEqual([]);
     await page.unroute(homeRoute);
 
