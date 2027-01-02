@@ -30,8 +30,7 @@ overrides:
   http-cache-semantics@4.2.0: 4.3.0
   immutable@5.1.4: 5.1.9
   ip-address@10.5.0: 10.7.6
-  js-yaml@4.1.1: 4.3.2
-  js-yaml@4.3.0: 4.3.2
+  js-yaml@4.3.2: 4.3.3
   jsdom>ws: 8.23.4
   lodash-es@4.17.22: 4.18.1
   minimatch@11.0.8: 11.0.31
@@ -8135,8 +8134,8 @@ packages:
     resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsdom@26.1.0:
@@ -10201,8 +10200,8 @@ packages:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
-  tar@8.2.3:
-    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
+  tar@8.2.5:
+    resolution: {integrity: sha512-JHDk3SXXxk0I/sPA8NIBN4q8vsPMZVXKFE5lDs9c/5nTpmC2SjAhOnj7UERDyEnHzRxOW5vOSZ+IiIQUpTyQkA==}
     engines: {node: '>=22'}
 
   temp-file@3.4.0:
@@ -11519,7 +11518,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.4
       '@types/mdast': 4.0.4
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       picomatch: 4.0.7
       retext-smartypants: 6.2.0
       shiki: 4.4.3
@@ -13144,7 +13143,7 @@ snapshots:
       globals: 14.0.0
       ignore: 5.3.2
       import-fresh: 3.3.1
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       minimatch: 3.1.5
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
@@ -16241,7 +16240,7 @@ snapshots:
       hosted-git-info: 4.1.0
       isbinaryfile: 5.0.7
       jiti: 2.7.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       json5: 2.2.3
       lazy-val: 1.0.5
       minimatch: 10.2.6
@@ -16679,7 +16678,7 @@ snapshots:
       fs-extra: 10.1.0
       http-proxy-agent: 7.0.2
       https-proxy-agent: 7.0.6
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       sanitize-filename: 1.6.3
       source-map-support: 0.5.21
       stat-mode: 1.0.0
@@ -16961,7 +16960,7 @@ snapshots:
   cosmiconfig@8.3.6(typescript@6.0.3):
     dependencies:
       import-fresh: 3.3.1
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       parse-json: 5.2.0
       path-type: 4.0.0
     optionalDependencies:
@@ -17148,7 +17147,7 @@ snapshots:
       app-builder-lib: 26.15.7(patch_hash=b5fb510f277479b070b12e60c172777da115785a35907b8379576a96fec2fb3c)(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)
       builder-util: 26.15.3
       fs-extra: 10.1.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
     transitivePeerDependencies:
       - electron-builder-squirrel-windows
       - supports-color
@@ -17297,7 +17296,7 @@ snapshots:
     dependencies:
       builder-util-runtime: 9.7.0
       fs-extra: 10.1.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       lazy-val: 1.0.5
       lodash.escaperegexp: 4.1.2
       lodash.isequal: 4.5.0
@@ -19087,7 +19086,7 @@ snapshots:
       argparse: 1.0.10
       esprima: 4.0.1
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -20105,7 +20104,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.8.6
-      tar: 8.2.3
+      tar: 8.2.5
       tinyglobby: 0.2.17
       undici: 8.14.1
       which: 7.0.0
@@ -21850,7 +21849,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.2.3: {}
+  tar@8.2.5: {}
 
   temp-file@3.4.0:
     dependencies:

@@ -2,6 +2,7 @@ import { tvDisplayTitle } from './display-title';
 import { ArtworkImage } from './artwork-image';
 import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
+import { asName } from './language';
 
 export function ResumeCard({
     progress,
@@ -77,7 +78,9 @@ export function ResumeCard({
                         {tvDisplayTitle(item.title)}
                     </span>
                 ) : null}
-                {sourceName ? <span class="muted">{sourceName}</span> : null}
+                {sourceName ? (
+                    <span class="muted">{asName(sourceName)}</span>
+                ) : null}
                 <span class="resume-position">
                     {statusLabel ??
                         (next ? 'Next episode' : progressLabel(progress))}

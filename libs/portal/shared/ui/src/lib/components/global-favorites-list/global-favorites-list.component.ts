@@ -399,12 +399,11 @@ export class GlobalFavoritesListComponent {
     openChannelDetails(): void {
         const item = this.contextMenuChannel();
         const channel = item?.m3uChannel;
-        if (!channel || (item && isCatalogUnavailable(item))) {
-            return;
-        }
-
+        if (!channel || (item && isCatalogUnavailable(item))) return;
         this.channelContextMenu().close();
-        ChannelDetailsDialogComponent.open(this.dialog, channel);
+        // The row's own source, not the last opened one, finds its frame.
+        const open = ChannelDetailsDialogComponent.open;
+        open(this.dialog, channel, item.playlistId);
     }
 
     removeContextMenuChannel(): void {

@@ -1,5 +1,7 @@
 import { NativePlayerTransport } from './native-player-transport';
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
+import { avplayForLive, startAvplayAt } from './avplay-video';
+import { MediaTracks } from './media-tracks';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
@@ -66,6 +68,8 @@ export class NativePlayer extends NativePlayerTransport {
     protected playIntent = 0;
     protected activePlayIntent?: number;
     private handlers: Record<string, () => void>;
+    /** Tracks the TV's own media service lists. Empty outside LG webOS. */
+    readonly tracks: MediaTracks;
     constructor(
         readonly video: HTMLVideoElement,
         private save: (progress: Progress) => Promise<void>,
@@ -79,6 +83,7 @@ export class NativePlayer extends NativePlayerTransport {
         private onPlaying: (item: Media) => void = () => undefined
     ) {
         super();
+        this.tracks = new MediaTracks(video, () => this.changed());
         this.positionRestore = new NativePositionRestore(
             video,
             () => !!this.item,
@@ -152,6 +157,7 @@ export class NativePlayer extends NativePlayerTransport {
         };
         this.sourceSession = new NativeSourceSession(video, {
             nativeError: () => this.handleNativeError(true),
+            leaving: () => this.tracks.retire(),
             ownsPlayback: () => this.ownsPlayback(),
             retryAlternative: () => this.retryLiveFormat(),
             failure: (message) => {
@@ -219,10 +225,12 @@ export class NativePlayer extends NativePlayerTransport {
         this.confirmed = false;
         const intent = this.playIntent;
         this.activePlayIntent = intent;
+        avplayForLive(this.video, item.kind === 'live');
         const loaded = this.sourceSession.load(
             playback.url,
             item.kind === 'live'
         );
+        if (this.positionRestore.pending) startAvplayAt(this.video, resume);
         if (
             (typeof loaded === 'boolean' ? loaded : await loaded) &&
             intent === this.playIntent &&
@@ -334,8 +342,14 @@ export class NativePlayer extends NativePlayerTransport {
         if (this.video.paused) this.resume();
         else this.pause();
     }
+    /** Where an accepted seek is heading until the TV confirms it. */
+    get pendingSeekTarget(): number | undefined {
+        const pending = this.positionRestore.pending;
+        return pending && !pending.failed ? pending.target : undefined;
+    }
     seek(delta: number) {
-        this.seekTo(this.video.currentTime + delta);
+        // Quick repeats add up instead of restarting from the old position.
+        this.seekTo((this.pendingSeekTarget ?? this.video.currentTime) + delta);
     }
     seekTo(seconds: number) {
         if (
@@ -368,6 +382,7 @@ export class NativePlayer extends NativePlayerTransport {
     }
     dispose() {
         this.stop();
+        this.tracks.dispose();
         clearInterval(this.timer);
         Object.keys(this.handlers).forEach((name) =>
             this.video.removeEventListener(name, this.handlers[name])

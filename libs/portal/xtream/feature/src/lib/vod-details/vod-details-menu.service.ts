@@ -19,7 +19,7 @@ import {
     findVodMenuItem,
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { withoutVodResetTarget } from './vod-details-reset-target';
 
@@ -50,7 +50,7 @@ interface VodDetailsMenuBindings {
 export class VodDetailsMenuService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(VodDetailsPlaybackService);
-    private readonly msUi = inject(VodDetailsMultiSourceUiService);
+    private readonly msUi = inject(VodMultiSourceUiService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);

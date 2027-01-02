@@ -1,4 +1,4 @@
-import type { Media, UserData } from './index';
+import type { Media, UserData } from './models';
 
 export const mediaTitle = (item: Media) =>
     item.kind === 'episode' ? item.seriesTitle || item.title : item.title;

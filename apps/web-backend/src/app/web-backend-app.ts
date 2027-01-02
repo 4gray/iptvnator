@@ -61,6 +61,8 @@ import {
     fetchStoredXtream,
 } from './storage/catalogue-fetch';
 import { createLogger } from '@iptvnator/shared/logging';
+import type { AudioConversionOptions } from './audio-conversion/audio-conversion-config';
+import { mountAudioConversion } from './audio-conversion/audio-conversion-route';
 
 const logger = createLogger('web-backend');
 export type { WebBackendHttpClient } from './validated-http-client';
@@ -94,6 +96,8 @@ export interface WebBackendAppOptions {
     readonly maxDocumentBytes?: number;
     readonly maxProviderResponseBytes?: number;
     readonly providerTargets?: ProviderTargetRegistry;
+    /** FFmpeg relay that converts a stream's sound; see `/stream/audio`. */
+    readonly audioConversion?: AudioConversionOptions;
     /** Server storage; `null` or absent keeps the backend stateless. */
     readonly storage?: ServerStorage | null;
 }
@@ -114,6 +118,41 @@ function mountBackendInfo(
             `window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, ${config});\n`
         );
     });
+}
+
+function mountConnectivityGuardReset(
+    app: Express,
+    corsMiddleware: ReturnType<typeof cors>,
+    hostGuard: HostConnectivityGuard
+): void {
+    app.options('/connectivity-guard/reset', corsMiddleware);
+    app.post(
+        '/connectivity-guard/reset',
+        corsMiddleware,
+        express.json({ limit: '4kb' }),
+        (req, res) => {
+            // Takes the raw provider URL rather than a registered targetId:
+            // callers reset a host precisely when its address may have changed,
+            // which is before any target exists for it. Nothing is fetched
+            // here — only the host is read, so there is no SSRF surface — and
+            // the URL is never logged, since its query string carries the
+            // Xtream credentials.
+            const rawUrl =
+                req.body &&
+                typeof req.body === 'object' &&
+                'url' in req.body &&
+                typeof req.body.url === 'string'
+                    ? req.body.url
+                    : undefined;
+
+            if (!rawUrl) {
+                res.status(400).json({ message: 'Missing url', status: 400 });
+                return;
+            }
+
+            res.json({ reset: resetProviderHost(hostGuard, rawUrl) });
+        }
+    );
 }
 
 export function createWebBackendApp(
@@ -209,34 +248,15 @@ export function createWebBackendApp(
         }
     );
 
-    app.options('/connectivity-guard/reset', corsMiddleware);
-    app.post(
-        '/connectivity-guard/reset',
-        corsMiddleware,
-        express.json({ limit: '4kb' }),
-        (req, res) => {
-            // Takes the raw provider URL rather than a registered targetId:
-            // callers reset a host precisely when its address may have changed,
-            // which is before any target exists for it. Nothing is fetched
-            // here — only the host is read, so there is no SSRF surface — and
-            // the URL is never logged, since its query string carries the
-            // Xtream credentials.
-            const rawUrl =
-                req.body &&
-                typeof req.body === 'object' &&
-                'url' in req.body &&
-                typeof req.body.url === 'string'
-                    ? req.body.url
-                    : undefined;
+    mountAudioConversion(app, {
+        cors: corsMiddleware,
+        target: (targetId) => providerTargets.get(targetId),
+        openStream: (url, signal) =>
+            httpClient.openStream(url, { signal, timeout: 30_000 }),
+        options: options.audioConversion,
+    });
 
-            if (!rawUrl) {
-                res.status(400).json({ message: 'Missing url', status: 400 });
-                return;
-            }
-
-            res.json({ reset: resetProviderHost(hostGuard, rawUrl) });
-        }
-    );
+    mountConnectivityGuardReset(app, corsMiddleware, hostGuard);
 
     app.get('/parse', corsMiddleware, async (req, res) => {
         // Access verification may have awaited fresh signing keys after the client left.

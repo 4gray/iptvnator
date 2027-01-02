@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useProgressSaveNotice } from './use-notice';
 import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
-import { NativePlayer, type TvActivityWriter } from '@iptvnator/tv/data-access';
+import {
+    installAvplay,
+    NativePlayer,
+    type TvActivityWriter,
+} from '@iptvnator/tv/data-access';
 import type { ProfileSession } from './profile-session';
 import {
     ConfirmedLiveChannels,
@@ -58,6 +62,7 @@ export function useUserData(
         },
     };
     useEffect(() => {
+        const removeAvplay = installAvplay(video.current!);
         const removeScreensaver = installTvScreensaver(video.current!);
         player.current = new NativePlayer(
             video.current!,
@@ -82,6 +87,7 @@ export function useUserData(
         return () => {
             player.current?.dispose();
             removeScreensaver();
+            removeAvplay();
         };
     }, []);
     async function favorite(item: Media) {

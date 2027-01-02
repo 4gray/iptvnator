@@ -46,6 +46,15 @@ export interface SavedSourceServerConnection extends SourceServerConnection {
     name?: string;
 }
 
+/** An IPTVnator server that answered a search of the local network. */
+export interface DiscoveredSourceServer extends SourceServerConnection {
+    /** Name the network gives the host, for example by its router. */
+    host?: string;
+    auth: 'none' | 'token';
+    /** Accepts only devices paired on that computer, never a typed token. */
+    pairedOnly: boolean;
+}
+
 export interface SourceLibraryChange {
     action: 'inspect' | 'select' | 'save' | 'remove';
     apiUrl: string;

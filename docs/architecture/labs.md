@@ -74,8 +74,9 @@ never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 (Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
-`for-you-runtime` (For you) and `stalker-catalog-runtime`, `stalker-source`
-(local copy of Stalker catalogs).
+`for-you-runtime` (For you), `stalker-catalog-runtime`, `stalker-source`
+(local copy of Stalker catalogs) and `server-audio` (Sound converted on the
+server).
 
 ### A setting that becomes a lab
 
@@ -126,11 +127,50 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
+- Covers from watched channels (`channelFrames`, read through
+  `SettingsStore.channelFramesLab`): while it is on, the built-in web
+  players (Video.js, HTML5, ArtPlayer) and Embedded MPV's frame-copy engine
+  keep one scored frame of a watched
+  live channel per day in IndexedDB (`ChannelFramesService`, 50 MB, 30 days,
+  removed with its playlist). The Dashboard hero and channel rails show it
+  instead of the logo, the channel details dialog shows it as a banner, and
+  every player shows it dimmed under a spinner while a live channel starts
+  (`ChannelFramePosterComponent`, gone at the first playing picture or after
+  30 s, or at an engine's error panel). Rows of the fullscreen channel
+  panel and the multiview stream picker show a card with the frame on hover
+  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, a CDK
+  overlay so the virtual scroll viewport does not clip it; on
+  only under `CHANNEL_FRAME_PEEK`), and only for a known source: the panel
+  passes the playing channel's source, a picker row its own.
+  `injectChannelFrame` is the one lookup. It returns nothing while the lab
+  is off, and nothing from a source with any locked category while the
+  parental lock is closed: frames are keyed by channel name, and recents,
+  favourites and the player do not all carry a category the lock can check.
+  Nothing is captured while the lock is open. Frames are kept per profile:
+  a profile's keys carry its `profile:<id>` prefix, the household keeps the
+  plain keys, and a capture begun under one profile is dropped if the
+  profile changes before it is saved. Multiview companions are never
+  captured. Switching the lab off deletes the frames (the only clear action
+  in the web version); on the desktop Storage also clears them. The
+  frame-copy canvas is WebGL
+  without `preserveDrawingBuffer`, so it is read right after an animation
+  frame (`grabChannelFrameSource`); the player marks it `data-playing`
+  while the session plays. MPV's native-view engine and external players do
+  not capture yet.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted
   web version. The desktop app always offers catch-up. While the lab is off,
   the guide's notice for a channel with an archive points to it.
+- Sound converted on the server (`serverAudio`, web version only, read
+  through `SettingsStore.serverAudioLab` by `WebPlayerAudioRelay`): when a
+  live channel plays without sound because the browser cannot decode Dolby
+  or DTS, the silent-audio notice offers "Turn on sound". The server then
+  relays the stream through FFmpeg, which converts only the sound. Its one
+  requirement, `server-audio`, is ready when the server reports FFmpeg
+  (`GET /stream/audio/status`) and `missing` until then. Routes, limits and what is relayed:
+  [pwa-self-hosted.md](pwa-self-hosted.md), "Audio conversion". Films and
+  plain HLS channels are not covered yet.
 
 ## The Explore lab
 

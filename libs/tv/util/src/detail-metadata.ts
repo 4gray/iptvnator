@@ -1,4 +1,4 @@
-import type { Media } from './index';
+import type { Media } from './models';
 import { parseFacetYear } from '@iptvnator/shared/interfaces';
 
 export function detailPeople(item: Media) {

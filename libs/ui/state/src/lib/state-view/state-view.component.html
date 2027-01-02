@@ -1,6 +1,6 @@
 <div class="app-state-view" [attr.role]="role()">
     <ng-content select="[appStateIcon]">
-        @if (mascot(); as drawing) {
+        @if (shownMascot(); as drawing) {
             <img
                 class="app-state-view__mascot"
                 src="assets/images/mascot/{{ drawing }}.webp"
@@ -8,6 +8,7 @@
                 height="960"
                 alt=""
                 decoding="async"
+                (error)="failedMascot.set(drawing)"
             />
         } @else {
             <div class="app-state-view__icon" aria-hidden="true">

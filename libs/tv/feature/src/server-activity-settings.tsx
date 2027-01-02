@@ -1,4 +1,4 @@
-import { TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvSelect } from '@iptvnator/tv/ui';
 import type { TvModel } from './use-tv';
 
 export function ServerActivitySettings({ tv }: { tv: TvModel }) {
@@ -76,7 +76,7 @@ function OutgoingActivity({ activity }: { activity: TvModel['activitySync'] }) {
             ) : null}
             {sync.conflicts.map((conflict) => (
                 <div class="filters" key={JSON.stringify(conflict.address)}>
-                    <span>{conflict.title || 'Viewing progress'}</span>
+                    <span>{asName(conflict.title) || 'Viewing progress'}</span>
                     <button onClick={() => void sync.resolve(conflict, false)}>
                         Keep server copy (TV retained)
                     </button>

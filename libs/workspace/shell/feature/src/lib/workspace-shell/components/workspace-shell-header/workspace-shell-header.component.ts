@@ -132,6 +132,8 @@ export class WorkspaceShellHeaderComponent {
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
     readonly isFavoriteFolderDrawer = input(false);
+    /** Touch phones add a source from the tab bar's More menu instead. */
+    readonly addSourceInTabBar = input(false);
     /**
      * Variant-aware labels: the drawer holds categories on portal routes,
      * type filters on sources/collection routes, and section navigation on
@@ -414,7 +416,7 @@ export class WorkspaceShellHeaderComponent {
             case 'parental-lock':
                 return this.parentalLockState() !== 'off';
             case 'add-source':
-                return true;
+                return !this.addSourceInTabBar();
         }
     }
 

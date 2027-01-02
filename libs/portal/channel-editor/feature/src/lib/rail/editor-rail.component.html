@@ -72,6 +72,16 @@
     >
         {{ 'CHANNEL_VISIBILITY.HIDE_NEW_CATEGORIES' | translate }}
     </mat-slide-toggle>
+    <mat-slide-toggle
+        class="editor-rail__switch"
+        labelPosition="before"
+        hideIcon
+        data-test-id="channel-editor-hide-separators"
+        [checked]="store.hidesSeparators()"
+        (change)="store.setHidesSeparators($event.checked)"
+    >
+        {{ 'CHANNEL_VISIBILITY.HIDE_SEPARATORS' | translate }}
+    </mat-slide-toggle>
     <h3 class="editor-rail__heading">
         {{ 'CHANNEL_VISIBILITY.RULES' | translate }}
     </h3>

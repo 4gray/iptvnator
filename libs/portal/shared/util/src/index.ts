@@ -17,6 +17,8 @@ export * from './lib/portal-collection-items';
 export * from './lib/live-epg-panel-state';
 export * from './lib/live-sidebar-state';
 export * from './lib/live-compact-viewport';
+export * from './lib/catalog-categories-fold.service';
+export * from './lib/live-overview-view-mode';
 export * from './lib/live-layout-sidebar-state.service';
 export * from './lib/live-categories-popover.token';
 export * from './lib/focus-handoff';

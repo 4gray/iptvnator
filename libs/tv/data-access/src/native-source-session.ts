@@ -15,6 +15,8 @@ interface SourceEvents {
     retryAlternative: () => boolean;
     failure: (message: string) => void;
     changed: () => void;
+    /** The stream is about to leave the element. */
+    leaving?: () => void;
 }
 
 /** Own one source pipeline, including any delayed optional decoder attach.
@@ -52,6 +54,7 @@ export class NativeSourceSession {
         this.hls.stop();
         this.attachingHls = false;
         this.ts.stop();
+        this.events.leaving?.();
         clearNativeSource(this.video);
     }
 
@@ -110,6 +113,7 @@ export class NativeSourceSession {
         this.activate();
         this.attachingHls = hls;
         this.attachingTs = !hls;
+        this.events.leaving?.();
         clearNativeSource(this.video);
         // Retire the native media download before opening the same URL via MSE.
         this.video.load();

@@ -1,10 +1,17 @@
-import { artwork, text, type Media, type Source } from '@iptvnator/tv/util';
+import {
+    tvStorageKey,
+    artwork,
+    text,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
 import {
     XTREAM_CATALOGUE_PAGE_SIZE,
     type XtreamCataloguePage,
 } from '@iptvnator/shared/interfaces';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import { validPage, verifyCatalogueSource } from './server-catalog-provider';
+import { verifyCatalogueSource } from './server-catalog-provider';
+import { validPage } from './server-catalog-page';
 
 const CATALOGUE_ARTWORK_KILL_SWITCH = 'iptvnator.tv.disableCatalogueArtwork';
 
@@ -12,7 +19,9 @@ export function catalogueArtworkEnabled(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(CATALOGUE_ARTWORK_KILL_SWITCH) !== '1'
+            window.localStorage.getItem(
+                tvStorageKey(CATALOGUE_ARTWORK_KILL_SWITCH)
+            ) !== '1'
         );
     } catch {
         return true;

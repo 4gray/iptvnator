@@ -1,10 +1,16 @@
-import { TvSelect } from '@iptvnator/tv/ui';
+import {
+    setTvLanguage,
+    tvLanguage,
+    tvLanguages,
+    TvSelect,
+} from '@iptvnator/tv/ui';
 import {
     applyTvTheme,
     normalizeTvTheme,
     tvThemes,
     type UserData,
 } from '@iptvnator/tv/util';
+import { samsungFilePlayer } from '@iptvnator/tv/data-access';
 import { useEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 
@@ -74,6 +80,7 @@ export function SettingsPreferences({
     const [values, setValues] = useState<Values>(persisted);
     const [saved, setSaved] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [language, setLanguage] = useState(tvLanguage);
     useEffect(() => {
         setValues(persisted);
     }, [persistedKey]);
@@ -93,6 +100,7 @@ export function SettingsPreferences({
     const save = (event: SubmitEvent) => {
         event.preventDefault();
         const draft = values;
+        const form = event.currentTarget as HTMLFormElement;
         const persist = async () => {
             setSaving(true);
             try {
@@ -112,8 +120,11 @@ export function SettingsPreferences({
                               ),
                           }
                 );
+                saveSamsungFilePlayer(form);
                 setSaved(true);
                 tv.setError('');
+                // Restarts the app in the new language.
+                if (language !== tvLanguage()) setTvLanguage(language);
             } catch {
                 tv.setError(
                     'Settings could not be saved.',
@@ -182,6 +193,22 @@ export function SettingsPreferences({
                     />
                 </label>
             ) : null}
+            {category === 'layout' ? (
+                <label>
+                    Language
+                    <TvSelect
+                        label="Language"
+                        focusKey="settings:language:value"
+                        value={language}
+                        options={tvLanguages}
+                        onChange={(next) => {
+                            setLanguage(next);
+                            setSaved(false);
+                        }}
+                    />
+                </label>
+            ) : null}
+            <FilePlayerSetting tab={category} changed={() => setSaved(false)} />
             <button
                 class="primary"
                 disabled={saving}
@@ -191,5 +218,39 @@ export function SettingsPreferences({
             </button>
             {saved ? <p role="status">Settings saved on this TV.</p> : null}
         </form>
+    );
+}
+
+const FILE_PLAYER_FIELD = 'samsungFilePlayer';
+function saveSamsungFilePlayer(form: HTMLFormElement) {
+    const box = form.elements.namedItem(FILE_PLAYER_FIELD);
+    if (box instanceof HTMLInputElement) samsungFilePlayer.set(box.checked);
+}
+/** Samsung TVs only. HTML video there never shows the subtitles inside a file. */
+function FilePlayerSetting({
+    tab,
+    changed,
+}: {
+    tab: Category;
+    changed: () => void;
+}) {
+    if (tab !== 'playback' || !samsungFilePlayer.available()) return null;
+    return (
+        <>
+            <label class="check">
+                <input
+                    type="checkbox"
+                    name={FILE_PLAYER_FIELD}
+                    data-focus={`settings:${FILE_PLAYER_FIELD}:value`}
+                    defaultChecked={samsungFilePlayer.enabled()}
+                    onChange={changed}
+                />
+                Samsung player for films and episodes
+            </label>
+            <p class="muted">
+                Shows the subtitles and audio languages stored in MKV and MP4
+                files. Turn it off if a title does not play.
+            </p>
+        </>
     );
 }

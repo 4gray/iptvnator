@@ -5,15 +5,18 @@ import type { Source, UserData } from '@iptvnator/tv/util';
 
 export function createSourceSwitcher(options: {
     stop: () => void;
+    owns: () => boolean;
     update: (change: (data: UserData) => UserData) => Promise<void>;
+    manualSwitch: { current?: string };
     selected: () => void;
     clearError: (label: string) => void;
     setError: (message: string, retry?: () => void, label?: string) => void;
 }) {
     return async function select(
         activeId: string,
-        owns = () => true
+        playbackOwns?: () => boolean
     ): Promise<boolean> {
+        const owns = () => options.owns() && (playbackOwns?.() ?? true);
         if (!owns()) return false;
         options.stop();
         try {
@@ -21,6 +24,12 @@ export function createSourceSwitcher(options: {
                 if (!owns()) return data;
                 if (!data.sources.some((source) => source.id === activeId))
                     throw new Error('Source unavailable');
+                // Playback supplies its own cancellation owner. Only direct
+                // choices in Sources or Active source belong to Home Back.
+                if (activeId !== data.activeId)
+                    options.manualSwitch.current = playbackOwns
+                        ? undefined
+                        : activeId;
                 return { ...data, activeId };
             });
             if (!owns()) return false;
@@ -28,6 +37,8 @@ export function createSourceSwitcher(options: {
             options.selected();
             return true;
         } catch {
+            if (options.manualSwitch.current === activeId)
+                options.manualSwitch.current = undefined;
             if (owns())
                 options.setError(
                     'Source selection was not saved.',

@@ -4,6 +4,7 @@ import {
     fillTvField,
     addSource,
     backend,
+    chooseTv,
     nav,
     start,
     cardAction,
@@ -313,6 +314,40 @@ test('Back on Home cancels a pending source connection and offers a retry', asyn
         connection.release();
     }
 });
+
+for (const control of ['Sources', 'Active source']) {
+    test(`Home Back cancels a saved source switched through ${control}`, async ({
+        page,
+    }) => {
+        await start(page);
+        await addSource(page, 'xtream');
+        await addSource(page, 'm3u');
+        await nav(page, 'Sources');
+        const connection = await holdSourceConnection(page);
+        try {
+            if (control === 'Sources')
+                await page
+                    .locator('.source-row')
+                    .getByRole('button', { name: 'TV xtream', exact: true })
+                    .click();
+            else
+                await chooseTv(page, 'Active source', {
+                    label: 'TV xtream · XTREAM',
+                });
+            await expect.poll(connection.requested).toBe(true);
+            await expect(
+                page.locator('[data-focus="nav:home"]')
+            ).toHaveAttribute('aria-current', 'page');
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('alert')).toContainText(
+                'Connection cancelled'
+            );
+            await expect(page.locator('.loading')).toBeHidden();
+        } finally {
+            connection.release();
+        }
+    });
+}
 
 for (const screen of ['Movies', 'Settings']) {
     test(`Back from ${screen} leaves a source that is still starting connected`, async ({

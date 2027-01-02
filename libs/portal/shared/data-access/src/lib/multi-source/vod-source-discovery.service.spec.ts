@@ -261,6 +261,38 @@ describe('VodSourceDiscoveryService — Stalker copies', () => {
         expect(sources).toHaveLength(4);
     });
 
+    it('also searches by the name the portal gives the movie being viewed', async () => {
+        stalkerLab.set(true);
+        const own = { ...stalkerRow('open', 7, '3'), title: 'Дюна' };
+        const other = { ...stalkerRow('other', 12, '5'), title: 'Дюна HD' };
+        find.mockImplementation(async ({ title }) =>
+            title === 'Dune' ? [own] : [own, other]
+        );
+        const service = createService();
+        const request = { title: 'Dune', year: 2021 };
+        const { sources } = await service.discover({
+            ...request,
+            catalog: { title: 'Дюна' },
+        });
+
+        expect(find).toHaveBeenLastCalledWith({
+            title: 'Дюна',
+            year: 2021,
+            stalker: true,
+        });
+        expect(sources.map((source) => source.contentId)).toEqual([7, 12]);
+
+        // Also with the lab off, where the portal has no saved catalog.
+        stalkerLab.set(false);
+        await service.discover({ ...request, catalog: { title: 'Дюна' } });
+        expect(find).toHaveBeenLastCalledWith({ title: 'Дюна', year: 2021 });
+
+        // Any other page has no name of its own to add.
+        find.mockClear();
+        await service.discover(request);
+        expect(find).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves out what the parental lock withholds or may withhold', async () => {
         stalkerLab.set(true);
         lockActive.set(true);

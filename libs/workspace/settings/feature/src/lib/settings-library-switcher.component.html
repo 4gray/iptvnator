@@ -113,6 +113,15 @@
         </div>
     </div>
 }
+@if (canDiscover) {
+    <app-settings-server-discovery
+        [busy]="busy()"
+        [servers]="servers()"
+        [unreachable]="unreachable()"
+        (picked)="useFound($event)"
+        (moved)="readdress($event.server, $event.found)"
+    />
+}
 <div class="setting-item">
     <div class="setting-item__meta">
         <p>{{ 'SOURCE_SYNC.SIZE_HINT' | translate }}</p>
@@ -167,6 +176,7 @@
                 "
             >
                 <input
+                    #tokenField
                     appFieldControl
                     type="password"
                     [(ngModel)]="token"

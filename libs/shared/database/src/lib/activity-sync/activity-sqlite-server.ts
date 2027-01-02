@@ -10,10 +10,15 @@ import {
     type ActivityState,
     type ActivitySourceContext,
     type ActivityListResponse,
+    type ActivityResumePreviewResponse,
     DEFAULT_PERSONAL_SCOPE,
     type PersonalScope,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { ensureActivitySchema } from './activity-schema';
+import {
+    projectResumePreview,
+    type ResumePreviewRow,
+} from './activity-resume-preview';
 
 /** No TTL on receipts/reset barriers: safe compaction needs a separate rebootstrap protocol. */
 export class SqliteActivityServerStore {
@@ -134,6 +139,43 @@ export class SqliteActivityServerStore {
             })),
             ...(rows.length > 100 ? { cursor: page[99].address_key } : {}),
         };
+    }
+
+    /** Read-only projection over one exact indexed source/profile range. */
+    resumePreview(
+        instanceId: string,
+        source: ActivitySourceContext,
+        sourceEtag: string,
+        scope: PersonalScope,
+        limit: number,
+        cursor?: string
+    ): ActivityResumePreviewResponse {
+        const [from, to] = activityScopeKeyRange(
+            instanceId,
+            source.sourceId,
+            source.sourceIncarnation,
+            scope
+        );
+        const rows = this.database
+            .prepare(
+                `SELECT address, value, address_key
+            FROM activity_server_states
+            WHERE instance_id = ? AND source_id = ? AND source_incarnation = ?
+            AND address_key > ? AND address_key < ? ORDER BY address_key`
+            )
+            .iterate(
+                instanceId,
+                source.sourceId,
+                source.sourceIncarnation,
+                from,
+                to
+            ) as Iterable<ResumePreviewRow>;
+        return projectResumePreview(
+            rows,
+            { instanceId, context: source, sourceEtag, scope },
+            limit,
+            cursor
+        );
     }
 
     private authorize(address: ActivityAddress): void {

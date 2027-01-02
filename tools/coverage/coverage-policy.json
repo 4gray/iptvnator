@@ -419,6 +419,13 @@
                 "e2eTags": ["@settings"]
             },
             {
+                "name": "workspace-whats-new-ui",
+                "root": "libs/workspace/whats-new/ui",
+                "sourceRoot": "libs/workspace/whats-new/ui/src",
+                "validationCommand": "pnpm nx test workspace-whats-new-ui",
+                "e2eTags": ["@settings"]
+            },
+            {
                 "name": "workspace-dashboard-feature",
                 "root": "libs/workspace/dashboard/feature",
                 "sourceRoot": "libs/workspace/dashboard/feature/src",

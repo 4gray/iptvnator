@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
+import { TvDialog, TvSelect, asName } from '@iptvnator/tv/ui';
 import type { Category, Kind, ProviderClient } from '@iptvnator/tv/util';
 import type { TvCategorySelection } from './use-category-selection';
 import { CategorySelectionSettings } from './category-selection-settings';
@@ -58,7 +58,7 @@ export function CategoryPicker({
                             { value: '', label: 'All categories' },
                             ...browse.categories.map((c) => ({
                                 value: c.id,
-                                label: c.name,
+                                label: asName(c.name),
                             })),
                         ]}
                         onChange={browse.choose}

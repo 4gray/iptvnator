@@ -12,7 +12,7 @@ import {
     gridTime,
     guideWindow,
 } from '@iptvnator/tv/util';
-import { restoreFocus } from '@iptvnator/tv/ui';
+import { asName, restoreFocus } from '@iptvnator/tv/ui';
 import { useGridGuide, useGridRows } from './use-grid-guide';
 import { useGridNavigation } from './use-grid-navigation';
 import { GridGuideRows } from './grid-guide-rows';
@@ -217,12 +217,12 @@ export function GridSchedule({
             <footer class="grid-details">
                 <div>
                     <small>
-                        {channel?.title ?? 'Choose a channel'}
+                        {asName(channel?.title) ?? 'Choose a channel'}
                         {program
                             ? ` · ${gridTime(program.start)}–${gridTime(program.end)}`
                             : ''}
                     </small>
-                    <h2>{program?.title ?? 'Live TV'}</h2>
+                    <h2>{asName(program?.title) ?? 'Live TV'}</h2>
                     <div
                         class="grid-description"
                         tabIndex={0}

@@ -8,7 +8,7 @@
     right: 20px;
     bottom: calc(
         var(--pwa-update-bottom-clearance, 20px) +
-            env(safe-area-inset-bottom, 0px)
+            var(--app-tab-bar-height, 0px) + env(safe-area-inset-bottom, 0px)
     );
     width: 320px;
     max-width: calc(100vw - 40px);
@@ -75,6 +75,7 @@
         right: 12px;
         bottom: calc(
             var(--pwa-update-bottom-clearance, 12px) +
+                var(--app-tab-bar-height, 0px) +
                 env(safe-area-inset-bottom, 0px)
         );
         left: 12px;

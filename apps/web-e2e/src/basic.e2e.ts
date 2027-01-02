@@ -327,9 +327,10 @@ test('@web keyboard shortcuts header fits a phone width', async ({ page }) => {
     const heading = dialog.getByRole('heading', { name: 'Keyboard shortcuts' });
     await expect(heading).toBeVisible();
     await page.setViewportSize({ width: 360, height: 740 });
+    // At phone width the `lg` dialog is full screen, edge to edge.
     await expect
         .poll(() => dialog.evaluate((el) => el.getBoundingClientRect().width))
-        .toBeLessThanOrEqual(328);
+        .toBe(360);
     const chip = dialog.locator('.app-dialog__header-end');
     const close = dialog.getByRole('button', {
         name: 'Close dialog',

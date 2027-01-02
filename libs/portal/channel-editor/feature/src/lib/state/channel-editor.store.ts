@@ -8,6 +8,7 @@ import {
     createRandomId,
     emptyChannelVisibility,
     hideNewCategories,
+    hideSeparatorChannels,
     isUnseenCategoryHidden,
     keepOnlySelected,
     removeVisibilityRule,
@@ -52,6 +53,9 @@ export class ChannelEditorStore {
     readonly rules = computed(() => this.visibility().rules);
     readonly hidesNewCategories = computed(
         () => this.visibility().knownCategories !== undefined
+    );
+    readonly hidesSeparators = computed(
+        () => this.visibility().separators !== 'shown'
     );
     readonly isHidden = computed(
         () => channelHiddenTest(this.visibility()) ?? (() => false)
@@ -161,6 +165,14 @@ export class ChannelEditorStore {
             labelKey: hide
                 ? 'CHANNEL_VISIBILITY.NEW_CATEGORIES_HIDDEN'
                 : 'CHANNEL_VISIBILITY.NEW_CATEGORIES_SHOWN',
+        });
+    }
+
+    setHidesSeparators(hide: boolean): void {
+        this.apply((state) => hideSeparatorChannels(state, hide), {
+            labelKey: hide
+                ? 'CHANNEL_VISIBILITY.SEPARATORS_HIDDEN'
+                : 'CHANNEL_VISIBILITY.SEPARATORS_SHOWN',
         });
     }
 

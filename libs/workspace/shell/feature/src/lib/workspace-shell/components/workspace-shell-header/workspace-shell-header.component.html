@@ -247,7 +247,7 @@
             class="header-actions header-actions--global"
             [class.header-actions--divided]="hasInlineContextualActions()"
         >
-            @if (isActionInline('add-source')) {
+            @if (!addSourceInTabBar() && isActionInline('add-source')) {
                 <button
                     type="button"
                     mat-icon-button

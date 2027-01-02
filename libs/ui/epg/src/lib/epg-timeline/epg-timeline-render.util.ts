@@ -1,4 +1,4 @@
-import { TIMELINE_MINUTE_MS, TimelineBlock } from './epg-timeline.utils';
+import { TIMELINE_MINUTE_MS, type TimelineBlock } from './epg-timeline.model';
 
 // ───────────────────────── short-programme strategy ─────────────────────────
 // A proportional ribbon makes a 5-minute programme a 2px sliver. The fixes:

@@ -209,6 +209,7 @@
 <app-fullscreen-channel-panel
     [stage]="fullscreenSurface"
     [enabled]="channelPanelAvailable()"
+    [framePlaylistId]="resolvedPlayback()?.catalogIdentity?.playlistId"
 />
 
 @let androidLinkStatus = recoveryActions.androidLinkStatus();
@@ -222,6 +223,12 @@
     </span>
 }
 
+@if (!visiblePlaybackDiagnostic()) {
+    <app-channel-frame-poster
+        [playback]="resolvedPlayback()"
+        [host]="fullscreenSurface"
+    />
+}
 @if (visiblePlaybackDiagnostic(); as issue) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
@@ -262,7 +269,7 @@
         "
         (androidExternalRequested)="androidExternal.choose()"
         (retryRequested)="retryPlayback()"
-        (playerRequested)="requestRecommendedPlayer($event)"
+        (playerRequested)="recoveryActions.requestRecommendedPlayer($event)"
         (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
         (sourceCheckRequested)="sourceCheckRequested.emit($event)"
     />

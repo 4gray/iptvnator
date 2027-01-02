@@ -1,5 +1,5 @@
 import { activeFavorite, activeFavoriteMatcher } from './favorites-scope';
-import type { Media, UserData } from '@iptvnator/tv/util';
+import { tvStorageKey, type Media, type UserData } from '@iptvnator/tv/util';
 
 const FAVORITE_PROJECTION_KILL_SWITCH =
     'iptvnator.tv.disableFavoritesProjection';
@@ -8,7 +8,9 @@ export function favoriteProjectionEnabled(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(FAVORITE_PROJECTION_KILL_SWITCH) !== '1'
+            window.localStorage.getItem(
+                tvStorageKey(FAVORITE_PROJECTION_KILL_SWITCH)
+            ) !== '1'
         );
     } catch {
         return true;

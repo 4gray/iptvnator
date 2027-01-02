@@ -48,6 +48,11 @@ export interface ChannelVisibilityState {
     knownCategories?: string[];
     /** Channels a refresh added, by key, with the time it saw them first. */
     added?: Record<string, number>;
+    /**
+     * Absent hides the headings a provider lists as channels
+     * (`isSeparatorChannelName`); `shown` keeps them in the lists.
+     */
+    separators?: 'shown';
 }
 
 export function emptyChannelVisibility(): ChannelVisibilityState {
@@ -88,6 +93,8 @@ export function isChannelVisibilityState(
         isStringList(value['onlySelected']) &&
         (value['knownCategories'] === undefined ||
             isStringList(value['knownCategories'])) &&
+        (value['separators'] === undefined ||
+            value['separators'] === 'shown') &&
         (value['added'] === undefined ||
             (isRecord(value['added']) &&
                 Object.values(value['added']).every(

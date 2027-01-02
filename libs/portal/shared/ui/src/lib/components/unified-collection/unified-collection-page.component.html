@@ -11,6 +11,8 @@
     <div
         class="collection-header"
         [class.collection-header--favorites]="enableFavoriteFolders()"
+        [class.collection-header--rail]="folderView.folders().length > 0"
+        [class.collection-header--watched]="showWatchedTab()"
     >
         <h1 class="collection-title">{{ title() | translate }}</h1>
         <div class="collection-header-actions" aria-hidden="true">
@@ -101,6 +103,8 @@
     <div
         class="collection-header"
         [class.collection-header--favorites]="enableFavoriteFolders()"
+        [class.collection-header--rail]="folderView.folders().length > 0"
+        [class.collection-header--watched]="showWatchedTab()"
     >
         <div class="collection-heading">
             <!-- A folded folders or lists rail comes back from here, the
@@ -255,11 +259,17 @@
                     (change)="onScopeChange($event.value)"
                     hideSingleSelectionIndicator
                 >
-                    <mat-button-toggle value="playlist">
+                    <mat-button-toggle
+                        value="playlist"
+                        [matTooltip]="'PORTALS.THIS_PLAYLIST' | translate"
+                    >
                         <mat-icon>playlist_play</mat-icon>
                         <span>{{ 'PORTALS.THIS_PLAYLIST' | translate }}</span>
                     </mat-button-toggle>
-                    <mat-button-toggle value="all">
+                    <mat-button-toggle
+                        value="all"
+                        [matTooltip]="'PORTALS.ALL_PLAYLISTS' | translate"
+                    >
                         <mat-icon>public</mat-icon>
                         <span>{{ 'PORTALS.ALL_PLAYLISTS' | translate }}</span>
                     </mat-button-toggle>

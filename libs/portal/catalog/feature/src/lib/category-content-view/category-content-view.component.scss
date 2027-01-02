@@ -45,6 +45,36 @@
     @include panel.standard-panel-title();
 }
 
+// The title as the way to the folded categories rail: the heading's own type
+// and a target a finger can hit.
+.category-title__dropdown {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    max-width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    mat-icon {
+        flex: none;
+    }
+}
+
 .category-subtitle {
     @include panel.standard-panel-subtitle();
 }
@@ -76,11 +106,15 @@
     justify-content: center;
     gap: var(--app-space-1-5);
     flex-shrink: 0;
-    min-height: 32px;
+    // The sort chip is a plain div and the removable ones are Material
+    // buttons, which bring their own 40px height: one height for the row.
+    box-sizing: border-box;
+    height: 32px;
     border-radius: 999px;
     color: var(--app-body-color, var(--mat-sys-on-surface-variant));
     @include mat.button-overrides(
         (
+            text-container-height: 32px,
             text-label-text-color: currentColor,
             text-state-layer-color: currentColor,
         )

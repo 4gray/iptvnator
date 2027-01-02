@@ -1,4 +1,4 @@
-import type { UserData } from './index';
+import type { UserData } from './models';
 export type SetupPurpose = 'source' | 'settings';
 /**
  * Playback switches, same names and defaults as desktop. Optional so a TV and

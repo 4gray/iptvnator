@@ -24,6 +24,7 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
+import { ChannelFramePeekComponent } from '../../channel-frame-peek/channel-frame-peek.component';
 import { offerRowMenuActions } from '../channel-context-menu/channel-row-menu-actions';
 import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
 import { VisibleEpgKeys } from '../visible-epg-keys';
@@ -34,6 +35,7 @@ import { VisibleEpgKeys } from '../visible-epg-keys';
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './channel-list-item.component.html',
     imports: [
+        ChannelFramePeekComponent,
         DatePipe,
         DragDropModule,
         MatIcon,
@@ -59,6 +61,8 @@ export class ChannelListItemComponent {
     readonly dragEnded = output<void>();
     readonly logo = input<string | null | undefined>('');
     readonly name = input('');
+    /** The row's source, for its kept frame on hover (multiview picker). */
+    readonly framePlaylistId = input<string | null>(null);
     readonly disabled = input(false);
     /** Its source hides this channel; collections still list it. */
     readonly hidden = input(false);

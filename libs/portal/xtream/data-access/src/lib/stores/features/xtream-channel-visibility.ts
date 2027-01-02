@@ -64,7 +64,8 @@ export function visibleXtreamLiveStreams(
     const isHidden = channelHiddenTest(state);
     if (!isHidden) return streams;
     const identify = createXtreamChannelIdentifier(categories);
-    return streams.filter((stream) => !isHidden(identify(stream)));
+    const visible = streams.filter((stream) => !isHidden(identify(stream)));
+    return visible.length === streams.length ? streams : visible;
 }
 
 /** Without the ones a refresh added while new categories stay hidden. */

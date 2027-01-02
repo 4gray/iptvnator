@@ -68,6 +68,16 @@ describe('StateViewComponent', () => {
         expect(host.querySelector('mat-icon')).not.toBeNull();
     });
 
+    it('shows the icon when the drawing fails to load', () => {
+        fixture.componentRef.setInput('mascot', 'episodes');
+        fixture.detectChanges();
+        host.querySelector('img')?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+
+        expect(host.querySelector('img')).toBeNull();
+        expect(host.querySelector('mat-icon')).not.toBeNull();
+    });
+
     it.each([1, 2, 3, 4] as const)('renders an h%i on request', (level) => {
         fixture.componentRef.setInput('headingLevel', level);
         fixture.detectChanges();

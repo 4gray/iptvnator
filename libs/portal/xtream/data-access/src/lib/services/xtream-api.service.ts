@@ -18,6 +18,7 @@ import {
     normalizeXtreamServerUrl,
 } from '@iptvnator/shared/interfaces';
 import { XtreamAccountInfo } from '../account-info/account-info.interface';
+import { normalizeXtreamSeriesEpisodes } from './xtream-series-episode-fields';
 
 /**
  * Xtream API credentials
@@ -282,7 +283,7 @@ export class XtreamApiService {
         seriesId: string | number,
         options?: XtreamRequestOptions
     ): Promise<XtreamSerieDetails> {
-        return this.sendRequest(
+        const details = await this.sendRequest<XtreamSerieDetails>(
             credentials,
             {
                 action: XtreamCodeActions.GetSeriesInfo,
@@ -290,6 +291,7 @@ export class XtreamApiService {
             },
             options
         );
+        return normalizeXtreamSeriesEpisodes(details);
     }
 
     /**

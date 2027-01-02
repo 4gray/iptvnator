@@ -63,8 +63,12 @@ describe('compileChannelPattern', () => {
 
 describe('channel visibility', () => {
     it('skips the pass over the list while nothing is hidden', () => {
-        expect(channelHiddenTest(undefined)).toBeNull();
-        expect(channelHiddenTest(emptyChannelVisibility())).toBeNull();
+        expect(
+            channelHiddenTest({
+                ...emptyChannelVisibility(),
+                separators: 'shown',
+            })
+        ).toBeNull();
         expect(withoutHiddenChannels(all, undefined, (item) => item)).toBe(all);
     });
 

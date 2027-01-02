@@ -76,6 +76,21 @@ test('locked graph contains exact public registry digests and platform-compatibl
     }
 });
 
+test('Cloudflare CLI overrides only the pinned Miniflare ws dependency', () => {
+    const { overrides } = require('./cloudflare-cli/package.json');
+    const { packages } = require('./cloudflare-cli/package-lock.json');
+    const miniflare = packages['node_modules/miniflare'];
+    const versions = Object.entries(packages)
+        .filter(([name]) => name.endsWith('node_modules/ws'))
+        .map(([, entry]) => entry.version);
+    assert.deepEqual(versions, ['8.23.4']);
+    assert.deepEqual(overrides, {
+        [`miniflare@${miniflare.version}`]: {
+            [`ws@${miniflare.dependencies.ws}`]: '8.23.4',
+        },
+    });
+});
+
 test('layout verifies runtime entry, Node and specific native keyring version', (t) => {
     const root = temp(t);
     fs.writeFileSync(path.join(root, 'node.exe'), 'synthetic');

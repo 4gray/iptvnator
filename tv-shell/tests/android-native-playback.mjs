@@ -52,8 +52,9 @@ try {
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
         '-t', '4', '-c:v', 'ffv1', '-c:a', 'copy', unsupported]);
     const unsupportedAudio = join(fixtures, 'synthetic-unsupported-audio.mkv');
+    // TrueHD is left out of the bundled FFmpeg decoders (AC-3, E-AC-3, DTS, MP3).
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
-        '-t', '4', '-c:v', 'copy', '-c:a', 'dca', '-strict', 'experimental', unsupportedAudio]);
+        '-t', '4', '-c:v', 'copy', '-c:a', 'truehd', '-strict', 'experimental', unsupportedAudio]);
     const audioOnly = join(fixtures, 'synthetic-audio.m4a');
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
         '-vn', '-c:a', 'copy', audioOnly]);

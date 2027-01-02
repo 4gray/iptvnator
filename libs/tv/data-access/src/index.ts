@@ -11,6 +11,13 @@ import { M3uProvider } from './m3u';
 export { tvLibraryReadOptimizations } from './library-read-optimizations';
 export * from './storage';
 export * from './player';
+export { fileSubtitles, subtitleEvent } from './avplay-session';
+export { restoreSubtitleLanguage } from './avplay-subtitle-options';
+export {
+    avplayForLive,
+    installAvplay,
+    samsungFilePlayer,
+} from './avplay-video';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,
@@ -129,6 +136,7 @@ export * from './server-activity';
 export * from './activity-projection';
 
 export * from './tv-activity-writer';
+export { TvActivityTransport } from './tv-activity-transport';
 export * from './tv-activity-position';
 export * from './tv-activity-store';
 export * from './activity-episode-identity';
@@ -138,6 +146,7 @@ export * from './history-projection';
 
 export * from './tv-history-store';
 export * from './tv-history-writer';
+export { TvHistoryTransport } from './tv-history-transport';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
 export {
@@ -180,3 +189,26 @@ export {
 export { NativeLiveStall } from './native-live-stall';
 
 export { CategorySelectionLibrary } from './category-selection-library';
+export {
+    MediaTracks,
+    nameTracks,
+    sourceTracks,
+    SUBTITLE_DELAY_STEP_MS,
+} from './media-tracks';
+export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
+export { mediaTrackOptions } from './media-track-options';
+export {
+    activityResumePreviews,
+    filterSupersededSeriesResumes,
+    carryVerifiedResumeMappings,
+    findActivityPreview,
+    observeActivityEpisodes,
+} from './activity-visible-resume';
+export {
+    ActivityResumeLibrary,
+    readResumePage,
+    visibleResumeEntries,
+    filterResumeEntries,
+    verifyResumePage,
+    type ResumePreviewPage,
+} from './activity-resume-preview';

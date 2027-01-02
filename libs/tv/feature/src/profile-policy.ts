@@ -1,14 +1,16 @@
 import { backendUrl } from '@iptvnator/tv/data-access';
-import type { LibrarySettings } from '@iptvnator/tv/util';
+import { tvStorageKey, type LibrarySettings } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 
 /** A policy hint only: never store a selected profile, PIN or bearer token. */
 const key = (library: LibrarySettings) =>
-    JSON.stringify([
-        'tv-default-pin-required',
-        backendUrl(library.url),
-        library.instanceId,
-    ]);
+    tvStorageKey(
+        JSON.stringify([
+            'tv-default-pin-required',
+            backendUrl(library.url),
+            library.instanceId,
+        ])
+    );
 
 export function knownProtectedDefault(library: LibrarySettings): boolean {
     try {
