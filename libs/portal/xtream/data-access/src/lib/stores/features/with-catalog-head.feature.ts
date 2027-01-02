@@ -1,4 +1,9 @@
-import { computed } from '@angular/core';
+import { computed, inject, Injector } from '@angular/core';
+import {
+    categoryHeadOwnerStamp,
+    categorySelectionClientFor,
+} from '@iptvnator/services/category-selection';
+import { toStreamType } from './with-content.state';
 import { signalStoreFeature, type, withComputed } from '@ngrx/signals';
 import type { ContentState } from './with-content.state';
 import {
@@ -6,6 +11,33 @@ import {
     type SelectionState,
     type XtreamSelectionItem,
 } from './with-selection.models';
+
+/** A verified linked selection must still own the head; an unknown capability
+ * may not be interpreted as permission to display an unscoped preview. */
+function categoryHeadCurrent(
+    head: NonNullable<ContentState['catalogHead']>,
+    injector: Injector
+): boolean {
+    if (
+        head.categorySelectionOwnerStamp !== undefined &&
+        categoryHeadOwnerStamp(injector) !== head.categorySelectionOwnerStamp
+    )
+        return false;
+    const client = categorySelectionClientFor(injector);
+    client?.observe();
+    if (client?.supports(head.playlistId)) {
+        const stamp = client.catalogHeadStamp({
+            sourceId: head.playlistId,
+            provider: 'xtream',
+            section: toStreamType(head.type) as 'movie' | 'series',
+        });
+        return !!stamp && stamp === head.categorySelectionStamp;
+    }
+    return (
+        !client?.mayRequireSelection(head.playlistId) &&
+        head.categorySelectionStamp === undefined
+    );
+}
 
 /**
  * What the catalog view shows while the selected movie or series list is
@@ -35,7 +67,7 @@ export function withCatalogHead() {
                     > & { currentPlaylist: { id: string } | null }
             >(),
         },
-        withComputed((store) => ({
+        withComputed((store, injector = inject(Injector)) => ({
             catalogHeadItems: computed(
                 (): readonly XtreamSelectionItem[] | null => {
                     const head = store.catalogHead();
@@ -49,6 +81,8 @@ export function withCatalogHead() {
                     ) {
                         return null;
                     }
+
+                    if (!categoryHeadCurrent(head, injector)) return null;
 
                     const selection = {
                         contentType,

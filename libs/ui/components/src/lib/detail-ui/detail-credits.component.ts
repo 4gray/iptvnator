@@ -12,7 +12,8 @@ const LEAD_CAST_LIMIT = 3;
 /**
  * Two text lines of credits inside the details hero: "Starring" with the
  * first three names and an "and more" link to the Cast & crew row, then
- * "Director". Nothing renders for an empty list.
+ * "Director". Nothing renders for an empty list. A host adds lines of its own
+ * by projection.
  */
 @Component({
     selector: 'app-detail-credits',

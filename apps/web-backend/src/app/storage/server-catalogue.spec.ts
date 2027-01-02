@@ -21,6 +21,87 @@ describe('stored catalogue lifetime and ownership', () => {
         jest.useRealTimers();
     });
 
+    it('cold artwork never starts or joins full index work; warm exact IDs remain available', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const titles = Array.from({ length: 5000 }, (_, i) => ({
+                stream_id: i + 1,
+                name: 'Synthetic ' + i,
+                stream_icon: 'https://art.invalid/' + (i + 1) + '.jpg',
+            }));
+            const fetch = jest.fn(async (_source, _kind, part) => {
+                await new Promise((resolve) => setTimeout(resolve, 120));
+                return part === 'titles' ? titles : [];
+            });
+            jest.spyOn(worker, 'buildCatalogueInWorker').mockImplementation(
+                async (rows, categories, input) =>
+                    buildCatalogueIndex(
+                        rows,
+                        categories,
+                        input.source,
+                        input.kind,
+                        input.key,
+                        input.revision
+                    )
+            );
+            const catalogue = new ServerCatalogue(storage, fetch);
+            const ids = JSON.stringify(
+                Array.from({ length: 40 }, (_, i) => String(i + 1))
+            );
+            const query = catalogueQuery({ ids, cacheOnly: '1' });
+            const tag = storage.revisions.etag(source._id);
+            const began = performance.now();
+            expect(await catalogue.page(source._id, query, tag)).toMatchObject({
+                items: [],
+                lookup: true,
+                uncached: true,
+                sourceEtag: tag,
+            });
+            const coldMs = performance.now() - began;
+            expect(fetch).not.toHaveBeenCalled();
+            const legacyStarted = performance.now();
+            const pending = catalogue.page(
+                source._id,
+                catalogueQuery({ ids }),
+                tag
+            );
+            expect(await catalogue.page(source._id, query, tag)).toMatchObject({
+                uncached: true,
+            });
+            const legacy = await pending;
+            const legacyMs = performance.now() - legacyStarted;
+            expect(legacy.items).toHaveLength(40);
+            expect(fetch).toHaveBeenCalledTimes(2);
+            const warmStarted = performance.now();
+            expect(await catalogue.page(source._id, query, tag)).toMatchObject({
+                items: legacy.items,
+                lookup: true,
+                sourceEtag: tag,
+            });
+            const warmMs = performance.now() - warmStarted;
+            expect(fetch).toHaveBeenCalledTimes(2);
+            storage.playlists.upsert(
+                { ...source, username: 'replacement' },
+                { keepPayload: false }
+            );
+            storage.revisions.bump(source._id);
+            await expect(
+                catalogue.page(source._id, query, tag)
+            ).rejects.toMatchObject({ status: 412 });
+            expect(
+                await catalogue.page(
+                    source._id,
+                    query,
+                    storage.revisions.etag(source._id)
+                )
+            ).toMatchObject({ uncached: true, items: [] });
+            expect(fetch).toHaveBeenCalledTimes(2);
+            console.info(
+                '40 exact IDs / 5000 synthetic titles, 120ms provider delay each:',
+                { coldMs, legacyMs, warmMs }
+            );
+        }));
+
     it.each([
         { serverUrl: 'not-a-url' },
         { serverUrl: 'ftp://provider.invalid' },

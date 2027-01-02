@@ -48,6 +48,9 @@ Disconnect selects the local library in Touch and TV layouts. Selecting a separa
 source-sync server on a hosted page keeps that choice after a reload.
 Remove pairing also erases the device's
 stored credential. Server-side revocation is available under Paired devices.
+The hosted bridge permits reading and updating [category selections](../docs/architecture/category-selection.md)
+under the same verified server connection. Requests carry the active profile
+scope and section. Updates also require the current selection revision.
 Reconnect accepts a saved pairing only after the server reports the matching
 instance ID. A different instance at the same address requires its own pairing.
 When you switch back to a desktop server that revoked this device, Android
@@ -62,7 +65,9 @@ provider URLs; hosted-server URLs stay inside the app.
 In Android, choose **Settings → Connectivity** and tap **Scan QR code** under
 **Library connection**. Scan the **Pair a device** QR from the
 server's **Paired devices** section, or tap **Choose image** in the scanner to
-read it from a saved screenshot or photo. A phone camera also opens the QR's landing
+read it from a saved screenshot or photo. This option stays available if you
+deny camera permission. On an empty phone library, **Connect to library** opens
+the same connection settings. A phone camera also opens the QR's landing
 page, where **Open IPTVnator** opens the same pairing flow using
 `iptvnator://pair?server=<encoded-origin>&invite=<invite-id>`. Android shows
 the exact server address and asks for confirmation before contacting it. Compare
@@ -98,6 +103,14 @@ and dynamic client registration on the Access application. Allow exactly
 keeps tokens in Android Keystore-backed storage and runs the bundled UI with
 a native bridge for the selected server's API. A manually entered Access URL
 can still open the web player in the system browser.
+
+Before pairing a TV, configure the [two TV enrollment paths](../docs/architecture/pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
+For a TV that shows a phone approval QR, use **Scan QR code** on a phone
+already paired with that server. Enable **Allow this device to approve
+pairing** for the phone on the desktop first. Check the server address,
+approve the TV and complete browser sign-in. A link from a different server
+cannot switch the phone's library. If the code expires, request a new one
+on the TV. A manually entered protected server address offers the QR scanner.
 
 Each Access library uses its own HTTP `.localhost` origin for the bundled UI.
 The WebView can play plain HTTP streams directly. The native bridge sends Access
@@ -176,7 +189,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
   In a dialog, Down visits the controls scrolled past the bottom of its body
-  before the footer buttons.
+  before the footer buttons. A collapsed section keeps its summary reachable
+  and skips the fields inside until the section opens.
   In the source switcher, Up/Down highlight sources. Left/Right move the search
   caret. At the end of the field, Right opens the highlighted source's actions
   on Android TV. Menu opens the same actions through the app's keyboard handler,
@@ -230,7 +244,10 @@ from the configured `--www` directory, with symbolic links confined to that dire
   TV settings screen.
 - During playback, use **Open in another player** at the top of the video,
   including in fullscreen. Choose the built-in player or **Another app…** for
-  Android's app chooser, even if a preferred app is saved. The menu works on
+  Android's app chooser. For films and episodes, a preferred VLC, MX Player or
+  Just Player opens directly instead: it starts at the current position and
+  reports back where it stopped, which updates the saved progress and watched
+  state. The menu works on
   TVs, phones and tablets without waiting for a playback error. On narrow
   players its labelled icon opens the same menu; Menu on a remote does too.
   The choice applies to the current playback and does not change the default
@@ -262,7 +279,9 @@ player** to compare the two engines on the same stream.
 The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
-decode AC-3 when the device cannot handle it. For live Stalker and Ministra
+decode AC-3, E-AC-3 and DTS when the device cannot handle them. When the web
+player shows a picture but decodes no sound, its notice offers **Open in
+built-in player** if Media3 is enabled and can take the stream. For live Stalker and Ministra
 channels with temporary links, IPTVnator asks the portal for a fresh link
 when opening Media3 or returning to the web player. This works from Live TV,
 Favorites and Recently Viewed. A live HLS stream needs a usable manifest

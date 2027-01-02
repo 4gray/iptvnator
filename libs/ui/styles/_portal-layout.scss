@@ -208,12 +208,15 @@
 
     // ─── Phone layout ────────────────────────────────────────────────────────
     // Side by side, the 400px channel list leaves nothing for the player on a
-    // phone, so the two stack instead. The width needs `!important` because
-    // ResizableDirective writes the persisted desktop width inline; dragging
-    // is meaningless at full width, so the handle goes too.
+    // phone, so the two stack instead: the player on top, where the eye
+    // expects the picture, and the list under it, where the thumb is. The
+    // list comes first in the DOM, hence the reversed column (the M3U player
+    // does the same). The width needs `!important` because ResizableDirective
+    // writes the persisted desktop width inline; dragging is meaningless at
+    // full width, so the handle goes too.
     @include bp.width-below(phone) {
         :host {
-            flex-direction: column;
+            flex-direction: column-reverse;
         }
 
         .sidebar {
@@ -228,12 +231,12 @@
             // marked expanded, leaving no way to pick another channel.
             min-height: 72px;
             border-right: none;
-            border-bottom: 1px solid var(--app-separator);
+            border-top: 1px solid var(--app-separator);
 
             &.sidebar-collapsed {
                 max-height: 0;
                 min-height: 0;
-                border-bottom-color: transparent;
+                border-top-color: transparent;
             }
 
             .resize-handle {
@@ -259,14 +262,35 @@
         }
     }
 
-    // The player's floor, not the list's ceiling, is what has to hold — but
-    // only where the screen can afford it. A landscape phone already spends
-    // 30vh on the stacked categories panel, so claiming 240px more here left
-    // nothing for the channel list; there, the two panes just share what is
-    // left. Keyed on height because that, not width, is what runs out.
+    // A portrait phone has the height to give the picture its own shape: the
+    // player is exactly 16:9 at full width, so nothing is spent on black bars
+    // above and below it, and the channel list takes everything that is left.
+    // A landscape phone cannot afford that (16:9 at 640px is the whole
+    // screen), so there the two panes just share what is left, as above.
+    // Keyed on height because that, not width, is what runs out.
     @media #{bp.width-below(phone)} and #{bp.height-above(compact)} {
-        .content-container {
-            min-height: 240px;
+        // Collapsed, its `max-height: 0` above still wins.
+        .sidebar {
+            flex: 1 1 0;
+            max-height: none;
+        }
+
+        // Sized by its content while the list is on screen. With the list
+        // hidden (collapsed, or the guide is open) it keeps the whole body.
+        .sidebar:not(.sidebar-collapsed)
+            ~ .content-container:not(.is-guide):has(> .video-player) {
+            flex: 0 1 auto;
+
+            .video-player {
+                flex: none;
+                aspect-ratio: 16 / 9;
+                max-height: 45vh;
+            }
+        }
+
+        // Nothing is playing yet: the pane is empty and the list has the body.
+        .content-container:empty {
+            flex: none;
         }
     }
 }

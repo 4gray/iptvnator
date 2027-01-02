@@ -1,3 +1,4 @@
+export * from './lib/category-selection/category-selection-loader';
 export * from './lib/data.service';
 export { withIndexedDbExclusiveAccess } from './lib/indexeddb-exclusive-access';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
@@ -28,3 +29,4 @@ export * from './lib/server-storage-status.service';
 export * from './lib/server-access-token';
 export * from './lib/settings-profiles-state.token';
 export * from './lib/profile-switcher.token';
+export * from './lib/channel-frames';

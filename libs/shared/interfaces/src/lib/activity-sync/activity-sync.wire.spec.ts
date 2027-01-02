@@ -1,7 +1,9 @@
 import {
+    activityResumeRecency,
     parseActivityAddress,
     parseActivityOperation,
 } from './activity-sync.wire';
+import { emptyActivityState } from './activity-sync.reducer';
 import type {
     ActivityAddress,
     ActivityOperation,
@@ -20,6 +22,36 @@ const base = {
 };
 
 describe('activity wire boundary', () => {
+    it('orders delayed playback by capture time and manual decisions by commit time', () => {
+        const playedAt = '2026-01-01T10:00:00Z';
+        const updatedAt = '2026-01-01T10:30:00Z';
+        const imported = {
+            ...emptyActivityState(),
+            updatedAt,
+            resume: { positionSeconds: 30 },
+            positionMetadata: { contentXtreamId: 42, playedAt },
+        };
+        expect(activityResumeRecency(imported)).toBe(Date.parse(playedAt));
+        expect(activityResumeRecency({ ...imported, resume: null })).toBe(
+            Date.parse(updatedAt)
+        );
+        expect(
+            activityResumeRecency({
+                ...imported,
+                watched: true,
+                watchedOrigin: 'manual',
+            })
+        ).toBe(Date.parse(updatedAt));
+        expect(
+            activityResumeRecency({
+                ...imported,
+                owner: { deviceId: 'test', sessionId: 'test', sequence: 1 },
+                positionMetadata: undefined,
+            })
+        ).toBe(Date.parse(updatedAt));
+        expect(activityResumeRecency(emptyActivityState())).toBe(0);
+    });
+
     it.each([
         address.content,
         { provider: 'xtream', kind: 'episode', id: '42', seriesId: '7' },

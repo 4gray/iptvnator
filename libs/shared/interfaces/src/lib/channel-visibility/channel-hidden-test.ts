@@ -1,10 +1,15 @@
 import { compileChannelPattern } from './channel-pattern';
+import { isSeparatorChannelName } from './channel-separator';
 import type {
     ChannelIdentity,
     ChannelVisibilityState,
 } from './channel-visibility.model';
 
 export type ChannelHiddenTest = (channel: ChannelIdentity) => boolean;
+
+/** What a source without any decision hides: the provider's headings. */
+const hidesSeparator: ChannelHiddenTest = ({ name }) =>
+    isSeparatorChannelName(name);
 
 /** Which decision hides a channel when it has no entry of its own. */
 function createDefaultHiddenTest(
@@ -15,8 +20,11 @@ function createDefaultHiddenTest(
         .filter((matches) => matches !== null);
     const onlySelected = new Set(state.onlySelected);
     const known = state.knownCategories && new Set(state.knownCategories);
-    if (rules.length === 0 && onlySelected.size === 0 && !known) return null;
+    const separators = state.separators !== 'shown';
+    if (rules.length === 0 && onlySelected.size === 0 && !known)
+        return separators ? hidesSeparator : null;
     return ({ name, category }) =>
+        (separators && isSeparatorChannelName(name)) ||
         onlySelected.has(category) ||
         (known !== undefined && !known.has(category)) ||
         rules.some((matches) => matches(name));
@@ -26,13 +34,14 @@ const tests = new WeakMap<ChannelVisibilityState, ChannelHiddenTest | null>();
 
 /**
  * The one reading of the state: an entry decides for its channel, then the
- * rules, the "only selected" categories and the unseen ones. Null when the
- * state hides nothing, so a list can skip the pass over its channels.
+ * separator names, the rules, the "only selected" categories and the unseen
+ * ones. A source without a state hides the separators. Null when the state
+ * hides nothing, so a list can skip the pass over its channels.
  */
 export function channelHiddenTest(
     state: ChannelVisibilityState | null | undefined
 ): ChannelHiddenTest | null {
-    if (!state) return null;
+    if (!state) return hidesSeparator;
     const cached = tests.get(state);
     if (cached !== undefined) return cached;
     const byDefault = createDefaultHiddenTest(state);
@@ -54,9 +63,9 @@ export function withoutHiddenChannels<T>(
     identify: (channel: T) => ChannelIdentity
 ): T[] {
     const isHidden = channelHiddenTest(state);
-    return isHidden
-        ? channels.filter((channel) => !isHidden(identify(channel)))
-        : channels;
+    if (!isHidden) return channels;
+    const visible = channels.filter((channel) => !isHidden(identify(channel)));
+    return visible.length === channels.length ? channels : visible;
 }
 
 /** Whether a category the source did not have before stays hidden. */

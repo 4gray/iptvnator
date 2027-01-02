@@ -44,7 +44,11 @@ describe('compileChannelPattern', () => {
         ['hd * orbit', 'Orbit One HD', false],
         ['re:\\+\\d$', 'Orbit One +2', true],
         ['re:\\+\\d$', 'Orbit +2 One', false],
-        ['ЗВЕЗДА', 'Звезда HD', true],
+        ['СИГНАЛ-07', 'Сигнал-07 HD', true],
+        ['Xelo-01', 'Xélo-01 HD', false],
+        ['Xélo-01', 'Xelo-01 HD', false],
+        ['Xélo-01', 'Xe\u0301lo-01 HD', true],
+        ['re:^Xelo-01', 'Xélo-01 HD', false],
     ])('%s on %s is %s', (pattern, name, expected) => {
         expect(compileChannelPattern(pattern)?.(name)).toBe(expected);
     });
@@ -59,8 +63,12 @@ describe('compileChannelPattern', () => {
 
 describe('channel visibility', () => {
     it('skips the pass over the list while nothing is hidden', () => {
-        expect(channelHiddenTest(undefined)).toBeNull();
-        expect(channelHiddenTest(emptyChannelVisibility())).toBeNull();
+        expect(
+            channelHiddenTest({
+                ...emptyChannelVisibility(),
+                separators: 'shown',
+            })
+        ).toBeNull();
         expect(withoutHiddenChannels(all, undefined, (item) => item)).toBe(all);
     });
 

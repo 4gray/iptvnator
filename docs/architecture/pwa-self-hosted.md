@@ -80,6 +80,22 @@ keeps the public request ID in its history entry so a refresh can resume the
 pending request. The TV keeps the claim secret needed to retrieve its device
 credential.
 
+In **Paired devices**, **Revoke all paired devices** cancels invitations,
+pending approvals and existing device access across all connection modes.
+Hosting continues. **Reset connection setup** also stops the server, disables
+automatic startup and clears the local access code, phone approval password,
+saved network settings and local connector credential. The library, profiles
+and server identity stay in place. The reset does not delete the remote tunnel.
+
+The desktop stops the worker and any pending sign-in before resetting the
+connection. It clears credentials inside a SQLite transaction and keeps a
+`.connection-reset-pending` directory in the hosted data directory until file
+and settings cleanup and the transaction commit finish. A failed cleanup
+rolls back database changes, but files already removed cannot be restored.
+If setup is interrupted, correct any file access problem and choose **Reset
+connection setup** again. Hosting stays off until the retry succeeds, including
+after restarting the desktop app.
+
 ### Cloudflare Tunnel
 
 Under **Settings → Connectivity**, select **Cloudflare Tunnel**. Builds
@@ -105,6 +121,12 @@ The app checks the selected route again, closes the temporary CLI profile
 and then starts hosting. The sign-in expires after ten minutes. If a
 cleanup error appears, check the instructions before retrying.
 
+For the bundled connector the desktop waits for a complete console or JSON
+record announcing the metrics port on `127.0.0.1` from its own process.
+Until that announcement, the connector shows as starting. A successful
+local `/ready` probe requires HTTP 200. A failed probe reports an error.
+This local check is separate from verifying the public Access route.
+
 Publish an HTTP upstream of `http://127.0.0.1:4335` and preserve the public Host header. Cloudflare provides the public TLS endpoint. Existing saved configurations with origin certificates continue to use TLS. Enter the public HTTPS origin, Zero Trust
 team name and Access application AUD tag in IPTVnator.
 
@@ -112,7 +134,8 @@ Protect the public hostname with Access and enable Managed OAuth with dynamic
 client registration. Add the exact redirect
 `org.tvshell.iptvnator://oauth/callback` to the allowed URIs. Configure the
 Access policy for the intended viewers. The origin verifies Cloudflare's
-signed application assertion on each tunnel request. The browser web player uses
+signed application assertion on protected requests. The only optional public
+pairing paths are described below. The browser web player uses
 its Access session. Android opens **Sign in with Cloudflare Access** from the
 in-app QR scan and uses the returned OAuth session for its bundled player.
 While the browser is open, Android keeps one pending sign-in in its encrypted
@@ -139,6 +162,44 @@ The host can enable **Allow this device to approve pairing** for a paired
 Cloudflare device. Its Android **Pair a device** action creates a short-lived,
 single-use QR. The recipient still signs in through Access. Removing permission
 or revoking the issuing device invalidates its outstanding invitations.
+
+#### Optional TV approval through Cloudflare
+
+A new TV has no Access session. With only the hostname-wide policy, Access
+challenges its first request before it reaches IPTVnator. If you want TV
+approval, keep the hostname protected and add two more specific
+[Access application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
+on the same host. Apply the [Bypass policy](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)
+only to these two paths, without wildcards.
+
+- `/api/v1/device-pairing/tv-oauth/start` creates a short-lived request.
+- `/api/v1/device-pairing/tv-oauth/claim` checks the TV's private proof.
+
+These two paths accept unauthenticated POSTs. Anyone who can reach the host
+can request a pairing code. Keep the parent path, `/approve-tv`, its script,
+the callback, approval and all library routes behind Access. For a webOS
+client, let [CORS preflight requests reach the origin](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/cors/)
+so the host checks the requesting origin and method. The real API requests
+still require Access and device registration.
+
+If the tunnel connector also enforces Access, a separate pair of exact
+ingress rules for the two paths must precede its protected host rule. Keep
+the same upstream, Host header and certificate verification. Leave Access
+validation enabled on the host rule. For clients that return to HTTPS, add
+the exact redirect `https://library.example.test/api/v1/device-pairing/tv-oauth/callback`
+with your own hostname to the Managed OAuth allowlist. Android uses the
+native redirect above. IPTVnator does not change these settings. A green
+public route check alone does not confirm TV pairing is configured.
+
+For a TV that offers phone approval, scan its QR on a phone paired with
+the same library. The approval link carries a short-lived request ID. The
+phone gets the sign-in URL from its paired server and asks for confirmation.
+The TV keeps the private claim proof and the PKCE verifier. Only the matching
+proof can collect the authorization code and invitation, once, after approval
+and sign-in. Removing the phone's approval permission also cancels pending
+handoffs it approved. The server discards pending requests on restart.
+
+#### Connector and route status
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
 Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
@@ -228,6 +289,11 @@ for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
 
 ## Service Worker Build
+
+The hosted pairing pages and the TV OAuth callback are server routes.
+Keep `/approve-tv` and `/api/v1/device-pairing/tv-oauth/callback` outside
+Angular service worker navigation so an installed PWA does not serve the
+player in place of the approval page or consume the browser callback.
 
 Use the PWA build configuration for browser deployments:
 
@@ -343,6 +409,8 @@ The current self-hosted PWA uses these `apps/web-backend` routes:
 - `GET /parse?targetId=<id>`
 - `GET /xtream?targetId=<id>&username=<u>&password=<p>&action=<action>`
 - `GET /stalker?targetId=<id>&macAddress=<mac>&action=<action>`
+- `GET /stream/audio/status`, `POST /stream/audio/tickets` and
+  `GET /stream/audio/play/<ticket>`: see [Audio conversion](#audio-conversion)
 
 Source synchronization adds `background=1` to `/parse` so each provider hop
 uses the 30-second background idle timeout. On-demand downloads use 120 seconds.
@@ -476,6 +544,57 @@ HTTPS retains native Web Crypto. This compatibility path does not encrypt
 HTTP or enable browser features that require a secure context, such as service
 worker registration.
 
+### Audio conversion
+
+Browsers other than Safari do not decode AC-3, E-AC-3 or DTS, so such a stream
+plays without sound. `GET /stream/audio/play/<ticket>` relays a registered
+provider stream through FFmpeg: the picture is copied, the first sound track
+becomes stereo AAC at 192 kbit/s, and the reply is a continuous MPEG transport
+stream (`video/mp2t`). This is the only route that carries media through the
+server; every other playback reads the provider directly.
+
+- The provider is read by the backend's validated client and piped into
+  FFmpeg's standard input. FFmpeg never opens a URL, so the provider URL
+  policy, address pinning and redirect checks hold for every hop.
+- `POST /stream/audio/tickets` with `{ "targetId": "<id>" }` (an id from
+  `POST /provider-targets`, never a raw URL) sits behind the access guard and
+  answers `{ "ticket": "<random>" }`. A ticket expires 30 minutes after
+  its last conversion ended, never while one runs, so a player's own
+  reconnects keep working. With every conversion taken the ticket route
+  answers `429 audio_conversion_busy` as well. The play route is the one route the access guard lets through
+  without a token, because a media element cannot send an `Authorization`
+  header; the ticket is its credential. In Cloudflare Tunnel mode the device
+  check still refuses it, so conversion does not work there yet.
+- `IPTVNATOR_AUDIO_CONVERSIONS` limits conversions at once (default 2, `0`
+  turns the route off). A request beyond the limit answers `429
+  audio_conversion_busy`.
+- `IPTVNATOR_FFMPEG_PATH` names the program (default `ffmpeg` on `PATH`). The
+  Docker image installs it. Without a working program the route answers `503
+  audio_conversion_unavailable`, and `GET /stream/audio/status` answers
+  `{ "available": false, "maxConversions": <n> }`.
+- A converter that produces nothing, a provider that cannot be opened and a
+  provider that sends nothing for 30 seconds end the relay; before the first
+  byte the answer is `502 audio_conversion_failed`.
+- When the client disconnects, the provider connection is closed and FFmpeg is
+  killed, so the provider sees one connection for one viewer.
+- The reply sets `X-Accel-Buffering: no` so the bundled nginx passes the
+  stream on as it arrives. Neither the URL nor FFmpeg's output is logged.
+
+The input container is probed, so a transport stream and a progressive
+Matroska file both convert. There is no seeking: the relay plays from where
+the provider starts.
+
+The client is the "Sound converted on the server" lab (`serverAudio`, web
+version only; see [labs.md](labs.md)). `PwaAudioRelay` (the `AUDIO_RELAY`
+token, `null` in the desktop app) asks the status route, registers the stream
+as a provider target, takes a ticket and returns the play address.
+`WebPlayerAudioRelay` is the web player view's last stage before the engine:
+once the viewer chooses "Turn on sound" in the silent-audio notice, the view
+plays the relay address as MPEG-TS (mpegts.js) for this video only. It is
+offered for a live stream that is MPEG-TS, or an Xtream live playlist with an
+MPEG-TS twin (`liveAutoTsUrl`); a plain HLS or DASH address, a protected
+stream and a film are not relayed. A relay that fails before its first picture returns the view to the provider's stream with a notice; after that a failure is an ordinary playback issue.
+
 ## Shared source library
 
 The self-hosted PWA discovers the runtime `BACKEND_URL` before Angular bootstrap.
@@ -528,6 +647,22 @@ verifies and saves a library without activating it. **Connect** also selects it.
 **Remove** forgets the device record and its credential. Removing the active
 server explicitly confirms the return to local. No source deletion is sent.
 Android pairing and the legacy recovery form keep their own controls.
+
+**Find on network** (desktop app only) looks for servers when the person asks,
+never in the background. `source-server-discovery.ts` in the main process reads
+`GET /api/v1/instance` without credentials, redirects or a proxy on ports 4333
+(Docker) and 4334 (desktop-hosted) of each private IPv4 network, limited to the
+256 addresses around this computer, plus `localhost:4333`. Tunnel and container
+interfaces are skipped. A server that answers on several addresses is listed
+once by instance ID, with its reverse DNS name when the network provides one. An
+open server connects directly; a protected one fills in the address and waits
+for the token. A desktop-hosted server is listed without a connect action,
+because its guard accepts paired device credentials only and the desktop client
+has no pairing flow. When a saved server stops answering and its instance ID
+appears at another address, the row offers to edit the saved address. The saved
+token is not sent there, because the public instance ID does not prove identity.
+A browser cannot enumerate its network, so the PWA has no search. On macOS the
+first search can trigger the Local Network prompt and fail until it is allowed.
 
 A pre-existing selected or disconnected server is included without a startup
 migration. Electron keeps the selected or last disconnected record at the root
@@ -798,6 +933,11 @@ expose desktop-only actions in the PWA/shared UI.
 
 ## Optional stored Xtream catalogue API
 
+See [server category selection](category-selection.md) for the authenticated
+preference resource and scoped catalogue queries. A server with this feature
+filters ordinary requests by the shared Default selection when no scope is
+specified. Exact-ID artwork lookups remain independent of visibility settings.
+
 A backend with server storage advertises `xtream-catalogue-v1` in
 `GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
 not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
@@ -843,6 +983,30 @@ failed refresh may return the last exact-source index with `stale: true`, never
 another account's data. A disconnected request does not cancel a shared build;
 it has a bounded deadline and other requests can still use its index. The TV
 client's opt-in browsing mode is separate from this backend API.
+
+With authenticated server storage, `xtream-linked-provider-meta-v1` adds
+`GET /v1/playlists/:id/provider-meta`. Callers supply the instance header,
+an exact source ETag in `If-Match` and an allowed Xtream action. Movie and
+series details and short guides take one positive numeric `mediaId`.
+The guide limit is 12. Category actions take no ID. The server resolves the
+stored account, checks authorization and source revision again after the
+provider responds, and limits the JSON reply to 16 MiB. It filters credential
+fields and signed metadata URLs. A signed direct playback address is allowed
+only on the requested movie record with a matching stream ID.
+
+The separate `xtream-catalogue-fenced-v1` capability indicates that the
+catalogue endpoint rechecks device access and source revision after indexing
+and before releasing a page. An Access deployment with enrolled devices
+requires an active device at both checks. The legacy Access listener still
+supports verified browser requests without a device token.
+
+Servers advertising `xtream-catalogue-warm-artwork-v1` also accept
+`cacheOnly=1` with an exact `ids` list, page zero and a limit covering all IDs.
+Search, category filters and refresh are incompatible with this option.
+The usual device and source checks apply. Missing or expired indexes
+return `uncached: true`, `lookup: true`, revision zero and an empty page
+without starting or waiting for a full provider fetch. Item availability
+remains unknown in that response.
 
 ## Server Storage Mode
 
@@ -1280,6 +1444,8 @@ Default runtime values:
 - `NODE_EXTRA_CA_CERTS` unset
 - `IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data` (a `VOLUME`)
 - `IPTVNATOR_ACCESS_TOKEN` unset (optional shared token), `IPTVNATOR_MAX_DOCUMENT_MB=64`
+- `IPTVNATOR_AUDIO_CONVERSIONS=2`, `IPTVNATOR_FFMPEG_PATH` unset (the image's
+  `ffmpeg`); see [Audio conversion](#audio-conversion)
 - `IPTVNATOR_BACKEND_START_TIMEOUT=300`: seconds the entrypoint waits for
   `/health`; the backend migrates its database before it listens
 
@@ -1412,6 +1578,20 @@ provider addresses: reset operations retain resolved tracking/season hints even
 before shared activity exists. `GET /sources/:id` returns the source incarnation,
 `GET /sources/:id/items?cursor=…` returns pages of 100 rows, `POST /read` reads one
 address, and `POST /operations` applies one operation. Responses are not cached.
+
+Hosts advertising `activity-resume-preview-v1` also offer a display-only
+`GET /v1/activity/sources/:id/resume-preview?scope=...&limit=...&cursor=...`
+route. The explicit authorized profile scope and verified source `If-Match`
+are required. The server walks only that source/incarnation/scope key range,
+selects the latest activity per series (or exact movie), and omits reset,
+watched and zero-position winners. Pages contain at most 32 resume entries;
+the cursor is tied to a digest of the exact scoped snapshot including resets,
+and stale cursors return 409. The server verifies the source revision before
+initializing its activity incarnation, as on a full read. The preview does
+not persist pages or change viewing progress.
+It does not establish selected-profile authorization or replace full activity
+synchronization, pending/conflict reconciliation or local consent enforcement.
+Clients without the capability keep the existing full sync.
 A persisted source fingerprint determines its incarnation; password rotation
 retains it, while a new account/endpoint or deletion/recreation retires it.
 The source repository invalidates a changed fingerprint inside its upsert

@@ -16,9 +16,8 @@ import {
     VOD_MENU_ACTION,
     VodDetailsMenuService,
 } from './vod-details-menu.service';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 describe('VodDetailsMenuService', () => {
     const playbackStartPending = signal(false);
@@ -84,20 +83,13 @@ describe('VodDetailsMenuService', () => {
                     },
                 },
                 {
-                    provide: VodDetailsMultiSourceUiService,
+                    provide: VodMultiSourceUiService,
                     useValue: {
                         hasPlaybackPosition,
                         primaryPosition,
                         primaryTarget,
                         primaryIsPinnedCopy,
                         forgetPinnedPosition,
-                    },
-                },
-                {
-                    provide: VodMultiSourceHostService,
-                    useValue: {
-                        hasAlternatives: signal(false),
-                        alternativeCount: signal(0),
                     },
                 },
                 {

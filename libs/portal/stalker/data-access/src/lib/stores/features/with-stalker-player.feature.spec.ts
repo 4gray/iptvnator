@@ -26,13 +26,14 @@ function confirmPlayback(playback: { streamUrl: string }): void {
     });
 }
 
+const mockLogError = jest.fn();
 jest.mock('@iptvnator/portal/shared/util', () => ({
     ...jest.requireActual('@iptvnator/portal/shared/util'),
     createLogger: () => ({
         debug: jest.fn(),
         info: jest.fn(),
         warn: jest.fn(),
-        error: jest.fn(),
+        error: (...args: unknown[]) => mockLogError(...args),
     }),
 }));
 
@@ -191,6 +192,48 @@ describe('withStalkerPlayer', () => {
         } finally {
             config.onUnhandledError = previous;
         }
+    });
+
+    it('records nothing for a copy when no movie is open', () => {
+        store.setSelectedItem(null as never);
+        const streamUrl = 'https://other.example.test/movie/7.mp4';
+        store.recordVodViewed(streamUrl, 'Synthetic movie');
+        confirmPlayback({ streamUrl });
+        expect(playlistService.addPortalRecentlyViewed).not.toHaveBeenCalled();
+    });
+
+    it('logs history that could not be written', () => {
+        mockLogError.mockClear();
+        playlistService.addPortalRecentlyViewed.mockReturnValueOnce(
+            throwError(() => new Error('disk full'))
+        );
+        store.setSelectedItem({ id: '42', cmd: '/media/42.mpg' });
+        const streamUrl = 'https://other.example.test/movie/7.mp4';
+        store.recordVodViewed(streamUrl);
+        confirmPlayback({ streamUrl });
+        expect(mockLogError).toHaveBeenCalledWith(
+            'Failed to record playback history',
+            expect.any(Error)
+        );
+        expect(ngrxStore.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('records the open movie when a copy from another source plays', () => {
+        store.setSelectedItem({ id: '42', cmd: '/media/42.mpg' });
+        const streamUrl = 'https://other.example.test/movie/7.mp4';
+        store.recordVodViewed(streamUrl, 'Synthetic movie', 'thumb.jpg');
+        expect(playlistService.addPortalRecentlyViewed).not.toHaveBeenCalled();
+
+        confirmPlayback({ streamUrl });
+        expect(playlistService.addPortalRecentlyViewed).toHaveBeenCalledWith(
+            PLAYLIST._id,
+            expect.objectContaining({
+                id: '42',
+                cmd: '/media/42.mpg',
+                title: 'Synthetic movie',
+                cover: 'thumb.jpg',
+            })
+        );
     });
 
     it('resolves a received VOD favorite locally when the play event has an empty command', async () => {

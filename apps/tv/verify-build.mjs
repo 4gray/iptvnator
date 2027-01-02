@@ -31,6 +31,8 @@ for (const file of [
     'native-library.cjs',
     'native-library-http.cjs',
     'native-library-replies.cjs',
+    'native-access.cjs',
+    'native-linked-provider.cjs',
     'isrg-root-x2.pem',
 ])
     assert(
@@ -48,6 +50,10 @@ assert.deepEqual(services.services[0].commands, [
     { name: 'libraryPairing', public: false },
     { name: 'libraryRequest', public: false },
     { name: 'libraryReply', public: false },
+    { name: 'secureRequest', public: false },
+    { name: 'secureReply', public: false },
+    { name: 'pkce', public: false },
+    { name: 'linkedProviderMeta', public: false },
 ]);
 const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
 const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');
@@ -62,6 +68,7 @@ assert(
 const acgGroups = {
     'com.palm.activitymanager': 'activity.operation',
     'com.palm.connectionmanager': 'network.query',
+    'com.palm.db': 'database.operation',
 };
 const lunaServices = new Set(
     [...appCode.matchAll(/luna:\/\/([\w.-]+)\//g)].map((match) => match[1])
@@ -70,6 +77,10 @@ const lunaServices = new Set(
 if (readFileSync(service + '/main.js', 'utf8').includes('activityManager'))
     lunaServices.add('com.palm.activitymanager');
 lunaServices.delete(serviceId);
+// LG's ACG table lists no group for the media service that names and switches
+// embedded tracks. Whether webOS TV 26 then refuses it under the declared list
+// is not confirmed on a TV; the app falls back to the element's own tracks.
+lunaServices.delete('com.webos.media');
 for (const name of lunaServices) {
     const group = acgGroups[name];
     assert(group, `Add the ACG group of luna://${name} from LG's ACG table`);
@@ -78,9 +89,14 @@ for (const name of lunaServices) {
         `appinfo.json requiredACG must declare ${group} for luna://${name}`
     );
 }
-stageTizenPackage(process.cwd());
+const serverClient = [
+    'com.iptvnator.tv.serverclient',
+    'com.iptvnator.tv.nightly.serverclient',
+].includes(app.id);
+if (!serverClient) stageTizenPackage(process.cwd());
+const platforms = serverClient ? 'LG Server Client' : 'LG and Tizen';
 console.log(
-    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (' +
+    `Verified ${platforms} inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (` +
         bytes +
         ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 53/68 or device runtime test.'
 );

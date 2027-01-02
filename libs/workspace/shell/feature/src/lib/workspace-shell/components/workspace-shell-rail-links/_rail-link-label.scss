@@ -1,0 +1,29 @@
+// The name under a rail icon on touch tablets: the rail's links and its
+// Settings shortcut share it.
+@mixin labelled-link {
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 64px;
+    height: auto;
+    min-height: 52px;
+    padding: var(--app-space-1-5) var(--app-space-0-5) var(--app-space-1);
+}
+
+@mixin label {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+    // Two lines hold "Recently viewed"; longer names in other languages
+    // break inside the word instead of leaving the rail.
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}

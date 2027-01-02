@@ -8,6 +8,7 @@ import {
 import {
     recordFixedGridRendererHeartbeats,
 } from './renderer-heartbeat-fixed-grid';
+import { openAddSourceForm } from '../add-source-form';
 
 export const M3U_IMPORT_RENDERER_STATE_KEY =
     '__iptvnatorM3uImportRendererCapture';
@@ -37,6 +38,7 @@ export async function prepareM3uImportDialog(
     await page.getByRole('button', { name: 'Add source' }).first().click();
     const dialog = page.locator('mat-dialog-container').last();
     await dialog.waitFor({ state: 'visible' });
+    await openAddSourceForm(dialog, 'url');
     await dialog
         .getByRole('textbox', { name: 'Playlist URL (m3u, m3u8)' })
         .fill(options.playlistUrl);

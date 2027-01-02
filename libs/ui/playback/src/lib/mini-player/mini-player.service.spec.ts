@@ -332,7 +332,7 @@ describe('MiniPlayerService', () => {
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
 
-        await service.expand();
+        await service.expand(95);
         expect(router.navigateByUrl).toHaveBeenCalledWith(moviePage, {
             state: undefined,
         });
@@ -347,7 +347,8 @@ describe('MiniPlayerService', () => {
         expect(start).toHaveBeenCalledTimes(1);
         // The page gets the stream the window plays, to pick that episode.
         expect(start).toHaveBeenCalledWith(
-            expect.objectContaining({ title: 'Film', startTime: 73 })
+            expect.objectContaining({ title: 'Film', startTime: 73 }),
+            95
         );
         expect(service.resumePending()).toBe(false);
 
@@ -665,6 +666,34 @@ describe('MiniPlayerService', () => {
                 })
             );
             expect(service.session()?.key).not.toBe(before?.key);
+        });
+
+        it('returns to an episode without giving its temporary tracking ID to the position writer', async () => {
+            const { service, leave, nextEpisode, router } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            const returnInfo = {
+                ...episode.playback.contentInfo,
+                seriesXtreamId: 0,
+                contentXtreamId: 12,
+            };
+            nextEpisode.next.mockResolvedValue({ ...following, returnInfo });
+            await service.advance();
+            expect(service.canAdvance()).toBe(true);
+            expect(service.session()?.playback.contentInfo).toBeUndefined();
+
+            const start = vi.fn();
+            TestBed.runInInjectionContext(() =>
+                resumeFromMiniPlayer(() => true, start)
+            );
+            await service.expand(52);
+            router.url = moviePage;
+            TestBed.tick();
+            expect(start).toHaveBeenCalledWith(
+                expect.objectContaining({ contentInfo: returnInfo }),
+                52
+            );
+            expect(service.session()?.playback.contentInfo).toBeUndefined();
         });
 
         it('is not offered for a movie and reports a series that is over', async () => {

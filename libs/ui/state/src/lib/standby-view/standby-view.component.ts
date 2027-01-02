@@ -55,6 +55,7 @@ const WIRE_SELECTOR = `[${STANDBY_WIRE_ATTRIBUTE}]`;
     imports: [MatButton, MatIcon],
     host: {
         '[class.app-standby-view--center]': "align() === 'center'",
+        '[class.app-standby-view--start]': "align() === 'start'",
         '[class.app-standby-view--paused]': 'paused()',
     },
 })
@@ -71,7 +72,7 @@ export class StandbyViewComponent {
     readonly headingLevel = input<1 | 2>(2);
     readonly description = input<string | null>(null);
     /** `end` sits the block on the bottom edge; `center` suits a long one. */
-    readonly align = input<'end' | 'center'>('end');
+    readonly align = input<'end' | 'center' | 'start'>('end');
     /** The accent button under the description; none without a label. */
     readonly actionLabel = input<string | null>(null);
     readonly actionIcon = input<string | null>(null);
@@ -82,6 +83,11 @@ export class StandbyViewComponent {
 
     protected readonly viewBox = `0 0 ${STANDBY_ART_UNITS} ${STANDBY_ART_UNITS}`;
     protected readonly art = computed(() => STANDBY_ART[this.mascot()]);
+    /**
+     * The drawing that did not load (offline, server away). The browser's
+     * broken-image box is worse than no mascot; the waves and the copy stay.
+     */
+    protected readonly failedArt = signal<string | null>(null);
     protected readonly rings = computed(() => standbyRings(this.art()));
     protected readonly heartPath = HEART_PATH;
     protected readonly sparks = ['a', 'b', 'c'] as const;

@@ -1,4 +1,4 @@
-import { foldSearchText } from '../search-text-fold.util';
+import { foldChannelRuleText } from '../search-text-fold.util';
 
 /** The prefix that switches a pattern to a regular expression. */
 const REGEX_PREFIX = 're:';
@@ -32,7 +32,7 @@ export function compileChannelPattern(
     const alternatives = text
         .split('|')
         .map((part) =>
-            foldSearchText(part)
+            foldChannelRuleText(part)
                 .split('*')
                 .map((piece) => piece.trim())
                 .filter(Boolean)
@@ -40,7 +40,7 @@ export function compileChannelPattern(
         .filter((pieces) => pieces.length > 0);
     if (alternatives.length === 0) return null;
     return (name) => {
-        const folded = foldSearchText(name);
+        const folded = foldChannelRuleText(name);
         return alternatives.some((pieces) => containsInOrder(folded, pieces));
     };
 }

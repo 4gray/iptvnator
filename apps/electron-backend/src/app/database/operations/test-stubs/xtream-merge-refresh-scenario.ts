@@ -15,6 +15,7 @@ import {
     answer,
     assertTitleIndexMatchesRows,
     countContentWrites,
+    countRawCategoryProofTransitions,
     type Film,
     importMovies,
     mergeArmed,
@@ -71,6 +72,22 @@ function assertSameAsFirstImport(db: AppDatabase, reference = 'reference') {
     assertTitleIndexMatchesRows(db);
 }
 
+/** A category-only rename invalidates four retained raw witnesses; only
+ * the three still listed films can regain that exact proof on content refresh. */
+function assertRenamedCategoryProofTransitions(
+    transitions: ReturnType<ReturnType<typeof countRawCategoryProofTransitions>>
+) {
+    assert.deepEqual(transitions, [
+        { item: 5, from: '202', to: null },
+        { item: 5, from: null, to: '202' },
+        { item: 6, from: '202', to: null },
+        { item: 6, from: null, to: '202' },
+        { item: 7, from: '202', to: null },
+        { item: 8, from: '202', to: null },
+        { item: 8, from: null, to: '202' },
+    ]);
+}
+
 const changedAnswer: Scenario = async (db) => {
     await importMovies(db, 'p', SAVED);
     await importMovies(db, 'reference', CHANGED);
@@ -84,17 +101,17 @@ const changedAnswer: Scenario = async (db) => {
     db.run(sql`UPDATE categories SET hidden = 1
         WHERE playlist_id = 'p' AND xtream_id = 201`);
     const writes = countContentWrites(db);
+    const proofs = countRawCategoryProofTransitions(db);
 
     assert.deepEqual(await refreshMovies(db, 'p', CHANGED), {
         success: true,
         count: 10,
     });
 
-    // Four rows went with category 203, film 7 and the old row of film 4
-    // were removed; the three new films and the moved one were added; two
-    // rows changed, and the six kept rows were renumbered once because a
-    // list imported before positions existed has no room between two rows.
-    assert.deepEqual(writes(), { delete: 6, insert: 4, update: 8 });
+    // Preserve the original eight ordinary writes plus exactly the seven
+    // required raw-category proof transitions across the rename.
+    assert.deepEqual(writes(), { delete: 6, insert: 4, update: 15 });
+    assertRenamedCategoryProofTransitions(proofs());
     assertSameAsFirstImport(db);
     const after = movieRowIds(db, 'p');
     for (const item of [1, 2, 3, 5, 6, 8])

@@ -1,3 +1,10 @@
+import { rawCategoryEvidence } from './xtream-raw-category-evidence';
+import { buildFoldedLatinPrefixPatterns } from './short-latin-prefix';
+import {
+    selectedXtreamCategoryCondition,
+    compileSearchCategoryPolicy,
+} from './search-category-selection';
+import type { CategorySearchPolicy } from '@iptvnator/shared/interfaces';
 import { selectContentFields } from './content-fields';
 import { globalSearchCandidateOrderSql } from './content-search-order';
 import { setAppState } from './playlist.operations';
@@ -40,6 +47,7 @@ import {
     buildGlobPrefixPatterns,
     buildLikePatterns,
     getCompoundResidualTokenGroups,
+    getCompoundSearchWords,
     getSearchWordPlans,
     getSqlSearchTokenGroups,
     isShortSearchTokenGroup,
@@ -214,28 +222,46 @@ function buildContentTitleSearchConditions(searchTerm: string) {
         .filter((condition) => condition !== undefined);
 }
 
-function buildRawContentTitleSearchSql(searchTerm: string): SQL[] {
-    return getSqlSearchTokenGroups(searchTerm).map((tokens, index) => {
-        if (index === 0 && isShortSearchTokenGroup(tokens)) {
-            return sql`(${sql.join(
+function titlePrefixPlan(term: string) {
+    const [first, ...residual] = getSqlSearchTokenGroups(term);
+    return { first, residual, folded: buildFoldedLatinPrefixPatterns(first) };
+}
+
+function titlePrefixSource({
+    first,
+    folded,
+}: ReturnType<typeof titlePrefixPlan>) {
+    if (!folded) {
+        const matches = first.flatMap((token) =>
+            buildGlobPrefixPatterns(token).map(
+                (pattern) => sql`c.title GLOB ${pattern}`
+            )
+        );
+        return sql`(SELECT c.* FROM content AS c INDEXED BY idx_content_title
+                    WHERE ${sql.join(matches, sql` OR `)}) AS c`;
+    }
+    // Only the disjoint index seeks vary. Bind the other words and access
+    // rules once, before ordering and limiting the combined matches.
+    const seeks = folded.map(
+        (pattern) =>
+            sql`SELECT c.* FROM content AS c INDEXED BY idx_content_title
+            WHERE c.title GLOB ${pattern}`
+    );
+    return sql`(${sql.join(seeks, sql` UNION ALL `)}) AS c`;
+}
+
+function residualTitleConditions(groups: string[][]) {
+    return groups.map(
+        (tokens) =>
+            sql`(${sql.join(
                 tokens.flatMap((token) =>
-                    buildGlobPrefixPatterns(token).map(
-                        (pattern) => sql`c.title GLOB ${pattern}`
+                    buildLikePatterns(token).map(
+                        (pattern) => sql`c.title LIKE ${pattern} ESCAPE '\\'`
                     )
                 ),
                 sql` OR `
-            )})`;
-        }
-
-        return sql`(${sql.join(
-            tokens.flatMap((token) =>
-                buildLikePatterns(token).map(
-                    (pattern) => sql`c.title LIKE ${pattern} ESCAPE '\\'`
-                )
-            ),
-            sql` OR `
-        )})`;
-    });
+            )})`
+    );
 }
 
 /**
@@ -280,6 +306,17 @@ function visibleContentSql(db: AppDatabase): SQL {
         : sql`AND cat.hidden = 0`;
 }
 
+function selectedContentSql(
+    db: AppDatabase,
+    selected: SQL,
+    excludeHidden: boolean
+): SQL {
+    const channels = excludeHidden ? visibleChannelSql(db) : undefined;
+    return channels
+        ? sql`AND ${selected} AND ${channels}`
+        : sql`AND ${selected}`;
+}
+
 function visibleContentConditions(db: AppDatabase): SQL[] {
     const channels = visibleChannelSql(db, {
         content: sql`${schema.content}`,
@@ -293,16 +330,14 @@ function visibleContentConditions(db: AppDatabase): SQL[] {
 
 async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
     db: AppDatabase,
-    searchTerm: string,
+    prefix: ReturnType<typeof titlePrefixPlan>,
     types: string[],
     excludeHidden: boolean,
-    candidateLimit: number
+    candidateLimit: number,
+    selected?: SQL,
+    playlistId?: string
 ): Promise<XtreamGlobalSearchCandidate[]> {
-    const titleConditions = buildRawContentTitleSearchSql(searchTerm);
-    if (titleConditions.length === 0 || types.length === 0) {
-        return [];
-    }
-
+    const titleConditions = residualTitleConditions(prefix.residual);
     return (await db.all(sql`
         SELECT
             c.id AS id,
@@ -319,7 +354,7 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
             c.type AS type,
             cat.playlist_id AS playlist_id,
             p.name AS playlist_name
-        FROM content AS c INDEXED BY idx_content_title
+        FROM ${titlePrefixSource(prefix)}
         INNER JOIN categories AS cat ON c.category_id = cat.id
         INNER JOIN playlists AS p ON cat.playlist_id = p.id
         WHERE c.type IN (${sql.join(
@@ -327,10 +362,11 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
             sql`, `
         )})
         AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
-        AND ${sql.join(titleConditions, sql` AND `)}
-        ${excludeHidden ? visibleContentSql(db) : sql``}
+        ${playlistId === undefined ? sql`` : sql`AND cat.playlist_id = ${playlistId}`}
+        ${titleConditions.length > 0 ? sql`AND ${sql.join(titleConditions, sql` AND `)}` : sql``}
+        ${selected ? selectedContentSql(db, selected, excludeHidden) : excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
-        ORDER BY c.title
+        ORDER BY c.title, c.id
         LIMIT ${candidateLimit}
     `)) as XtreamGlobalSearchCandidate[];
 }
@@ -341,7 +377,8 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
     types: string[],
     excludeHidden: boolean,
     candidateLimit: number,
-    residualTitleConditions: SQL[] = []
+    residualTitleConditions: SQL[] = [],
+    selected?: SQL
 ): Promise<XtreamGlobalSearchCandidate[]> {
     if (!matchQuery || types.length === 0) {
         return [];
@@ -378,7 +415,7 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? visibleContentSql(db) : sql``}
+        ${selected ? selectedContentSql(db, selected, excludeHidden) : excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY ${globalSearchCandidateOrderSql()}
         LIMIT ${candidateLimit}
@@ -390,7 +427,8 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
     searchTerm: string,
     types: string[],
     excludeHidden: boolean,
-    candidateLimit: number
+    candidateLimit: number,
+    selected?: SQL
 ): Promise<XtreamGlobalSearchCandidate[]> {
     const conditions = [
         enabledXtreamCatalogCondition(),
@@ -401,7 +439,16 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
         ...buildContentTitleSearchConditions(searchTerm),
     ];
 
-    if (excludeHidden) {
+    if (selected) {
+        conditions.push(selected);
+        if (excludeHidden) {
+            const channelVisibility = visibleChannelSql(db, {
+                content: sql`${schema.content}`,
+                categories: sql`${schema.categories}`,
+            });
+            if (channelVisibility) conditions.push(channelVisibility);
+        }
+    } else if (excludeHidden) {
         conditions.push(...visibleContentConditions(db));
     }
     const unlockedCondition = unlockedCategoryCondition();
@@ -447,7 +494,10 @@ export function buildM3uGlobalSearchResults(
             rows,
             searchTerm,
             excludeHidden,
-            MAX_GLOBAL_SEARCH_CANDIDATE_LIMIT
+            MAX_GLOBAL_SEARCH_CANDIDATE_LIMIT,
+            typeof options === 'number'
+                ? undefined
+                : compileSearchCategoryPolicy(options)
         ),
         normalizeGlobalSearchPagination(options)
     );
@@ -498,42 +548,41 @@ export async function getGlobalRecentlyAdded(
     db: AppDatabase,
     kind: GlobalRecentlyAddedKind = 'all',
     limit = 200,
-    playlistType?: RecentlyAddedPlaylistType
+    playlistType?: RecentlyAddedPlaylistType,
+    categoryPolicy?: CategorySearchPolicy
 ) {
     const normalizedLimit = Number.isFinite(limit)
         ? Math.min(Math.max(Math.trunc(limit), 1), 200)
         : 200;
-
-    const contentTypes = getRecentlyAddedContentTypes(kind);
-
-    if (contentTypes.length > 1) {
-        const rows = await Promise.all(
-            contentTypes.map((type) =>
-                getGlobalRecentlyAddedByType(
-                    db,
-                    type,
-                    normalizedLimit,
-                    playlistType
-                )
+    const selected = (
+        await selectedXtreamCategoryCondition(db, categoryPolicy)
+    )?.();
+    const local = eq(schema.categories.hidden, false);
+    // Only Xtream participates in linked selection here. The combined feed
+    // must keep its other providers and their existing visibility rules.
+    const visible = selected
+        ? sql`CASE WHEN ${schema.playlists.type} = 'xtream' THEN ${selected} ELSE ${local} END`
+        : local;
+    const rows = await Promise.all(
+        getRecentlyAddedContentTypes(kind).map((type) =>
+            getGlobalRecentlyAddedByType(
+                db,
+                type,
+                normalizedLimit,
+                visible,
+                playlistType
             )
-        );
-
-        return rows
-            .flat()
-            .sort(
-                (left, right) =>
-                    getRecentlyAddedSortValue(right) -
-                    getRecentlyAddedSortValue(left)
-            )
-            .slice(0, normalizedLimit);
-    }
-
-    return getGlobalRecentlyAddedByType(
-        db,
-        contentTypes[0],
-        normalizedLimit,
-        playlistType
+        )
     );
+    if (rows.length === 1) return rows[0];
+    return rows
+        .flat()
+        .sort(
+            (left, right) =>
+                getRecentlyAddedSortValue(right) -
+                getRecentlyAddedSortValue(left)
+        )
+        .slice(0, normalizedLimit);
 }
 
 function getRecentlyAddedSortValue(item: {
@@ -549,12 +598,13 @@ function getGlobalRecentlyAddedByType(
     db: AppDatabase,
     type: 'movie' | 'series',
     limit: number,
+    visible: SQL,
     playlistType?: RecentlyAddedPlaylistType
 ) {
     const whereConditions = [
         enabledXtreamCatalogCondition(),
         eq(schema.content.type, type),
-        eq(schema.categories.hidden, false),
+        visible,
         unlockedCategoryCondition(),
         sql`${schema.content.added} <> ''`,
         sql`${schema.content.added} <= ${getXtreamRecentlyAddedMaxEpochSeconds()}`,
@@ -652,6 +702,7 @@ function toXtreamContentValue(
 
     return {
         categoryId,
+        rawCategoryId: rawCategoryEvidence(source.category_id),
         title,
         rating: String(source.rating || source.rating_imdb || ''),
         added: toXtreamRecentlyAddedEpochSeconds(
@@ -889,7 +940,8 @@ async function selectPlaylistSearchCandidatesWithFts(
     types: string[],
     excludeHidden: boolean,
     candidateLimit: number,
-    residualTitleConditions: SQL[] = []
+    residualTitleConditions: SQL[] = [],
+    selected?: SQL
 ) {
     return (await db.all(sql`
         SELECT
@@ -920,7 +972,7 @@ async function selectPlaylistSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? visibleContentSql(db) : sql``}
+        ${selected ? selectedContentSql(db, selected, excludeHidden) : excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY rank, c.title
         LIMIT ${candidateLimit}
@@ -946,12 +998,19 @@ export async function searchContent(
     searchTerm: string,
     types: string[],
     excludeHidden = false,
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    policy?: CategorySearchPolicy
 ) {
     if (!types || types.length === 0 || !normalizeSearchMatchText(searchTerm)) {
         return [];
     }
 
+    const condition =
+        policy?.categorySelections === undefined
+            ? undefined
+            : await selectedXtreamCategoryCondition(db, policy);
+    const selected = condition?.();
+    const aliasSelected = condition?.(true);
     const executeContentScan = () => {
         const conditions = [
             enabledXtreamCatalogCondition(),
@@ -963,7 +1022,16 @@ export async function searchContent(
             ...buildContentTitleSearchConditions(searchTerm),
         ];
 
-        if (excludeHidden) {
+        if (selected) {
+            conditions.push(selected);
+            if (excludeHidden) {
+                const channelVisibility = visibleChannelSql(db, {
+                    content: sql`${schema.content}`,
+                    categories: sql`${schema.categories}`,
+                });
+                if (channelVisibility) conditions.push(channelVisibility);
+            }
+        } else if (excludeHidden) {
             conditions.push(...visibleContentConditions(db));
         }
         const unlockedCondition = unlockedCategoryCondition();
@@ -983,6 +1051,25 @@ export async function searchContent(
     };
 
     const runQuery = async () => {
+        const prefix = titlePrefixPlan(searchTerm);
+        if (
+            typeof db.all === 'function' &&
+            prefix.folded &&
+            getCompoundSearchWords(searchTerm.normalize('NFC')).length === 0
+        ) {
+            const rows = await selectXtreamGlobalSearchCandidatesWithTitleIndex(
+                db,
+                prefix,
+                types,
+                excludeHidden,
+                200,
+                aliasSelected,
+                playlistId
+            );
+            return rows.map(
+                ({ playlist_id: _id, playlist_name: _name, ...row }) => row
+            );
+        }
         if (
             isPlaylistFtsSearchEnabled() &&
             shouldUseContentTitleFts(searchTerm) &&
@@ -997,7 +1084,8 @@ export async function searchContent(
                         types,
                         excludeHidden,
                         200,
-                        buildShortTokenResidualTitleSql(searchTerm)
+                        buildShortTokenResidualTitleSql(searchTerm),
+                        aliasSelected
                     );
                 }
             } catch {
@@ -1041,15 +1129,22 @@ export async function globalSearch(
     const results: ScoredGlobalSearchResult[] = [];
 
     if (hasGlobalSearchSource(sources, GLOBAL_SEARCH_RESULT_SOURCES.Xtream)) {
+        const condition =
+            options?.categorySelections === undefined
+                ? undefined
+                : await selectedXtreamCategoryCondition(db, options);
+        const selected = condition?.(true);
+        const scanSelected = condition?.();
         let candidates: XtreamGlobalSearchCandidate[];
 
         if (shouldUseContentTitlePrefixIndex(searchTerm)) {
             candidates = await selectXtreamGlobalSearchCandidatesWithTitleIndex(
                 db,
-                searchTerm,
+                titlePrefixPlan(searchTerm),
                 types,
                 excludeHidden,
-                candidateLimit
+                candidateLimit,
+                selected
             );
 
             // The prefix arm only sees titles that start with the short first
@@ -1068,7 +1163,8 @@ export async function globalSearch(
                             types,
                             excludeHidden,
                             candidateLimit,
-                            buildCompoundResidualTitleSql(searchTerm)
+                            buildCompoundResidualTitleSql(searchTerm),
+                            selected
                         );
                     candidates = dedupeXtreamCandidatesById([
                         ...candidates,
@@ -1081,7 +1177,8 @@ export async function globalSearch(
                             searchTerm,
                             types,
                             excludeHidden,
-                            candidateLimit
+                            candidateLimit,
+                            scanSelected
                         );
                 }
             }
@@ -1092,7 +1189,9 @@ export async function globalSearch(
                     buildContentTitleFtsMatchQuery(searchTerm),
                     types,
                     excludeHidden,
-                    candidateLimit
+                    candidateLimit,
+                    [],
+                    selected
                 );
             } catch {
                 candidates =
@@ -1101,7 +1200,8 @@ export async function globalSearch(
                         searchTerm,
                         types,
                         excludeHidden,
-                        candidateLimit
+                        candidateLimit,
+                        scanSelected
                     );
             }
         } else {
@@ -1111,7 +1211,8 @@ export async function globalSearch(
                     searchTerm,
                     types,
                     excludeHidden,
-                    candidateLimit
+                    candidateLimit,
+                    scanSelected
                 );
         }
 
@@ -1156,7 +1257,13 @@ export async function globalSearch(
         hasGlobalSearchSource(sources, GLOBAL_SEARCH_RESULT_SOURCES.M3u)
     ) {
         results.push(
-            ...searchM3uChannels(db, searchTerm, excludeHidden, candidateLimit)
+            ...searchM3uChannels(
+                db,
+                searchTerm,
+                excludeHidden,
+                candidateLimit,
+                compileSearchCategoryPolicy(options)
+            )
         );
     }
 

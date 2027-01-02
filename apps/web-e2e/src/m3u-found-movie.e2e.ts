@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openAddSourceForm } from './add-source-form';
 import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { selectWebPlayer } from './xtream-series-playback.fixture';
@@ -56,7 +57,7 @@ async function importPlaylist(page: Page): Promise<void> {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog
         .locator('textarea')
         .fill(

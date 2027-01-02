@@ -250,7 +250,12 @@ describe('StalkerCollectionDetailComponent', () => {
                     useValue: {
                         onPlaybackPositionUpdate: jest.fn(
                             (handler: (data: PlaybackPositionData) => void) => {
-                                playbackUpdateHandler = handler;
+                                // The page and its other-sources list each listen.
+                                const earlier = playbackUpdateHandler;
+                                playbackUpdateHandler = (data) => {
+                                    earlier?.(data);
+                                    handler(data);
+                                };
                                 return () => undefined;
                             }
                         ),

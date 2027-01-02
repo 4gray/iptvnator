@@ -27,6 +27,7 @@ import {
 } from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
+    CatalogCategoriesFoldService,
     LiveLayoutSidebarStateService,
     PortalCategorySortStateService,
 } from '@iptvnator/portal/shared/util';
@@ -36,6 +37,7 @@ import {
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     toParentalLockStalkerCategoryType,
@@ -132,6 +134,9 @@ export class WorkspaceContextPanelComponent {
         }
     );
     private readonly liveSidebarState = inject(LiveLayoutSidebarStateService);
+    private readonly catalogCategoriesFold = inject(
+        CatalogCategoriesFoldService
+    );
     private readonly parentalLock = inject(ParentalLockService);
     private readonly categoryLockAction = inject(
         WorkspaceCategoryLockActionService
@@ -161,7 +166,7 @@ export class WorkspaceContextPanelComponent {
         );
     });
     // Every live view carries its own way back (the channels header or the
-    // all-items header). Not in the open phone drawer: its stylesheet ignores
+    // all-items header), and a catalog's title turns into the dropdown. Not in the open phone drawer: its stylesheet ignores
     // the folded state, so the tap would change nothing visible while
     // persisting a preference that only bites once the window is wide again.
     // Nor on a blocked Xtream portal, whose error view has no way back and
@@ -169,7 +174,8 @@ export class WorkspaceContextPanelComponent {
     readonly canHideCategories = computed(
         () =>
             this.presentation() === 'sidebar' &&
-            this.isLiveSection() &&
+            (this.isLiveSection() ||
+                this.catalogCategoriesFold.hasDropdownHost()) &&
             !this.contextDrawer?.isOpen() &&
             !(
                 this.context().provider === 'xtreams' &&
@@ -228,7 +234,11 @@ export class WorkspaceContextPanelComponent {
         this.isXtreamCategoryInteractionEnabled() ? 'ready' : 'loading'
     );
     readonly canManageXtreamCategories = computed(
-        () => this.isXtreamCategories() && this.xtreamSelectedTypeCountsReady()
+        () =>
+            this.isXtreamCategories() &&
+            this.xtreamStore.currentPlaylist()?.id ===
+                this.context().playlistId &&
+            this.xtreamSelectedTypeCountsReady()
     );
     readonly canManageStalkerCategories = computed(
         () =>
@@ -600,7 +610,10 @@ export class WorkspaceContextPanelComponent {
         // one on screen.
         const context = this.context();
         const section = this.section();
+        const generation = personalScopeGeneration();
         const samePlaylist = (): boolean =>
+            !this.destroyRef.destroyed &&
+            personalScopeGeneration() === generation &&
             this.context().playlistId === context.playlistId &&
             this.context().provider === context.provider;
         const unchanged = (): boolean =>
@@ -627,6 +640,7 @@ export class WorkspaceContextPanelComponent {
                 playlistId: context.playlistId,
                 contentType,
                 itemCounts: this.xtreamStore.getCategoryItemCounts(),
+                isCurrent: unchanged,
             },
             ...dialogSize('md'),
         });
@@ -637,33 +651,39 @@ export class WorkspaceContextPanelComponent {
                 if (!result || !samePlaylist()) return;
                 const lockVersion = this.parentalLock.version();
                 const shouldPublish = () =>
-                    !this.destroyRef.destroyed &&
                     samePlaylist() &&
                     this.parentalLock.version() === lockVersion;
-                if (this.runtime.supportsXtreamSqliteDataSource) {
+                const desktop = this.runtime.supportsXtreamSqliteDataSource;
+                const reload = async () => {
+                    if (!shouldPublish()) return;
+                    await this.xtreamStore.reloadCategories(shouldPublish);
+                    // Linked SQLite reads omit deselected items. Showing a category
+                    // again must also restore its rows to the in-memory catalog.
+                    if (
+                        (!desktop || result.remoteSelectionSaved) &&
+                        shouldPublish()
+                    )
+                        await this.xtreamStore.reloadCachedContent(
+                            shouldPublish
+                        );
+                };
+                if (desktop) {
                     // A cache miss during replacement could refill the live
                     // categories before the worker restores their SQLite IDs.
                     await this.sourceActivity.runWhenIdle(
                         context.playlistId,
-                        async () => {
-                            if (shouldPublish()) {
-                                await this.xtreamStore.reloadCategories(
-                                    shouldPublish
-                                );
-                            }
-                        }
+                        reload
                     );
-                    return;
-                }
-                await this.xtreamStore.reloadCategories(shouldPublish);
-                if (shouldPublish()) {
-                    await this.xtreamStore.reloadCachedContent(shouldPublish);
-                }
+                } else await reload();
             });
     }
 
     hideCategories(): void {
-        this.liveSidebarState.hideCategories('portal');
+        if (this.isLiveSection()) {
+            this.liveSidebarState.hideCategories('portal');
+        } else {
+            this.catalogCategoriesFold.hide();
+        }
     }
 
     onXtreamCategoryClicked(category: XtreamCategoryLike): void {

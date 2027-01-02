@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { useVodSequence, type TvModel } from '@iptvnator/tv/feature';
 import * as tv from '@iptvnator/tv/util';
+import { settle } from './catalog-fixtures';
+import { browser } from './dom';
 const parent: tv.Media = {
     id: 'show',
     sourceId: 'source',
@@ -86,6 +91,69 @@ test('known Home episode lists advance completion without reviving earlier gaps 
     assert.deepEqual(tv.continueWatching(data, 8, lists), []);
 });
 
+test('server Home discovers the next episode when synced activity completes a local partial', async (t) => {
+    browser(t);
+    const root = document.createElement('div');
+    const data = save(tv.initialData(), episodes[1], 20, 1);
+    data.activeId = parent.sourceId;
+    data.sources = [
+        {
+            id: parent.sourceId,
+            name: 'Synthetic',
+            provider: 'xtream',
+            url: 'https://example.test',
+        },
+    ];
+    let requests = 0;
+    const model = {
+        data,
+        route: { view: 'home' },
+        home: [parent],
+        favoriteItems: () => [],
+        favoritesSync: { projectionEntries: {} },
+        guideClient: {
+            serverBrowsing: true,
+            details: async () => {
+                requests++;
+                return parent;
+            },
+            episodes: async () => episodes,
+        },
+        update: async () => undefined,
+    } as unknown as TvModel;
+    function Home() {
+        const { lists } = useVodSequence(model);
+        return tv.continueWatching(model.data, 8, lists)[0]?.item.id ?? null;
+    }
+    const show = () =>
+        act(async () => {
+            render(h(Home, {}), root);
+            await settle();
+        });
+    try {
+        await show();
+        assert.equal(root.textContent, 'a');
+        assert.equal(requests, 0);
+        // Server activity overlays positions without replacing local history.
+        model.data = {
+            ...data,
+            positions: {
+                a: {
+                    ...data.positions.a,
+                    activityRemote: true,
+                    watched: true,
+                    updated: 2,
+                },
+            },
+        };
+        await show();
+        assert.equal(root.textContent, 'b');
+        assert.equal(requests, 1);
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
 test('latest partial wins over older completion; equal saves prefer later supplied order and extras-only runs work', () => {
     let data = tv.initialData();
     data = save(data, episodes[2], 90, 10);
@@ -135,4 +203,24 @@ test('reset clears only the selected episode while Home can continue the remaini
         2
     );
     assert.deepEqual(tv.continueWatching(single, 8, lists), []);
+});
+
+test('previous episode mirrors next and stops at the first episode', () => {
+    const run = [1, 2, 3].map((episode): tv.Media => ({
+        id: `run-${episode}`,
+        sourceId: 'source',
+        providerId: `run-${episode}`,
+        parentId: 'run',
+        kind: 'episode',
+        title: `Episode ${episode}`,
+        season: 1,
+        episode,
+        raw: {},
+    }));
+    assert.equal(tv.previousEpisode(run[2], run)?.id, 'run-2');
+    assert.equal(tv.previousEpisode(run[0], run), undefined);
+    assert.equal(
+        tv.previousEpisode({ ...run[2], parentId: 'foreign' }, run),
+        undefined
+    );
 });

@@ -1,4 +1,6 @@
+import { asName } from '@iptvnator/tv/ui';
 import { isBackKey } from '@iptvnator/tv/util';
+import { backspaceEdits, imeOwnsKey } from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -15,7 +17,7 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
         <div class={`programme${onAir ? ' is-now' : ''}`}>
             <time>{clock(program.start)}</time>
             <div>
-                <strong>{program.title}</strong>
+                <strong>{asName(program.title)}</strong>
                 <small>{onAir ? 'Now playing' : clock(program.end)}</small>
                 {onAir ? (
                     <span class="programme-progress" aria-hidden="true">
@@ -61,6 +63,8 @@ export function Live({
                 if (
                     !tv.fullscreen &&
                     isBackKey(event) &&
+                    !backspaceEdits(event) &&
+                    !imeOwnsKey(event) &&
                     !(event.target as HTMLElement).closest('.category-pane')
                 ) {
                     event.preventDefault();
@@ -88,13 +92,13 @@ export function Live({
                     )}
                 </div>
                 <div class="section-title">
-                    <h2>{selected?.title ?? 'Programme guide'}</h2>
+                    <h2>{asName(selected?.title) ?? 'Programme guide'}</h2>
                     <p class="muted source-name">
-                        {
+                        {asName(
                             tv.data.sources.find(
                                 (source) => source.id === selected?.sourceId
                             )?.name
-                        }
+                        )}
                     </p>
                     <div class="actions">
                         <button data-focus="live-grid-guide" onClick={openGrid}>
@@ -146,9 +150,13 @@ export function Live({
                                 <Programme program={p} />
                             ))}
                             {!tv.epg.length ? (
-                                <p class="muted">
-                                    {tv.epgError ||
-                                        'No programme information supplied.'}
+                                <p class="muted" role="status">
+                                    {!selected
+                                        ? 'Select a channel to view its programme.'
+                                        : tv.epgLoading
+                                          ? 'Loading programme information...'
+                                          : tv.epgError ||
+                                            'No programme information supplied.'}
                                 </p>
                             ) : null}
                         </>

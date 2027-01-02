@@ -225,8 +225,12 @@ ownership. Every project with a `test` target must be classified in a tier;
 project is missing from the policy, a listed project no longer exists, or a
 Tier A entry has no test target. CI runs Tier A with coverage (uploaded to
 Codecov) and each Tier B/C project's `validationCommand` (falling back to
-`nx test`) without coverage; projects with an `e2e` target are skipped there
-because the E2E workflow already runs them on every PR that touches app code.
+`nx test`) without coverage. Playwright projects run separately. The PR
+workflow covers web and Electron. Run `pnpm nx e2e tv-e2e` locally for
+affected TV changes. Tier B runs `tv:verify-build` and `pnpm nx test tv`,
+which includes the shared TV library tests through its dependency.
+The task graph checks also verify that `packaging:test` lists every local
+packaging suite.
 Consecutive plain `pnpm nx test <project>` commands in Tier B/C share one
 `nx run-many` invocation with two slots. Custom commands run in policy order
 and separate the batches. An explicit missing target still fails on its own.
@@ -248,6 +252,16 @@ Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
 `paths-ignore` on master pushes) — for those PRs no E2E validation runs in CI,
 which is intentional: they cannot affect app
 behavior.
+
+The primary unit job always runs the coverage tooling and policy checks,
+`node --test tools/coverage/coverage-lanes.test.mjs` and
+`node --test tools/testing/electron/*.test.mjs` before deciding whether to
+run Tier A. A failure in any command stops that job. For a full run, CI
+[partitions Tier A by project](../../tools/coverage/coverage-lanes.md) between
+two Ubuntu jobs. The required **Unit Tests and Typechecks** job verifies both
+uploads, merges their complete reports and checks both job results. A later
+Tier B/C failure leaves the completed Tier A results available for diagnosis
+and still fails the required check.
 
 Tier A coverage is fail-closed. `coverage:unit:ci` relays test output but exits
 nonzero on a `Failed to collect coverage` marker, a missing or invalid project
@@ -375,9 +389,11 @@ or Vitest's JUnit reporter. Both use repository-relative file paths as test
 class names for Codecov Test Analytics.
 The report lives inside the test target's coverage output so Nx cache restores
 include it, and concurrent projects cannot overwrite one another's results.
-CI uploads available JUnit reports with `codecov-action@v7` and
-`report_type: test_results`, including after test failures, and keeps them in
-the `unit-coverage` artifact. Cancelled runs and runs without reports skip the
+Each unit job uploads its available JUnit reports to Codecov with
+`report_type: test_results` and keeps them for 14 days in `unit-tests-primary`
+or `unit-tests-auxiliary`, even if the other job fails. The combined
+`unit-coverage` artifact also includes the reports when both uploads are
+available. Cancelled runs and runs without reports skip the
 test-results upload. Upload errors are non-blocking for this analytics step;
 test failures and the existing coverage upload remain blocking. Analytics
 covers executed Tier A tests only: projects skipped after the first failure
@@ -419,6 +435,7 @@ changing source exclusions or coverage ratchets to correct a reporting problem.
 | Electron flows        | `pnpm nx run electron-backend-e2e:e2e`          |
 | Desktop-hosted server | `pnpm nx run electron-backend-e2e:hosted-server` |
 | VOD multi-source      | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source.e2e.ts` |
+| Stalker copies in it  | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source-stalker.e2e.ts` |
 
 On local macOS runs, the regular Electron Playwright suite keeps the native
 window hidden by default. Playwright still drives the Electron renderer and
@@ -431,6 +448,14 @@ packaged suites use their existing window behavior.
 The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
+
+For pull requests targeting upstream master, four Linux Electron jobs each
+run two isolated groups. The [source-sync job](../../tools/coverage/source-sync-pair-qualification.md)
+also runs two groups, sharing a frontend server and using independent mock
+servers and data directories. CI checks the combined test identities against
+ordinary Playwright discovery. A paired run shares a budget of three final
+failures across both processes. For a partially rerun Electron matrix with
+mixed attempt IDs, rerun the full workflow to obtain a consistent report.
 
 PR E2E commands set Playwright `--max-failures=3` for each invocation,
 including Web/Electron shards, source-sync, hosted-server and PWA-update checks.
@@ -495,6 +520,21 @@ After an E2E run, generate the semantic summary with:
 ```bash
 pnpm run coverage:e2e:summary
 ```
+
+The default summary combines Web and Electron. Each missing default report
+triggers a scan of that project's spec titles. The summary lists both sources
+when only one project has results. Use `--project=tv-e2e` for the TV suite.
+An explicit `--input` requires `--project` so one report cannot count toward
+multiple projects.
+
+A critical journey is `missing` if no test matches and `detected` when only
+source tags match. The source scan labels individual tests `not-run` in JSON.
+A journey with report matches but only skips, interruptions or unknown results
+is also `not-run`. At least one pass makes it `covered`, including a successful
+retry, which remains `flaky` in the status counts and JSON. An unrecovered
+failure or timeout in any matching spec or browser takes precedence and makes
+the journey `failing`. This includes an unexpected pass of a test marked with
+`test.fail`. An expected failure alone is reported as `expected-failure`.
 
 The `electron-backend-e2e:e2e` target owns its `electron-backend:build-e2e`
 dependency, including renderer and remote-control assets. In CI, a single

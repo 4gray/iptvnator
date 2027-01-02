@@ -1,0 +1,12 @@
+{
+    "name": "shared-sync-storage",
+    "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+    "projectType": "library",
+    "sourceRoot": "libs/shared/sync-storage/src",
+    "tags": ["scope:shared", "domain:shared-runtime", "type:data-access"],
+    "targets": {
+        "lint": {
+            "inputs": ["default", "^default", "eslintConfig"]
+        }
+    }
+}

@@ -129,6 +129,9 @@
         "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
         "icon": "apps/web/src/assets/icons"
     },
+    "toolsets": {
+        "appimage": "1.0.3"
+    },
     "appImage": {
         "desktop": {
             "entry": {

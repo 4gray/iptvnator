@@ -27,7 +27,10 @@ import {
     SimilarRailComponent,
     type SimilarRailItem,
     VodMoreMenuComponent,
-    VodSourcesChipComponent,
+    revealVodSourceList,
+    VodSourceLineComponent,
+    VodSourceListComponent,
+    VodVersionsButtonComponent,
     favoriteIcon,
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
@@ -54,14 +57,14 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
 import { VodDetailsWatchedService } from './vod-details-watched.service';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { VodDetailsMenuService } from './vod-details-menu.service';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+import { VodMultiSourceHostService } from '@iptvnator/portal/shared/data-access';
 import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
 import {
     createXtreamDetailsInitGate,
@@ -79,7 +82,7 @@ import {
         VodDetailsSelectionService,
         VodDetailsPlaybackService,
         VodMultiSourceHostService,
-        VodDetailsMultiSourceUiService,
+        VodMultiSourceUiService,
         VodDetailsSimilarService,
         VodDetailsDownloadsService,
         VodDetailsWatchedService,
@@ -104,7 +107,9 @@ import {
         MetaChipComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
-        VodSourcesChipComponent,
+        VodSourceLineComponent,
+        VodSourceListComponent,
+        VodVersionsButtonComponent,
         XtreamDetailLoadErrorComponent,
     ],
 })
@@ -120,7 +125,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     private readonly playback = inject(VodDetailsPlaybackService);
     /** Alternative sources for this movie in the user's other playlists */
     readonly multiSource = inject(VodMultiSourceHostService);
-    private readonly msUi = inject(VodDetailsMultiSourceUiService);
+    private readonly msUi = inject(VodMultiSourceUiService);
     private readonly similar = inject(VodDetailsSimilarService);
     private readonly downloads = inject(VodDetailsDownloadsService);
     private readonly watched = inject(VodDetailsWatchedService);
@@ -228,8 +233,16 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         });
 
         this.msUi.bind({
+            routePlaylistId: computed(
+                () => this.xtreamStore.currentPlaylist()?.id
+            ),
             routeContentId: this.selectedVodId,
-            movieTitle: computed(() => this.multiSourceMovie()?.title ?? ''),
+            inlinePlayback: this.inlinePlayback,
+            externalPlayback: this.matchedExternalPlayback,
+            routePosition: this.routePlaybackPosition,
+            livePosition: this.vodPlaybackPosition,
+            acceptTimeUpdate: (event) =>
+                this.playback.handleInlineTimeUpdate(event),
         });
 
         this.playback.bind({
@@ -584,9 +597,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.playback.closeInlinePlayer();
     }
 
-    readonly multiSourceTitle = this.msUi.multiSourceTitle;
     readonly versions = this.msUi.versions;
-    readonly activeSourceCaption = this.msUi.activeSourceCaption;
+    readonly currentSource = this.msUi.currentSource;
+    readonly revealSourceList = revealVodSourceList;
 
     playFromSource(sourceId: string): void {
         this.msUi.playFromSource(sourceId);

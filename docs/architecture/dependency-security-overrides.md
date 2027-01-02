@@ -30,11 +30,62 @@ Do not move `@xmldom/xmldom` to 0.9.x, `fast-uri` to 4.x, or `js-yaml` to
 The previous `smol-toml` exception for Nx's exact 1.6.1 pin is retired: Nx
 23.3.1 itself pins 1.9.0, and the remaining Astro helpers accept `^1.6.0`.
 
+## January 2027 maintenance
+
+The optional desktop Cloudflare setup CLI has a separate npm lockfile under
+`tools/packaging/cloudflare-cli`. Its one approved exception to the parent
+range rule replaces Miniflare 5.20261217.1's exact `ws` 8.23.1 pin with
+[`ws` 8.23.4](https://github.com/advisories/GHSA-8862-65x6-997w). Both
+versions in the override selector are exact. Remove the exception and its
+pin check when Miniflare declares a fixed version. Verify the restored
+package from Miniflare's directory after bundling with `npm ci`.
+
+The desktop updater reads release metadata with `js-yaml`. Its
+[`4.3.3` security update](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
+fits all seven 4.x consumers, including `electron-updater` (`^4.1.0`) and
+`@eslint/eslintrc` (`^4.3.2`). One selector for the previous 4.3.2 resolution
+replaces the two older selectors. The packaging test resolves the parser
+from the updater itself. Retire the selector when the lockfile resolves a
+fixed version for all seven consumers without it.
+
 ## December 2026 maintenance
 
 - Angular 22.3.4 uses `@angular/build` 22.3.2, which still resolves Vite 8.3.8.
   The bounded asset/worker URL prefilter patch and its regression checks apply
-  to that copy. The workspace root resolves Vite 8.4.2 separately.
+  to that copy. The workspace root resolves Vite 8.4.6 separately.
+- The existing overrides now select minimatch 11.0.31
+  ([advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)) and
+  postcss-selector-parser 6.1.6
+  ([advisory](https://github.com/advisories/GHSA-67xj-gfww-g738)).
+  Recheck the existing exact-pin exceptions when Nx moves past 11.0.8
+  and `@tailwindcss/typography` moves past 6.0.10. Remove each selector
+  once its consumers resolve a fixed version without it.
+- Astro's HTML pipeline now uses hast-util-from-html 2.1.0 and hast-util-raw
+  9.2.2, both resolving parse5 8.1.1. The jsdom 26 test stack still uses 7.x.
+
+### Archive tooling reviewed on 2026-12-30
+
+The lockfile updates the webOS CLI from tar 7.5.22 to 7.5.24
+([7.x fix](https://github.com/advisories/GHSA-ph3c-p786-j4rp)) and the
+workspace node-gyp from 8.1.7 to 8.2.3
+([8.x fix](https://github.com/advisories/GHSA-q375-c72j-q2hj)).
+The 7.x update leaves 33 tar advisories open, including 21 high severity.
+These paths handle build inputs. The player does not use them to read sources.
+
+| Consumer | Archive input | Declared tar range | Resolution |
+| --- | --- | --- | --- |
+| `@webos-tools/cli` 3.2.6 | Local webOS package contents and IPK archives passed to the analysis command | `^7.5.22` | 7.5.24 |
+| electron-builder 26.15.7 via app-builder-lib 26.15.7 | Downloaded tool bundles and release archives | `^7.5.7` | 7.5.24 |
+| `@electron/rebuild` 4.2.0 via node-gyp 12.4.0 | Native module build headers | `^7.5.4` | 7.5.24 |
+| Workspace node-gyp 13.2.0 | Native module build headers | `^8.0.2` | 8.2.3 |
+
+Use locally built IPKs and verified upstream tool and header archives.
+Review the 7.x paths at the next parent update or before the next release,
+whichever comes first. At this review, app-builder-lib 26.18.0 still needs
+tar 7.x and `@electron/rebuild` 4.2.1 still requires node-gyp 12.x.
+Move each parent when it accepts the fixed branch, retire its 7.x allowance
+in `tools/packaging/runtime-security.test.mjs` and rerun the packaging suite.
+Revalidate the local app-builder-lib patch when updating electron-builder.
 
 ## November 2026 maintenance
 
@@ -65,10 +116,11 @@ Do not suppress these alerts or force a new major merely to clear the count:
 
 | Package | Remaining resolution | Constraint |
 | --- | --- | --- |
-| minimatch | 9.x and 10.x | The advisory's fixed floor is 11.0.1, outside the affected parents' ranges (Nx also has an exact pin). |
-| postcss-selector-parser | 6.0.10 through `@tailwindcss/typography` 0.5.20 | Typography pins it exactly; the other 6.x paths use fixed 6.1.5. |
-| deepmerge | 4.3.1 through Jest and the webpack checker | No fixed release is published. |
-| glob | 10.5.0 and 13.0.6 | The cancellation advisory's fixed floor is 14.0.2, outside the affected parent ranges. |
+| tar | 7.5.24 | See the consumer ranges and release checkpoint above. |
+| minimatch | 9.0.9 and 10.2.6 | The affected glob and test tooling paths require older majors. Both remaining advisories need 11.x. |
+| glob | 10.5.0, 13.0.7 and 14.0.9 | Check Jest, test-exclude, rimraf and @electron/asar before switching majors. The [latest advisory](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) also affects 14.x and requires at least 15.0.14. |
+| parse5 | 7.3.0 | jsdom 26 and @types/jsdom 21 still require 7.x. Recheck when updating Jest. |
+| css-what and domutils | 6.2.2 / 7.0.0 and 3.2.2 respectively | SVGO and the Preact prerender plugin use older selector stacks. Recheck when they adopt css-select 7 and compatible css-what 8.x. |
 
 Undici's npm package here is build tooling, not the implementation of the
 application's native `fetch`. The apparent runtime path comes from
@@ -89,7 +141,9 @@ pnpm install --frozen-lockfile
 pnpm run deps:vite:test
 pnpm run deps:nx:validate
 pnpm nx test packaging
+pnpm audit --prod --json
 pnpm audit --json
+(cd tools/packaging/cloudflare-cli && npm audit --omit=dev --json)
 ```
 
 The packaging security tests reproduce inherited Piscina worker options,

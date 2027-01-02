@@ -10,34 +10,70 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/phone_settings_surface"
+        android:minHeight="56dp"
         android:gravity="center_vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
         <TextView
             style="@style/PhoneSettingsText.Section"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:text="@string/scan_qr"
-            android:textSize="22sp"
+            android:textSize="26sp"
             android:accessibilityHeading="true" />
         <Button
             android:id="@+id/library_qr_close"
-            style="@style/PhoneSettingsButton"
+            style="@style/PhoneSettingsButton.Toolbar"
             android:layout_width="wrap_content"
             android:text="@string/external_prompt_cancel" />
     </LinearLayout>
 
-    <com.journeyapps.barcodescanner.DecoratedBarcodeView
-        android:id="@+id/zxing_barcode_scanner"
+    <TextView
+        android:id="@+id/library_qr_instruction"
+        style="@style/PhoneSettingsText"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:gravity="center"
+        android:textColor="@color/phone_settings_muted"
+        android:text="@string/phone_scan_instruction"
+        android:accessibilityLiveRegion="polite" />
+
+    <org.tvshell.iptvnator.ui.QrPreviewFrame
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        app:zxing_framing_rect_width="248dp"
-        app:zxing_framing_rect_height="248dp" />
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <com.journeyapps.barcodescanner.DecoratedBarcodeView
+            android:id="@+id/zxing_barcode_scanner"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="@drawable/phone_qr_preview"
+            android:clipToOutline="true"
+            android:importantForAccessibility="noHideDescendants"
+            app:zxing_scanner_layout="@layout/library_qr_preview" />
+    </org.tvshell.iptvnator.ui.QrPreviewFrame>
+
+    <TextView
+        style="@style/PhoneSettingsText.Hint"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/phone_scan_image_hint" />
 
     <Button
         android:id="@+id/library_qr_image"
         style="@style/PhoneSettingsButton"
-        android:layout_margin="16dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp"
         android:text="@string/scan_qr_image" />
 </LinearLayout>

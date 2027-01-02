@@ -7,6 +7,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { buildLikePatterns } from './content-search.util';
+import { caseInsensitiveGlobPattern } from './title-token-glob';
 
 /**
  * Title matching against the local copies of Stalker catalogs: the Stalker
@@ -38,7 +39,7 @@ const FILTER_WORDS = 3;
 const ORIGINAL_NAME = sql`COALESCE(json_extract(i.payload, '$.o_name'), '')`;
 const MATCHED_TEXT = sql`(i.title || char(10) || ${ORIGINAL_NAME})`;
 
-interface CandidateName {
+export interface CandidateName {
     playlist_id: string;
     type: StalkerCatalogType;
     provider_id: string;
@@ -46,7 +47,7 @@ interface CandidateName {
     original: string;
 }
 
-interface CatalogRow {
+export interface CatalogRow {
     playlist_id: string;
     playlist_name: string;
     hidden: string | null;
@@ -69,7 +70,7 @@ interface Confirmed {
     trailingYear: number | null;
 }
 
-const rowKeyOf = (row: {
+export const rowKeyOf = (row: {
     playlist_id: string;
     type: string;
     provider_id: string;
@@ -81,7 +82,7 @@ const rowKeyOf = (row: {
  * bringing a whole catalog; only a few are asked for, because the matcher's
  * normalization may drop or rewrite the others.
  */
-function filterWords(title: string): string[] {
+export function filterWords(title: string): string[] {
     return title
         .normalize('NFC')
         .split(/[^\p{L}\p{N}\p{M}]+/u)
@@ -90,7 +91,9 @@ function filterWords(title: string): string[] {
         .slice(0, FILTER_WORDS);
 }
 
-function parseObject(value: string | null): Record<string, unknown> | null {
+export function parseObject(
+    value: string | null
+): Record<string, unknown> | null {
     if (!value) return null;
     try {
         const parsed: unknown = JSON.parse(value);
@@ -102,7 +105,7 @@ function parseObject(value: string | null): Record<string, unknown> | null {
     }
 }
 
-function isHidden(row: CatalogRow): boolean {
+export function isHidden(row: CatalogRow): boolean {
     const hidden = parseObject(row.hidden)?.[row.type];
     return (
         row.category_id !== null &&
@@ -124,10 +127,29 @@ function matchTier(
         : null;
 }
 
+/**
+ * The tests one word of a row's names can pass, any of them being enough. A
+ * plain letter finds only itself with LIKE, so "Cafe" reads "Café" through a
+ * GLOB class where `anyAccent` asks for it.
+ */
+function wordTests(word: string, anyAccent: boolean) {
+    const tests = buildLikePatterns(word).map(
+        (pattern) => sql`${MATCHED_TEXT} LIKE ${pattern} ESCAPE '\\'`
+    );
+    const glob = anyAccent
+        ? caseInsensitiveGlobPattern(
+              word.normalize('NFD').replace(/\p{M}/gu, ''),
+              { foldDiacritics: true }
+          )
+        : null;
+    return glob ? [...tests, sql`${MATCHED_TEXT} GLOB ${glob}`] : tests;
+}
+
 /** The two names of every row that holds a wanted title's filter words. */
-async function readCandidateNames(
+export async function readCandidateNames(
     db: AppDatabase,
-    wanted: readonly Wanted[]
+    wanted: readonly Pick<Wanted, 'words'>[],
+    { anyAccent = false } = {}
 ): Promise<CandidateName[]> {
     const filter = sql.join(
         wanted.map(
@@ -135,13 +157,7 @@ async function readCandidateNames(
                 sql`(${sql.join(
                     words.map(
                         (word) =>
-                            sql`(${sql.join(
-                                buildLikePatterns(word).map(
-                                    (pattern) =>
-                                        sql`${MATCHED_TEXT} LIKE ${pattern} ESCAPE '\\'`
-                                ),
-                                sql` OR `
-                            )})`
+                            sql`(${sql.join(wordTests(word, anyAccent), sql` OR `)})`
                     ),
                     sql` AND `
                 )})`
@@ -167,7 +183,7 @@ async function readCandidateNames(
 }
 
 /** The confirmed rows in full, by their primary keys. */
-async function readRows(
+export async function readRows(
     db: AppDatabase,
     rowKeys: readonly string[]
 ): Promise<Map<string, CatalogRow>> {

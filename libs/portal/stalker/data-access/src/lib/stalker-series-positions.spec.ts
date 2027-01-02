@@ -1,5 +1,5 @@
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import type { StalkerMappedEpisode } from './stalker-series.adapters';
+import type { StalkerMappedEpisode } from '@iptvnator/portal/stalker/client';
 import { reconcileStalkerSeriesPositions } from './stalker-series-positions';
 
 describe('reconcileStalkerSeriesPositions', () => {

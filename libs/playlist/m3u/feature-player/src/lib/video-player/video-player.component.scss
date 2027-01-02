@@ -124,6 +124,9 @@
         min-width: 100%;
         max-width: 100%;
         height: 50vh;
+        // Half the screen is where it starts; around a player, which takes
+        // only its own size, the drawer grows into what is left.
+        flex: 1 1 auto;
         // The mixin caps the list's share; here the explicit height is the
         // whole point of the bottom-drawer layout, so release the cap.
         max-height: none;
@@ -143,7 +146,9 @@
     // Keeps the mixin's player floor rather than releasing it: `height: 50vh`
     // is a preference, not a reservation, so on a short landscape phone the
     // drawer could otherwise squeeze the video away entirely.
-    .content-container {
+    // Around a player the pane takes the player's own size instead (the
+    // mixin's portrait rule), so the half applies to the other content only.
+    .content-container:not(:has(> .video-player)) {
         height: 50vh;
     }
 }

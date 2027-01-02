@@ -8,6 +8,7 @@ import {
     createRandomId,
     emptyChannelVisibility,
     hideNewCategories,
+    hideSeparatorChannels,
     isUnseenCategoryHidden,
     keepOnlySelected,
     removeVisibilityRule,
@@ -42,6 +43,9 @@ export class ChannelEditorStore {
     );
 
     readonly catalog = signal<EditorCatalog | null>(null);
+    readonly categoriesManagedRemotely = computed(
+        () => !!this.catalog()?.categoriesManagedRemotely
+    );
     readonly visibility = this.state.value;
     private readonly hiddenCategories = this.categories.value;
 
@@ -49,6 +53,9 @@ export class ChannelEditorStore {
     readonly rules = computed(() => this.visibility().rules);
     readonly hidesNewCategories = computed(
         () => this.visibility().knownCategories !== undefined
+    );
+    readonly hidesSeparators = computed(
+        () => this.visibility().separators !== 'shown'
     );
     readonly isHidden = computed(
         () => channelHiddenTest(this.visibility()) ?? (() => false)
@@ -161,7 +168,18 @@ export class ChannelEditorStore {
         });
     }
 
+    setHidesSeparators(hide: boolean): void {
+        this.apply((state) => hideSeparatorChannels(state, hide), {
+            labelKey: hide
+                ? 'CHANNEL_VISIBILITY.SEPARATORS_HIDDEN'
+                : 'CHANNEL_VISIBILITY.SEPARATORS_SHOWN',
+        });
+    }
+
     setCategoriesHidden(keys: readonly string[], hidden: boolean): void {
+        // A linked catalogue contains only enabled groups. The only remaining
+        // Show action accepts a new group held back by a local channel rule.
+        if (hidden && this.categoriesManagedRemotely()) return;
         const before = this.hiddenCategories();
         const changed = keys.filter(
             (key) => this.isCategoryHidden(key) !== hidden

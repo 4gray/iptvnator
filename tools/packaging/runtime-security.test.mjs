@@ -15,6 +15,44 @@ const root = fileURLToPath(rootUrl);
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(path, rootUrl), 'utf8');
 
+test('Electron updater uses a patched YAML parser for release metadata', () => {
+    const updater = createRequire(require.resolve('electron-updater'));
+    const { version } = updater('js-yaml/package.json');
+    assert.ok(
+        updater('semver').satisfies(version, '>=4.3.3'),
+        `electron-updater resolves js-yaml@${version}`
+    );
+});
+
+test('archive tools meet the tar version floor for each consumer', () => {
+    const from = (parent, name) => createRequire(parent.resolve(name));
+    const builder = from(from(require, 'electron-builder'), 'app-builder-lib');
+    const rebuild = from(builder, '@electron/rebuild');
+    const nodeGyp = from(require, 'node-gyp');
+    const { satisfies } = nodeGyp('semver');
+
+    // Only the three upstream 7.x ranges documented in the dependency
+    // security contract can use the older branch. Restrict each to its
+    // latest backport until the parent adopts 8.x.
+    for (const [name, consumer, range] of [
+        ['node-gyp', nodeGyp, '>=8.2.1'],
+        [
+            '@webos-tools/cli',
+            createRequire(require.resolve('@webos-tools/cli/package.json')),
+            '^7.5.24 || >=8.2.1',
+        ],
+        ['app-builder-lib', builder, '^7.5.24 || >=8.2.1'],
+        [
+            '@electron/rebuild → node-gyp',
+            from(rebuild, 'node-gyp'),
+            '^7.5.24 || >=8.2.1',
+        ],
+    ]) {
+        const { version } = consumer('tar/package.json');
+        assert.ok(satisfies(version, range), `${name} resolves tar@${version}`);
+    }
+});
+
 test('Angular worker options do not inherit injected environment settings', async () => {
     const buildRequire = createRequire(
         require.resolve('@angular/build/package.json')

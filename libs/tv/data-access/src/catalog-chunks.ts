@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 type Row = Record<string, unknown>;
 
 /**
@@ -5,7 +6,7 @@ type Row = Record<string, unknown>;
  * the space at once, also on Chromium 68 (webOS 5), where deleted records keep
  * counting toward the origin's quota until a later compaction.
  */
-const PREFIX = 'iptvnator-tv-list-';
+const PREFIX = tvStorageKey('iptvnator-tv-list-');
 const STORE = 'chunks';
 /** Small records keep each write and its memory bounded on Chromium 68 TVs. */
 const CHUNK_ROWS = 10000;

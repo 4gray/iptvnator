@@ -45,6 +45,19 @@ describe('ChannelEditorStore', () => {
         store.open(catalog());
     });
 
+    it('never sends local category edits for a server-managed selection', () => {
+        store.open(
+            editorCatalog({
+                setCategoriesHidden,
+                categoriesManagedRemotely: true,
+            })
+        );
+        store.setCategoriesHidden(['news'], true);
+        expect(store.isCategoryHidden('news')).toBe(false);
+        expect(store.lastChange()).toBeNull();
+        expect(setCategoriesHidden).not.toHaveBeenCalled();
+    });
+
     it('hides at once, saves in the background and undoes', async () => {
         store.setHidden(channel('n1'), true);
         expect(hidden()).toEqual(['n1']);
@@ -112,6 +125,24 @@ describe('ChannelEditorStore', () => {
         expect(store.isCategoryHidden('later')).toBe(false);
         store.undo();
         expect(store.isCategoryHidden('later')).toBe(true);
+    });
+
+    it('hides separator entries until the source keeps them', async () => {
+        const separator = { ...channel('n1')[0], key: 'x', name: '### A ###' };
+        expect(store.hidesSeparators()).toBe(true);
+        expect(store.isHidden()(separator)).toBe(true);
+
+        store.setHidesSeparators(false);
+        await store.settled();
+        expect(saved.separators).toBe('shown');
+        expect(store.isHidden()(separator)).toBe(false);
+        expect(store.lastChange()?.labelKey).toBe(
+            'CHANNEL_VISIBILITY.SEPARATORS_SHOWN'
+        );
+
+        store.setHidesSeparators(true);
+        expect(store.hidesSeparators()).toBe(true);
+        expect(store.isHidden()(separator)).toBe(true);
     });
 
     it('returns to what is stored when a save fails', async () => {

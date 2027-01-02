@@ -36,6 +36,8 @@ export interface StalkerVodInfo {
     name: string;
     /** Original title (preferred, more descriptive) */
     o_name?: string;
+    /** The name in the portal's lists, when `name` is another one. */
+    listed_name?: string;
     /** Comma-separated list of actors */
     actors: string;
     /** Director name */

@@ -1,4 +1,5 @@
 import {
+    tvStorageKey,
     initialData,
     hydrateUserData,
     type UserData,
@@ -23,7 +24,7 @@ import {
     foldJournal,
     journalKey,
 } from './playback-journal';
-const DATABASE = 'iptvnator-tv-user-data';
+const DATABASE = tvStorageKey('iptvnator-tv-user-data');
 const VERSION = 1;
 type Checkpoint = { progress: Progress; fingerprint: string };
 class SaveError extends Error {
@@ -237,6 +238,9 @@ export class UserDataStorage {
             return await save();
         } catch (error) {
             if (error instanceof ProfileStateError) throw error;
+            // A private state store has its own byte limit. Evicting IndexedDB
+            // catalogs cannot make room in it.
+            if (this.openState) throw saveFailed(error);
             // Sources, settings and progress come before lists, which the
             // TV can download again. Browsers report a full TV only when the
             // save aborts, never as an exception of put().

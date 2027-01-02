@@ -36,6 +36,7 @@ import {
     CONNECTIVITY_GUARD_RESET,
 } from '@iptvnator/shared/interfaces';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { StalkerVodSources } from '../stalker-vod-sources/stalker-vod-sources.service';
 import { StalkerSearchComponent } from './stalker-search.component';
 
 function deferred<T>() {
@@ -494,6 +495,10 @@ describe('StalkerSearchComponent result paging', () => {
                         openResolvedPlayback: jest.fn(),
                         openExternalPlayback: jest.fn(),
                     },
+                },
+                {
+                    provide: StalkerVodSources,
+                    useValue: { bind: jest.fn(), track: () => true },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 {

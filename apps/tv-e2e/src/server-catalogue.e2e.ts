@@ -1,11 +1,13 @@
-import { expect, test } from '@playwright/test';
+import {
+    expect,
+    test,
+    type Page,
+    type APIRequestContext,
+} from '@playwright/test';
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { tvOrigins } from '../ports';
 
-test('linked Xtream server browsing pages actual indexed titles, cancels searches and rolls back to local browsing', async ({
-    page,
-    request,
-}, testInfo) => {
+async function connectServerCatalogue(page: Page, request: APIRequestContext) {
     const server = tvOrigins.library;
     const headers = { Authorization: 'Bearer tv-library-test' };
     expect(
@@ -58,6 +60,14 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await chooseTv(page, 'Search and browsing', 'server');
     await pane.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(pane.getByRole('status')).toHaveText('Saved.');
+    return { pane, settings };
+}
+
+test('linked Xtream server browsing pages actual indexed titles, cancels searches and rolls back to local browsing', async ({
+    page,
+    request,
+}, testInfo) => {
+    const { pane, settings } = await connectServerCatalogue(page, request);
     await pane.scrollIntoViewIfNeeded();
     await page.screenshot({
         path: testInfo.outputPath('server-browsing-setting.png'),
@@ -123,6 +133,47 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     expect(peak).toBe(2);
     expect(localLists).toEqual([]);
     await page.unroute(homeRoute);
+
+    // Live search stays within the selected category and uses server-filtered
+    // pages, never downloads the provider's whole channel list.
+    await nav(page, 'TV');
+    const search = page.getByRole('searchbox', { name: 'Search channels' });
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    const channelTitle = await page
+        .locator('.channel strong')
+        .first()
+        .innerText();
+    const searched = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === channelTitle &&
+            r.ok()
+        );
+    });
+    await fillTvField(search, channelTitle);
+    const liveResult = await (await searched).json();
+    expect(liveResult.items.length).toBeGreaterThan(0);
+    await expect(page.locator('.channel strong').first()).toHaveText(
+        channelTitle
+    );
+    await expect(search).toBeFocused();
+    const noMatch = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === 'synthetic-no-match-xyz' &&
+            r.ok()
+        );
+    });
+    await search.fill('synthetic-no-match-xyz');
+    expect((await (await noMatch).json()).items).toHaveLength(0);
+    await expect(page.getByText('No matching channels.')).toBeVisible();
+    await search.fill('');
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    expect(localLists).toEqual([]);
 
     const response = page.waitForResponse(
         (r) =>
@@ -194,8 +245,33 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     });
     try {
         const search = page.getByLabel('Search this source');
+        const first = page.locator('.poster-card').first();
+        const previousTitle = await first.locator('strong').innerText();
+        const original = await first.elementHandle();
+        const initialBox = await first.boundingBox();
+        const beforeQuery = catalogue.length;
         await fillTvField(search, 'synthetic-held-query');
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toHaveAttribute('aria-busy', 'true');
+        await expect(
+            page.getByText('Searching...', { exact: true })
+        ).toBeVisible();
+        expect(
+            await original!.evaluate(
+                (node) => node === document.querySelector('.poster-card')
+            )
+        ).toBe(true);
+        expect(await first.boundingBox()).toEqual(initialBox);
         await began;
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toBeFocused();
+        expect(
+            catalogue
+                .slice(beforeQuery)
+                .filter(
+                    (u) => u.searchParams.get('q') === 'synthetic-held-query'
+                )
+        ).toHaveLength(1);
         await fillTvField(search, 'none-of-these-titles-exist');
         await expect(page.locator('.poster-card')).toHaveCount(0);
         await expect(
@@ -234,4 +310,124 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await nav(page, 'Movies');
     await expect(page.locator('.poster-card').first()).toBeVisible();
     expect(catalogue.length).toBe(beforeDetach);
+});
+
+test('a replaced retained card returns focus to search and progress clears the wrapped sort control', async ({
+    page,
+    request,
+}) => {
+    await connectServerCatalogue(page, request);
+    await page.setViewportSize({ width: 800, height: 720 });
+    await nav(page, 'Movies');
+    const first = page.locator('.poster-card').first();
+    await expect(first).toBeVisible();
+    const query = 'synthetic-no-match-retained-focus';
+    const search = page.getByLabel('Search this source');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/catalog?**', async (route) => {
+        if (new URL(route.request().url()).searchParams.get('q') === query)
+            await held;
+        await route.continue();
+    });
+    try {
+        const requested = page.waitForRequest(
+            (req) => new URL(req.url()).searchParams.get('q') === query
+        );
+        await fillTvField(search, query);
+        await requested;
+        const status = page.getByText('Searching...', { exact: true });
+        await expect(status).toBeVisible();
+        const message = await status.boundingBox();
+        const sort = await page
+            .getByRole('combobox', { name: 'Sort by' })
+            .boundingBox();
+        if (!message || !sort) throw new Error('Missing filter geometry');
+        expect.soft(message.y + message.height).toBeLessThanOrEqual(sort.y);
+        await first.focus();
+        await expect(first).toBeFocused();
+    } finally {
+        release();
+    }
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(search).toBeFocused();
+});
+
+test('linked TV categories keep remote focus, persist selection and filter the server before browsing', async ({
+    page,
+    request,
+}, testInfo) => {
+    await connectServerCatalogue(page, request);
+    const tab = page.getByRole('tab', { name: 'Category selections' });
+    const pane = page.getByRole('tabpanel');
+    const rows = pane.locator('[data-focus^="category-selection:"]');
+    const save = pane.getByRole('button', { name: /^Save selections/ });
+    const toggle = pane.getByRole('button', { name: /^Choose categories/ });
+    await tab.click();
+    await expect(rows).toHaveCount(0);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(rows.first()).toBeVisible();
+    await page.screenshot({
+        path: testInfo.outputPath('category-selection.png'),
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const clear = pane.getByRole('button', { name: 'Deselect all categories' });
+    await clear.click();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'false');
+    await rows.first().click();
+    const id = (await rows.first().getAttribute('data-focus'))!.slice(
+        'category-selection:'.length
+    );
+    await page.keyboard.press('Escape');
+    await expect(tab).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await expect(tab).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(rows.first()).toBeFocused();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect
+        .poll(() => pane.evaluate((el) => el.scrollWidth <= el.clientWidth))
+        .toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('category-choice.png') });
+    await save.focus();
+    await page.keyboard.press('Enter');
+    await expect(pane.getByRole('status')).toHaveText(
+        'Category selections saved.'
+    );
+    await expect(save).toBeDisabled();
+    await expect(
+        pane.getByRole('button', { name: 'Refresh', exact: true })
+    ).toBeFocused();
+
+    const result = page.waitForResponse((r) => {
+        const url = new URL(r.url());
+        return (
+            url.pathname.endsWith('/catalog') &&
+            url.searchParams.get('kind') === 'live' &&
+            r.ok()
+        );
+    });
+    await nav(page, 'TV');
+    const response = await result;
+    const body = await response.json();
+    expect(new URL(response.url()).searchParams.get('scope')).toBe('shared');
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(
+        body.items.every(
+            (item: { category_id: string }) => String(item.category_id) === id
+        )
+    ).toBe(true);
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    await page.reload();
+    await nav(page, 'Settings');
+    await tab.click();
+    await toggle.click();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect(save).toBeDisabled();
 });

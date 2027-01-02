@@ -1,0 +1,237 @@
+:host {
+    display: block;
+    container-type: inline-size;
+    height: 100%;
+    overflow: hidden;
+    background: var(--app-content-bg);
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    line-height: 17px;
+    user-select: none;
+}
+
+strong {
+    color: var(--app-heading-color);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    line-height: 20px;
+    color: var(--app-selection-color);
+}
+
+.player {
+    position: relative;
+    height: 100%;
+}
+
+.player__scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.player__skip {
+    position: absolute;
+    inset-inline-end: 16px;
+    bottom: 42px;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    height: 36px;
+    padding: 0 var(--app-space-3);
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-widget-bg);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.player__bar {
+    position: absolute;
+    inset-inline: 16px;
+    bottom: 18px;
+    height: 5px;
+    border-radius: var(--app-radius-xs);
+    background: rgba(255, 255, 255, 0.35);
+
+    span {
+        display: block;
+        width: 14%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--app-selection-color);
+    }
+}
+
+.paste {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2-5);
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--app-space-3);
+}
+
+.paste__message {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--app-space-0-5);
+    min-height: 0;
+    padding: 0 var(--app-space-3);
+    overflow: hidden;
+    border: 1px solid var(--app-selection-color);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-widget-bg);
+}
+
+.paste__result {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    padding: var(--app-space-2-5) var(--app-space-3);
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-widget-bg);
+}
+
+.paste__name {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+
+    strong {
+        max-width: 100%;
+    }
+}
+
+.paste__add {
+    flex: none;
+    max-width: 50%;
+    padding: var(--app-space-1-5) var(--app-space-2-5);
+    overflow: hidden;
+    border-radius: var(--app-radius-md);
+    background: var(--app-selection-color);
+    color: var(--app-selection-on-color);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.copies {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 var(--app-space-4);
+}
+
+.copies__poster {
+    flex: none;
+    width: 76px;
+    height: 114px;
+    border-radius: var(--app-radius-md);
+}
+
+.copies__list {
+    flex: 1;
+    min-width: 0;
+    padding: var(--app-space-1) var(--app-space-3);
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-widget-bg);
+}
+
+.copies__row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    height: 36px;
+
+    & + & {
+        border-top: 1px solid var(--app-separator);
+    }
+
+    strong {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.copies__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--app-radius-full);
+    background: var(--app-status-success);
+}
+
+.themes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--app-space-2-5);
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--app-space-3);
+}
+
+.themes__window {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-lg);
+}
+
+.themes__rail {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 18px;
+}
+
+.themes__line,
+.themes__button {
+    position: absolute;
+    inset-inline-start: 30px;
+    border-radius: var(--app-radius-xs);
+}
+
+.themes__line {
+    top: 18%;
+    width: 52%;
+    height: 6px;
+}
+
+.themes__line--short {
+    top: 38%;
+    width: 34%;
+    opacity: 0.55;
+}
+
+.themes__button {
+    bottom: 14%;
+    width: 42px;
+    height: 14px;
+}
+
+// Three pictures in a row: the account name matters more than the button.
+@container (max-width: 300px) {
+    .paste__add {
+        display: none;
+    }
+}

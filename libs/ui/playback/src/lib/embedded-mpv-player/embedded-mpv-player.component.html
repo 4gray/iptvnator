@@ -9,6 +9,7 @@
     [class.embedded-mpv-player--controls-visible]="
         !isFrameCopyEngine() && controlsAreVisible()
     "
+    [class.embedded-mpv-player--controls-overlay]="controlsOverlay()"
     [class.embedded-mpv-player--cursor-hidden]="
         !isFrameCopyEngine() && hideCursor()
     "
@@ -31,6 +32,7 @@
             <canvas
                 class="embedded-mpv-player__frame-canvas"
                 data-embedded-mpv-frame
+                [attr.data-playing]="isPlaying() ? '' : null"
             ></canvas>
         }
         @if (isErrored() || isReconnecting() || isLiveEnded()) {

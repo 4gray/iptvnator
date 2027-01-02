@@ -249,6 +249,61 @@ test('upload skips existing provider account and uses create-only stable IDs for
     }
 });
 
+test('new Xtream uploads inherit server browsing only for an opted-in client and capable library', async (t) => {
+    const source = {
+        ...librarySource(doc(), settings.instanceId),
+        id: 'synthetic-local',
+        libraryId: undefined,
+    };
+    const data = { ...initialData(), sources: [source], activeId: source.id };
+    const signal = new AbortController().signal;
+    let capabilities: string[] = [];
+    const documents: Playlist[] = [];
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (url: string, init: RequestInit) => {
+            if (url.endsWith('/instance'))
+                return Response.json({
+                    service: 'iptvnator',
+                    apiVersion: 1,
+                    storage: 'server',
+                    auth: 'token',
+                    instanceId: settings.instanceId,
+                    capabilities,
+                });
+            if (init.method === 'PUT') {
+                documents.push(JSON.parse(String(init.body)));
+                return Response.json({ success: true });
+            }
+            return Response.json(documents);
+        }
+    );
+    const client = new ServerLibrary(
+        settings.url,
+        settings.token,
+        settings.instanceId
+    );
+    for (const [enabled, capable] of [
+        [true, true],
+        [false, true],
+        [true, false],
+    ]) {
+        capabilities = capable ? ['xtream-catalogue-v1'] : [];
+        documents.length = 0;
+        const uploaded = await client.upload(source, signal, enabled);
+        const linked = mergeLibrary(data, uploaded.settings, uploaded.sources);
+        assert.equal(documents.length, 1);
+        assert.equal(linked.sources[0].id, source.id);
+        assert.equal(linked.sources[0].libraryId, source.id);
+        assert.equal(
+            linked.sources[0].searchBrowsing,
+            enabled && capable ? 'server' : undefined
+        );
+        assert.deepEqual(disconnectLibrary(linked).sources, [source]);
+    }
+});
+
 test('upload refuses an unrelated colliding server ID without issuing a write', async () => {
     const original = globalThis.fetch;
     let writes = 0;

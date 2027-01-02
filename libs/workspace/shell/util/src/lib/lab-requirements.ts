@@ -9,6 +9,7 @@ import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
 import { SettingsStore } from '@iptvnator/services';
+import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { SportsGuideService } from '@iptvnator/services/sports';
 import {
@@ -132,6 +133,29 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         const matcher = inject(CatalogTitleMatchService);
         return () => (matcher.isAvailable ? 'ok' : 'unavailable');
     },
+    /** The desktop app: the Library index lives in its SQLite database. */
+    'library-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbLibrary === 'function'
+            ? 'ok'
+            : 'unavailable',
+    /**
+     * A source whose catalog is saved: an Xtream one, or a Stalker one while
+     * the lab that copies those is on. Whether its copy is finished shows on
+     * the Library page.
+     */
+    'library-source': () => {
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        const settings = inject(SettingsStore);
+        return () =>
+            (playlists() ?? []).some((playlist) =>
+                playlist.macAddress
+                    ? settings.stalkerCatalogLab()
+                    : !!playlist.serverUrl
+            )
+                ? 'ok'
+                : 'missing';
+    },
     /** The desktop app: the copy lives in its SQLite database. */
     'stalker-catalog-runtime': () => () =>
         typeof window !== 'undefined' &&
@@ -145,6 +169,18 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             (playlists() ?? []).some((playlist) => !!playlist.macAddress)
                 ? 'ok'
                 : 'missing';
+    },
+    /** The server this page talks to has FFmpeg and conversion switched on. */
+    'server-audio': () => {
+        const relay = inject(AUDIO_RELAY);
+        if (!relay) return () => 'unavailable';
+        const available = signal(false);
+        relay
+            .isAvailable()
+            .then((value) => available.set(value))
+            .catch(() => available.set(false));
+        // The user can install FFmpeg on the server: missing, not unavailable.
+        return () => (available() ? 'ok' : 'missing');
     },
     /** At least one movie or series was watched. */
     history: () => {

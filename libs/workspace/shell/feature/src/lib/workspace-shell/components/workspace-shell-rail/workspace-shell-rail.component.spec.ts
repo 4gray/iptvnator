@@ -5,6 +5,7 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -32,6 +33,7 @@ class MockWorkspaceShellRailLinksComponent {
     readonly links = input<unknown[]>([]);
     readonly selectedSection = input<string | null>(null);
     readonly activeClass = input('active');
+    readonly labelled = input(false);
 }
 
 describe('WorkspaceShellRailComponent', () => {
@@ -42,6 +44,7 @@ describe('WorkspaceShellRailComponent', () => {
         glyph: name[0],
         colour: '#336699',
         textColour: '#ffffff',
+        kids: false,
     });
     const available = signal(false);
     const others = signal<ProfileSwitcherEntry[]>([]);
@@ -81,6 +84,7 @@ describe('WorkspaceShellRailComponent', () => {
             .overrideComponent(WorkspaceShellRailComponent, {
                 set: {
                     imports: [
+                        MatDivider,
                         MatIcon,
                         MatMenu,
                         MatMenuItem,
@@ -259,6 +263,88 @@ describe('WorkspaceShellRailComponent', () => {
             expect(trigger.textContent?.trim()).toBe('A');
         });
 
+        it('drops the menu below the phone bar and beside the desktop rail', () => {
+            let onChange: () => void = () => undefined;
+            const query = {
+                matches: true,
+                addEventListener: jest.fn((_type: string, run: () => void) => {
+                    onChange = run;
+                }),
+                removeEventListener: jest.fn(),
+            };
+            const original = window.matchMedia;
+            window.matchMedia = jest.fn(
+                () => query as unknown as MediaQueryList
+            );
+            try {
+                available.set(true);
+                const rail = TestBed.createComponent(
+                    WorkspaceShellRailComponent
+                );
+                rail.detectChanges();
+                const menu = () =>
+                    rail.debugElement
+                        .query(By.directive(MatMenuTrigger))
+                        .injector.get(MatMenuTrigger).menu as MatMenu;
+                expect(menu().yPosition).toBe('below');
+                expect(menu().overlapTrigger).toBe(false);
+
+                query.matches = false;
+                onChange();
+                rail.detectChanges();
+                expect(menu().yPosition).toBe('above');
+                expect(menu().overlapTrigger).toBe(true);
+
+                rail.destroy();
+                expect(query.removeEventListener).toHaveBeenCalledWith(
+                    'change',
+                    onChange
+                );
+            } finally {
+                window.matchMedia = original;
+            }
+        });
+
+        it('names Settings and hands the labels to its links on a touch tablet', () => {
+            const original = window.matchMedia;
+            window.matchMedia = jest.fn(
+                (media: string) =>
+                    ({
+                        matches: media.includes('pointer: coarse'),
+                        addEventListener: jest.fn(),
+                        removeEventListener: jest.fn(),
+                    }) as unknown as MediaQueryList
+            );
+            try {
+                const rail = TestBed.createComponent(
+                    WorkspaceShellRailComponent
+                );
+                rail.detectChanges();
+                const element = rail.nativeElement as HTMLElement;
+
+                expect(window.matchMedia).toHaveBeenCalledWith(
+                    '(min-width: 641px) and (min-height: 601px) and (pointer: coarse)'
+                );
+                expect(
+                    element.querySelector('.app-rail--labelled')
+                ).not.toBeNull();
+                expect(
+                    element
+                        .querySelector('.rail-shortcut--labelled')
+                        ?.textContent?.trim()
+                ).toContain('WORKSPACE.SHELL.RAIL_SETTINGS');
+                expect(
+                    rail.debugElement
+                        .query(
+                            By.directive(MockWorkspaceShellRailLinksComponent)
+                        )
+                        .componentInstance.labelled()
+                ).toBe(true);
+            } finally {
+                window.matchMedia = original;
+            }
+        });
+
         it('lists the other profiles and Manage profiles', () => {
             available.set(true);
             fixture.detectChanges();
@@ -268,6 +354,12 @@ describe('WorkspaceShellRailComponent', () => {
                 '[data-test-id="rail-profile-kid"]'
             );
             expect(kid?.textContent).toContain('Kai');
+            expect(kid?.getAttribute('aria-checked')).toBe('false');
+            const current = document.querySelector<HTMLElement>(
+                '[data-test-id="rail-profile-current"]'
+            );
+            expect(current?.textContent).toContain('Ana');
+            expect(current?.getAttribute('aria-checked')).toBe('true');
             kid!.click();
             expect(choose).toHaveBeenCalledWith('kid');
             fixture.detectChanges();

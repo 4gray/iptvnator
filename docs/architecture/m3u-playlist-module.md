@@ -50,12 +50,60 @@ An omitted title retains the Electron URL-derived fallback. The owned dispatch
 keeps the `M3U_IMPORT_DISPATCH` performance-phase boundary; cancelled results
 emit neither a dispatch nor a benchmark phase.
 
-Switching connection methods captures each form's raw values in dialog-local
-memory and restores them after its child form mounts. This includes a selected
-file, provider identity fields and Stalker device-ID derivation. Restored password
-inputs start masked. Clear resets only the current form; choosing an auto-detected
-candidate replaces that method's earlier draft. Closing or destroying the dialog
-discards all drafts; they are never written to browser storage.
+Switching between the dialog's forms captures each form's raw values in
+dialog-local memory and restores them after its child form mounts. This includes
+a selected file, provider identity fields and Stalker device-ID derivation.
+Restored password inputs start masked. The paste view keeps its text the same
+way. Adding or editing a recognized source replaces that form's earlier draft.
+Closing or destroying the dialog discards all drafts; they are never written to
+browser storage.
+
+The dialog opens on its paste view. "Add source" there mounts the recognized
+source's form hidden (`[hidden]` and `inert`), fills it from the candidate and
+submits it through the form's own path (`createQuickAdd` in `quick-add.ts`), so
+the quick path and the manual forms share one check, one cancellation and one
+save. A candidate whose values the form rejects reveals the form instead of
+submitting.
+
+### Adding a list of sources
+
+`detectProviderImportList()` (`provider-import-list.util.ts` in
+`libs/shared/interfaces`) runs before the single-source detector. It cuts the
+paste into blocks (a line that names a whole source, or the lines that build one
+up), runs the single-source detector on each block and drops repeats. A MAC
+without a portal of its own belongs to the portal above it; when such MACs carry
+their own serial number, device IDs or login, each is read as its own block. It
+returns `null` for
+fewer than two sources, for playlist text, and for one subscription offered in
+several forms (one host, each source type once); those keep the single-source
+view. One paste holds up to 200 sources.
+
+`createSourceListAdd()` (`source-list/` in the import feature) owns the state.
+Unlike the quick path it mounts no form, because it works on many sources at
+once: `createSourceChecks()` calls the services behind the forms
+(`XtreamConnectionTestService`, `StalkerPortalDiscoveryService`,
+`fetchPlaylistDefinition()`), and `stalkerImportFields()` builds the Stalker
+fields for both paths.
+
+- Nothing is sent before a button is pressed. A check asks three servers at a
+  time and each server for one account at a time: providers block addresses that
+  log in to many accounts at once. The budget is 10 s for an Xtream account and
+  30 s for a portal or a playlist. A server that stays silent once is not asked
+  about its other accounts in that run.
+- Only a source that passed stays ticked. An Xtream account or an unreachable
+  portal can be ticked again; a portal's refusal and a link without a playlist
+  cannot, because neither may be stored.
+- "Check again" asks only about what has not passed. Stop keeps the answers
+  already received.
+- Adding reuses what the check obtained (the downloaded playlist, the portal
+  session). "Add without checking" downloads the playlists only, and stores a
+  portal under the endpoint its address suggests; portal repair probes it on the
+  first failure.
+- Sources are stored through `addPlaylist` with `inBackground: true`: the effect
+  skips navigation and answers with `addPlaylistSettled`, so a refused write is
+  reported as not added.
+- A source counts as already added by server and login, portal host and MAC, or
+  playlist URL.
 
 ## Desktop upgrades from legacy profiles
 
@@ -206,7 +254,8 @@ The behavioral contract is guarded by `apps/web/src/app/iptv-playlist-parser.con
 The M3U URL, file and text forms share a default-on EPG checkbox. It only
 controls sources declared in the imported M3U; entering a URL does not trigger
 a metadata or EPG request. The choice survives import-method switches in the
-open dialog and resets for a new import or Clear.
+open dialog and resets for a new import. The paste view shows the same
+checkbox once it has recognized an M3U link or M3U text.
 Global EPG opt-out hides this checkbox without changing the source's import
 preference, so re-enabling EPG can use its declared sources normally.
 
@@ -262,8 +311,8 @@ explanation in an expandable disclosure.
 
 ## User-Agent for URL sources
 
-The M3U URL form accepts an optional User-Agent, including after an Auto-detect
-handoff. It reuses the playlist editor's translated label and hint. Import
+The M3U URL form accepts an optional User-Agent, including after "Edit
+details" on a recognized link. It reuses the playlist editor's translated label and hint. Import
 trims the value; an empty or whitespace-only value leaves download defaults
 unchanged. A successful import stores it as `Playlist.userAgent`, so the
 existing source editor can update it without a schema migration. The editor
@@ -837,6 +886,10 @@ Global search used to parse the document of every M3U playlist whose text
 contained the term, on every search and every further page. It now reads a
 channel index next to the documents, which stay the source of truth.
 
+Selection uses the raw group key before ranking or limiting results. Indexes
+created before the raw group field was added use the document fallback until
+the index is rebuilt. The normalized title remains a search field only.
+
 - `m3u_search_fts` (FTS5, trigram) holds one row per channel: name,
   `tvg.name` and group title folded by `normalizeSearchMatchText`, and the
   channel as search returns it (no `raw`). A playlist's rows are one
@@ -1306,9 +1359,16 @@ channel-list-container/
 - The groups rail header also owns an inline search toggle that filters the
   currently visible groups without mutating the workspace-level route search
   term used by the broader channel views.
-- The dialog operates on the full grouped dataset, while the left rail and
-  channel pane render only groups whose titles are not listed in
-  `hiddenGroupTitles`.
+- The dialog lists the full grouped dataset. For linked sources with an
+  initialized [category selection](category-selection.md), All and Groups
+  apply the active profile's effective choices before searching. Saving a
+  linked edit leaves local `hiddenGroupTitles` intact. A pending or failed
+  linked read cannot reveal groups from a previous profile.
+
+Local visibility for standalone playlists and uninitialized sections follows
+the existing playlist metadata.
+
+- The left rail and channel pane in Groups omit locally hidden titles.
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.
@@ -2058,15 +2118,21 @@ stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
 one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
 feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
 programme callbacks stage batches before the complete guide is available.
+Fast store imports buffer at most 500 valid programmes per callback so XML
+slices can be released after two 250-row SQLite inserts. Progress still
+counts every 1,000 records, including invalid ones, and the final partial
+batch. Direct parser callers keep their configured batch size by default.
 The worker owns authorization, proxy and trust settings, the cancellation
 signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. A title, description,
 category, episode number or rating value may consist of one complete CDATA
-section. Its contents stay literal, including XML entities. Mixed text,
-adjacent sections, a closing bracket or carriage return in CDATA, surrogate
-pairs and records split across chunks stay with SAX.
+section. Its contents stay literal, including XML entities. In ordinary
+text the same fields decode the five predefined XML entities once. Numeric
+references, unknown entities, mixed text, adjacent sections, a closing
+bracket or carriage return in CDATA, surrogate pairs and records split
+across chunks stay with SAX.
 `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` disables the fast path. The database
 imports the timestamp helpers from `@iptvnator/shared/epg-parser/time` so
 legacy timestamps and XMLTV use the same normalization without loading the

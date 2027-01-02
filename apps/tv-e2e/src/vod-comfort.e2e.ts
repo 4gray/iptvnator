@@ -517,7 +517,7 @@ test('TV Back cancels a pending Watch again', async ({ page }) => {
         .toBeGreaterThan(0.1);
     await endedUnknown(page);
     const toggle = page.locator('[data-focus="player-toggle"]');
-    await expect(toggle).toContainText('Watch again');
+    await expect(toggle).toHaveAccessibleName('Watch again');
     await holdReplaySave(page);
     await toggle.click();
     await replaySaveHeld(page);
@@ -667,8 +667,11 @@ test('TV VOD comfort series Start, ended, explicit Next and Home advance across 
     await expect
         .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
         .toBeGreaterThan(0.1);
+    await expect(video).toHaveAttribute('src', /\/81007\.mp4$/);
     await endedUnknown(page);
     await page.locator('[data-focus="player-next"]').click();
+    await expect(video).toHaveAttribute('src', /\/99003\.mp4$/);
+    await expect(video).toHaveJSProperty('paused', false);
     await expect(page.locator('.player-bottom')).toContainText('Arrival');
     await expect(page.locator('[data-focus="player-next"]')).toHaveCount(0);
     expect(
@@ -686,7 +689,7 @@ test('TV VOD comfort series Start, ended, explicit Next and Home advance across 
     await expect(page.locator('.resume-card')).toHaveCount(0);
     await nav(page, 'Series');
     await page.locator('.poster-card').first().click();
-    await expect(primary).toContainText('Caught up');
+    await expect(primary).toContainText('Caught up · Watch again');
     await page.screenshot({
         path: test.info().outputPath('synthetic-series-completed.png'),
     });

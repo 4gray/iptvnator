@@ -26,6 +26,7 @@
                         slide.backdropSource === 'poster'
                     "
                     [class.hero__backdrop--live]="slide.contentType === 'live'"
+                    [class.hero__backdrop--frame]="slide.frameLabel !== null"
                     [style.--hero-hue]="slide.accentHue"
                 >
                     <span class="hero__backdrop-fallback"></span>
@@ -131,6 +132,18 @@
                         <app-meta-chip class="hero__pill">{{
                             slide.year
                         }}</app-meta-chip>
+                    }
+                    @if (slide.frameLabel) {
+                        <app-meta-chip
+                            class="hero__pill hero__pill--frame"
+                            [attr.data-test-id]="
+                                current ? 'dashboard-hero-frame' : null
+                            "
+                            >{{
+                                'WORKSPACE.DASHBOARD.FRAME_CAPTURED'
+                                    | translate: { when: slide.frameLabel }
+                            }}</app-meta-chip
+                        >
                     }
                     @if (slide.source) {
                         <app-meta-chip class="hero__pill hero__pill--source">{{

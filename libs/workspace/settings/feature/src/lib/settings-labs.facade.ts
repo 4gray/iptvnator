@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { SettingsStore } from '@iptvnator/services';
+import { ChannelFramesService, SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
     isLabEnabled,
@@ -18,6 +18,7 @@ import {
 export class SettingsLabsFacade {
     private readonly settings = inject(SettingsStore);
     private readonly notifications = inject(NotificationService);
+    private readonly channelFrames = inject(ChannelFramesService);
 
     readonly labs = this.settings.resolvedLabs;
     readonly busy = signal(false);
@@ -26,8 +27,16 @@ export class SettingsLabsFacade {
         return isLabEnabled(this.labs(), id);
     }
 
-    setEnabled(id: LabId, enabled: boolean): Promise<boolean> {
-        return this.write((labs) => ({ ...labs, [id]: enabled }));
+    async setEnabled(id: LabId, enabled: boolean): Promise<boolean> {
+        const saved = await this.write((labs) => ({ ...labs, [id]: enabled }));
+        // Switching the lab off deletes the kept frames: the only way to clear
+        // them where Settings → Storage is not offered (the web version).
+        if (saved && id === 'channelFrames' && !enabled) {
+            await this.channelFrames
+                .clear()
+                .catch(() => this.fail('SETTINGS.STORAGE.CLEAR_FAILED'));
+        }
+        return saved;
     }
 
     /** Merges a patch into a lab's options (`<id>Options`). */

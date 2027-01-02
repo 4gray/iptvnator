@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     NativePlayer,
+    subscribeAccessRenewal,
     ProfileRuntime,
     UserDataRepository,
     UserDataStorage,
+    freshClientStateDatabase,
 } from '@iptvnator/tv/data-access';
 import {
     applyTvTheme,
     initialData,
     type UserData,
+    type TvAccessSession,
     type LatestRequest,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 import { bindingOf, useProfileDiscovery } from './profile-discovery';
+
+declare const __TV_SERVER_CLIENT_ENABLED__: boolean;
 
 type View = ReturnType<typeof createView>;
 function createView(runtime: ProfileRuntime, key: number) {
@@ -44,7 +49,7 @@ function createView(runtime: ProfileRuntime, key: number) {
  * The durable repository outlives the keyed TV view. Every old callback retains
  * its original capture; retiring the view aborts it before a new one mounts.
  */
-export function useProfileSession() {
+export function useProfileSession(serverClientOwner?: string) {
     const [data, setData] = useState(initialData);
     const [checked, setChecked] = useState(false);
     const boot = useRef(false);
@@ -57,11 +62,22 @@ export function useProfileSession() {
     const [listing, setListing] = useState(false);
     const [listFailed, setListFailed] = useState(false);
     const [listError, setListError] = useState('');
+    const [reauthorizationRequired, setReauthorizationRequired] =
+        useState(false);
     const [refresh, setRefresh] = useState(0);
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
     const sequence = useRef(0);
-    const storage = useRef(new UserDataStorage());
+    const storage = useRef(
+        new UserDataStorage(
+            undefined,
+            typeof __TV_SERVER_CLIENT_ENABLED__ !== 'undefined' &&
+                __TV_SERVER_CLIENT_ENABLED__ &&
+                serverClientOwner
+                ? () => freshClientStateDatabase(serverClientOwner)
+                : undefined
+        )
+    );
     const repo = useRef<UserDataRepository>();
     const view = useRef<View>();
     const runtime = useRef<ProfileRuntime>();
@@ -105,6 +121,13 @@ export function useProfileSession() {
     useEffect(() => {
         applyTvTheme(data.theme, document.documentElement.style);
     }, [data.theme]);
+    useEffect(
+        () =>
+            subscribeAccessRenewal((previous, next) =>
+                repo.current!.renewCloudflare(previous, next)
+            ),
+        []
+    );
     useProfileDiscovery({
         storageReady,
         library: data.library,
@@ -121,6 +144,7 @@ export function useProfileSession() {
         setPickerOpen,
         setStartupLocked,
         setListError,
+        setReauthorizationRequired,
         setListFailed,
         setListing,
         setChecked,
@@ -154,6 +178,17 @@ export function useProfileSession() {
         listing,
         listFailed,
         listError,
+        reauthorizationRequired,
+        reauthorize: (
+            previous: TvAccessSession,
+            next: TvAccessSession,
+            signal: AbortSignal
+        ) =>
+            restoreCloudflare(repo.current!, previous, next, signal, () => {
+                setReauthorizationRequired(false);
+                setListError('');
+                setRefresh((n) => n + 1);
+            }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
@@ -166,6 +201,18 @@ export function useProfileSession() {
         select,
     };
 }
+async function restoreCloudflare(
+    repo: UserDataRepository,
+    previous: TvAccessSession,
+    next: TvAccessSession,
+    signal: AbortSignal,
+    renewed: () => void
+) {
+    if (signal.aborted) throw new Error('Sign-in cancelled.');
+    await repo.reauthorizeCloudflare(previous, next, signal);
+    if (!signal.aborted) renewed();
+}
+
 export type ProfileSession = ReturnType<typeof useProfileSession>;
 
 /** Cancel stream resolution at the checkpoint boundary, separately from view retirement. */

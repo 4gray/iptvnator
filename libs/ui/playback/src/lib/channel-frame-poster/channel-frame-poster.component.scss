@@ -1,0 +1,54 @@
+:host {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.channel-frame-poster {
+    position: absolute;
+    inset: 0;
+    background: #000;
+}
+
+.channel-frame-poster__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: brightness(0.45) saturate(0.85);
+}
+
+.channel-frame-poster__status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-2, 8px);
+    color: #fff;
+    text-align: center;
+    background: radial-gradient(
+        circle at center,
+        rgb(0 0 0 / 45%) 0%,
+        transparent 60%
+    );
+    --mat-progress-spinner-active-indicator-color: #fff;
+}
+
+.channel-frame-poster__title {
+    margin-top: var(--app-space-2, 8px);
+    font-size: var(--app-text-lg, 18px);
+    font-weight: 600;
+}
+
+.channel-frame-poster__age {
+    font-size: var(--app-text-sm, 13px);
+    opacity: 0.8;
+}

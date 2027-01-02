@@ -25,6 +25,7 @@ describe('Xtream live channel menu: stream address and details', () => {
                 xtreamStore: {
                     constructStreamUrl,
                     getSelectedCategory: () => ({ name: 'Sports' }),
+                    currentPlaylist: () => ({ id: 'pl-1' }),
                     selectedContentType: () => 'live',
                 },
                 contextMenuChannel: signal(channel),
@@ -82,6 +83,7 @@ describe('Xtream live channel menu: stream address and details', () => {
 
         const details = openForPortal.mock.calls[0]?.[1];
         expect(openForPortal.mock.calls[0]?.[0]).toBe(dialog);
+        expect(details?.playlistId).toBe('pl-1');
         expect(details).toMatchObject({
             archiveDays: 3,
             shownStreamUrl:

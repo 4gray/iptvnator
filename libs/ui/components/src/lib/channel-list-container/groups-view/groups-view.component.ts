@@ -9,12 +9,14 @@ import {
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     OutputEmitterRef,
     afterRenderEffect,
     computed,
     effect,
     inject,
+    Injector,
     input,
     output,
     signal,
@@ -37,6 +39,7 @@ import {
     ParentalLockService,
     SettingsStore,
 } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import {
     foldSearchText,
     Channel,
@@ -68,6 +71,9 @@ import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { NotificationService } from '@iptvnator/services/notifications';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -137,6 +143,7 @@ interface FilteredGroupView {
 export class GroupsViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
@@ -252,6 +259,8 @@ export class GroupsViewComponent {
     /** Set of favorite channel URLs */
     readonly favoriteIds = input<Set<string>>(new Set());
     readonly hiddenGroupTitles = input<string[]>([]);
+    readonly legacyHiddenGroupTitles = input<string[] | undefined>(undefined);
+    private readonly injector = inject(Injector);
     /**
      * Parental lock. `lockedGroupTitles` is `null` while the lock feature is
      * off (no toggles in the dialog); `managementGroups` lists EVERY group
@@ -840,10 +849,10 @@ export class GroupsViewComponent {
         // rewrite the locks — so it sits behind the PIN like the portal
         // dialogs do.
         const playlistId = this.playlistId();
-        if (
-            !(await this.parentalLock.requestUnlock()) ||
-            this.playlistId() !== playlistId
-        ) {
+        const requireScope = capturePersonalScopeGuard();
+        const isCurrent = () =>
+            !this.destroyRef.destroyed && this.playlistId() === playlistId;
+        if (!(await this.parentalLock.requestUnlock()) || !isCurrent()) {
             return;
         }
         const rawGroups =
@@ -869,30 +878,58 @@ export class GroupsViewComponent {
             this.lockedGroupTitles() !== null &&
             playlistId &&
             (await this.parentalLock.ensureLocksReadable()) &&
-            this.playlistId() === playlistId
+            isCurrent()
                 ? this.parentalLock.lockedGroupTitles(playlistId)
                 : null;
         // Relocked while the store was being read: the dialog lists every
         // group, locked ones included.
-        if (this.parentalLock.active() || this.playlistId() !== playlistId) {
+        if (this.parentalLock.active() || !isCurrent()) {
+            return;
+        }
+        let snapshot: CategorySelectionSnapshot | undefined;
+        try {
+            if (playlistId)
+                snapshot = await categorySelectionClientFor(
+                    this.injector
+                )?.read(
+                    { sourceId: playlistId, provider: 'm3u', section: 'live' },
+                    true
+                );
+            requireScope();
+            if (this.parentalLock.active() || !isCurrent()) return;
+        } catch {
+            if (!isCurrent()) return;
+            this.injector
+                .get(NotificationService)
+                .error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
             return;
         }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
             data: {
                 playlistId,
                 groups,
-                hiddenGroupTitles: this.hiddenGroupTitles(),
+                hiddenGroupTitles: snapshot
+                    ? (this.legacyHiddenGroupTitles() ??
+                      this.hiddenGroupTitles())
+                    : this.hiddenGroupTitles(),
+                ...(snapshot ? { snapshot, isCurrent } : {}),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
             },
             ...dialogSize('md'),
         });
 
         dialogRef.afterClosed().subscribe((result) => {
-            if (result === undefined || this.playlistId() !== playlistId) {
+            if (result === undefined || !isCurrent()) {
                 return;
             }
 
-            this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
+            try {
+                requireScope();
+            } catch {
+                return;
+            }
+            if (!result.remoteSelectionSaved)
+                this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
             if (result.lockedGroupTitles) {
                 this.lockedGroupTitlesChanged.emit(result.lockedGroupTitles);
             }

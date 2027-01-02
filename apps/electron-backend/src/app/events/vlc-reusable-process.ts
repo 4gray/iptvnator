@@ -22,40 +22,15 @@ import {
     sendVlcRcCommands,
     type VlcRcAddress,
 } from './vlc-rc';
-
-export interface VlcReuseAttemptState {
-    contentMutated: boolean;
-    teardownUnconfirmed: boolean;
-    closeRequested: boolean;
-    requestedClose: Promise<void> | null;
-}
-
-interface VlcReuseOptions {
-    session: ExternalPlayerSession;
-    url: string;
-    title: string;
-    effectiveUserAgent?: string;
-    effectiveReferer?: string;
-    effectiveOrigin?: string;
-    mergedHeaders: Record<string, string>;
-    contentInfo?: PlayerContentInfo;
-    startTime?: number;
-    state: VlcReuseAttemptState;
-    startPositionPolling: (
-        port: VlcRcAddress,
-        contentInfo: PlayerContentInfo,
-        sessionId: string,
-        onSnapshot?: (snapshot: ExternalPlaybackSnapshot) => void,
-        onStopped?: () => void
-    ) => void;
-    stopPositionPolling: (sessionId: string) => void;
-}
+import type { VlcReuseOptions } from './vlc-reuse-types';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 
 /** Owns the one VLC child/RC port retained when instance reuse is enabled. */
 export class VlcReusableProcess {
     private process: ChildProcess | null = null;
     private rcPort: VlcRcAddress | null = null;
     private processSessionId: string | null = null;
+    private launchedProxyRoute: string | null = null;
     private readonly processSessionIds = new WeakMap<ChildProcess, string>();
     private readonly recoveringChildren = new WeakSet<ChildProcess>();
     private reuseOrder = 0;
@@ -70,6 +45,16 @@ export class VlcReusableProcess {
         return typeof this.rcPort === 'string';
     }
 
+    /**
+     * The control port, unless the proxy route changed: VLC keeps the proxy it
+     * launched with, so a new route needs a new process.
+     */
+    private get reusableRcPort(): VlcRcAddress | null {
+        return this.launchedProxyRoute === getPlayerProxyUrl()
+            ? this.rcPort
+            : null;
+    }
+
     watchStop(): () => boolean {
         const generation = this.stopGeneration;
         return () => generation !== this.stopGeneration;
@@ -78,7 +63,7 @@ export class VlcReusableProcess {
     replacementCloser(
         privateControl: boolean
     ): (() => Promise<void>) | undefined {
-        const { process, processSessionId, rcPort } = this;
+        const { process, processSessionId, reusableRcPort: rcPort } = this;
         const compatible =
             rcPort && (!privateControl || this.hasPrivateControl());
         if (!process || !processSessionId || compatible) return undefined;
@@ -129,6 +114,7 @@ export class VlcReusableProcess {
         this.process = process;
         this.rcPort = rcPort;
         this.processSessionId = sessionId;
+        this.launchedProxyRoute = getPlayerProxyUrl();
         this.processSessionIds.set(process, sessionId);
     }
 
@@ -137,6 +123,7 @@ export class VlcReusableProcess {
         this.process = null;
         this.rcPort = null;
         this.processSessionId = null;
+        this.launchedProxyRoute = null;
         return true;
     }
 
@@ -163,7 +150,7 @@ export class VlcReusableProcess {
     async tryReuse(
         options: VlcReuseOptions
     ): Promise<ExternalPlayerSession | null> {
-        const { process: reusedProcess, rcPort: reusedRcPort } = this;
+        const { process: reusedProcess, reusableRcPort: reusedRcPort } = this;
         if (!reusedProcess || reusedProcess.killed || !reusedRcPort)
             return null;
 

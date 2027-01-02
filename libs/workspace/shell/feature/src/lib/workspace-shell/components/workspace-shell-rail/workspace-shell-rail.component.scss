@@ -1,4 +1,5 @@
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
+@use '../workspace-shell-rail-links/rail-link-label' as rail-label;
 
 // Widths of the phone bar's edge fades, registered so the scroll timeline
 // can interpolate them. Both stay 0 while the bar does not scroll.
@@ -187,6 +188,11 @@
         align-items: center;
         justify-content: center;
         color: var(--app-body-color);
+        // The profile switcher is a button: clear the browser's own look.
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        cursor: pointer;
         app-region: no-drag;
         // Links and buttons (the profile switcher) alike: MatTooltip pins
         // `touch-action: none` inline; see the rail links.
@@ -202,6 +208,33 @@
             background: var(--app-hover-overlay);
             color: var(--app-on-surface);
         }
+    }
+}
+
+// Touch tablets: every icon carries its name, so the rail is wider and its
+// links taller. The shell widens the column under the same query.
+.app-rail--labelled {
+    padding-inline: var(--app-space-1);
+
+    .rail-context-region {
+        max-width: none;
+        padding-inline: 0;
+    }
+
+    .rail-footer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--app-space-0-5);
+        width: 100%;
+    }
+
+    .rail-footer .rail-shortcut--labelled {
+        @include rail-label.labelled-link;
+    }
+
+    .rail-link-label {
+        @include rail-label.label;
     }
 }
 
@@ -338,18 +371,37 @@
 }
 
 // Household profile switcher: the avatar of the active profile opens a menu.
-// The `nav-item` class supplies the button reset and the focus ring.
+// The avatar is the button's whole look; the 44px target around it stays
+// clear and only shows a surface while the menu is open.
+.rail-footer .rail-shortcut.rail-profile {
+    &:hover:not(.is-active) {
+        background: transparent;
+
+        .rail-profile__avatar {
+            filter: brightness(1.12);
+        }
+    }
+
+    &[aria-expanded='true'],
+    &[aria-expanded='true']:hover:not(.is-active) {
+        background: var(--app-hover-overlay);
+    }
+}
+
 .rail-profile__avatar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 28px;
-    height: 28px;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    // Keeps the darkest profile colours apart from the dark rail.
+    border: 1px solid color-mix(in srgb, var(--app-on-surface) 14%, transparent);
     // Same shape as app-profile-avatar; the rail keeps its own element so the
     // profiles libraries stay out of the start-up bundle.
-    border-radius: var(--app-radius-md);
-    font-size: var(--app-text-md);
+    border-radius: var(--app-radius-lg);
+    font-size: var(--app-text-xl);
     font-weight: 700;
     line-height: 1;
     user-select: none;
@@ -358,9 +410,39 @@
 .rail-profile__avatar--menu {
     width: 24px;
     height: 24px;
-    margin-right: var(--app-space-3);
+    margin-inline-end: var(--app-space-2-5);
     border-radius: var(--app-radius-sm);
     font-size: var(--app-text-xs);
+}
+
+.rail-profile__name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-profile__kids {
+    flex: none;
+    margin-inline-start: var(--app-space-3);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+.rail-profile__check {
+    display: inline-flex;
+    flex: none;
+    margin-inline-start: var(--app-space-2-5);
+
+    .mat-icon {
+        margin: 0;
+    }
+}
+
+// As wide as an avatar, so every label starts on one edge.
+.rail-profile__manage.mat-icon {
+    width: 24px;
+    text-align: center;
 }
 
 // Server storage indicator (self-hosted PWA only): the dot carries the

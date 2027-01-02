@@ -12,6 +12,7 @@ import {
     start,
     xtream,
 } from './helpers';
+import { seed as seedLibrary } from './profile-picker-fixture';
 
 test('categories retain drafts and save only their own field across relaunch', async ({
     page,
@@ -426,10 +427,14 @@ for (const [width, height] of [
         await chooseTv(page, 'Home composition', 'shelf');
         await expect(layout).toHaveAttribute('data-value', 'shelf');
         await expect(layout).toBeFocused();
-        // Theme sits between the composition and Save.
+        // Theme and Language sit between the composition and Save.
         await page.keyboard.press('ArrowDown');
         await expect(
             page.getByRole('combobox', { name: 'Theme', exact: true })
+        ).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(
+            page.getByRole('combobox', { name: 'Language', exact: true })
         ).toBeFocused();
         await page.keyboard.press('ArrowRight');
         await expect(
@@ -534,6 +539,35 @@ test('remote OK toggles the programme checkbox and saves only through Save', asy
         .getByRole('tab', { name: 'Programme guide', exact: false })
         .click();
     await expect(checkbox).not.toBeChecked();
+});
+
+test('remote reveals both ends of an overflowing library action row inside its own pane', async ({
+    page,
+}) => {
+    await seedLibrary(page, false);
+    await nav(page, 'Settings');
+    await page.setViewportSize({ width: 600, height: 720 });
+    const category = page.getByRole('tab', { name: /Library & sync/ });
+    await category.focus();
+    const panel = page.getByRole('tabpanel');
+    const refresh = panel.getByRole('button', { name: 'Refresh library now' });
+    const disconnect = panel.getByRole('button', {
+        name: 'Disconnect library',
+    });
+    await expect(refresh).toBeEnabled();
+    await refresh.focus();
+    await expect(refresh).toBeInViewport({ ratio: 0.99 });
+    await expect(disconnect).not.toBeInViewport({ ratio: 0.99 });
+
+    await page.keyboard.press('ArrowRight');
+    await expect(disconnect).toBeFocused();
+    await expect(disconnect).toBeInViewport({ ratio: 0.99 });
+    expect(await panel.evaluate((pane) => pane.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press('ArrowUp');
+    await expect(refresh).toBeFocused();
+    await expect(refresh).toBeInViewport({ ratio: 0.99 });
+    await expect(category).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('main')).toHaveJSProperty('scrollLeft', 0);
 });
 
 test('Down at the last panel control scrolls the remaining help without changing category', async ({

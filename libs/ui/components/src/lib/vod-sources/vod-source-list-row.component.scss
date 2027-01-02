@@ -1,0 +1,125 @@
+@use 'source-tag' as tag;
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: block;
+    container-type: inline-size;
+}
+
+.copy {
+    display: grid;
+    grid-template-areas: 'state name facts status action';
+    grid-template-columns: 8px minmax(96px, 190px) minmax(0, 1fr) auto minmax(
+            112px,
+            auto
+        );
+    align-items: center;
+    gap: 0 var(--app-space-3);
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: var(--app-space-1) var(--app-space-3);
+    border-radius: var(--app-radius-lg);
+    color: var(--app-body-color);
+    font-size: var(--app-text-md);
+    line-height: 1.4;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+}
+
+.copy__state {
+    grid-area: state;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--app-body-color) 60%, transparent);
+
+    &--ok {
+        background: var(--app-status-success);
+    }
+
+    &--bad {
+        background: var(--app-status-danger);
+    }
+}
+
+.copy__name {
+    @include tag.source-ellipsis;
+
+    grid-area: name;
+    color: var(--app-heading-color);
+    font-weight: 600;
+}
+
+.copy__facts {
+    @include tag.source-ellipsis;
+
+    grid-area: facts;
+}
+
+.copy__title {
+    margin-inline-start: var(--app-space-2);
+    font-size: var(--app-text-xs);
+}
+
+.copy__status {
+    grid-area: status;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--app-space-1);
+}
+
+.copy__action {
+    grid-area: action;
+    justify-self: end;
+}
+
+.copy__button {
+    @include controls.ghost-button;
+}
+
+.copy__pin {
+    @include tag.source-action;
+
+    opacity: 0;
+
+    &.is-active,
+    &:focus-visible,
+    .copy:hover & {
+        opacity: 1;
+    }
+
+    // Nothing hovers on a touch screen.
+    @media (hover: none) {
+        opacity: 1;
+    }
+}
+
+.copy__badge {
+    @include tag.source-badge;
+
+    padding-inline: var(--app-space-2-5) var(--app-space-3);
+    font-size: var(--app-text-sm);
+}
+
+@container (max-width: 640px) {
+    .copy {
+        grid-template-areas:
+            'state name status action'
+            '.     facts facts facts';
+        grid-template-columns: 8px minmax(0, 1fr) auto auto;
+        padding-block: var(--app-space-2);
+    }
+
+    // The playlist is named by the row above, so the facts take its line.
+    .copy--same-playlist {
+        grid-template-areas: 'state facts status action';
+    }
+
+    .copy__facts {
+        overflow: visible;
+        white-space: normal;
+    }
+}

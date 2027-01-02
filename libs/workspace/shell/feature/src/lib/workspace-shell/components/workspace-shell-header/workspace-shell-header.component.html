@@ -64,6 +64,7 @@
         <app-playlist-switcher
             class="playlist-switcher"
             [currentTitle]="playlistTitle()"
+            [libraryActive]="isLibraryRoute()"
             [subtitle]="playlistSubtitle()"
             (accountInfoForPlaylistRequested)="
                 onAccountInfoForPlaylistRequested($event)
@@ -205,26 +206,36 @@
                     parentalLockState() !== 'off' &&
                     isActionInline('parental-lock')
                 ) {
-                    @let lockKey =
-                        parentalLockState() === 'locked'
-                            ? 'PARENTAL_LOCK.HEADER_UNLOCK'
-                            : 'PARENTAL_LOCK.HEADER_LOCK';
+                    @let unlocked = parentalLockState() === 'unlocked';
+                    @let lockLabel =
+                        (unlocked
+                            ? 'PARENTAL_LOCK.HEADER_LOCK'
+                            : 'PARENTAL_LOCK.HEADER_UNLOCK'
+                        ) | translate;
+                    @let unlockedLabel =
+                        'PARENTAL_LOCK.HEADER_UNLOCKED' | translate;
                     <button
                         type="button"
                         class="header-shortcut header-parental-lock"
                         mat-icon-button
                         data-test-id="header-parental-lock"
-                        [class.is-active]="parentalLockState() === 'locked'"
+                        [attr.data-state]="parentalLockState()"
                         (click)="parentalLockToggleRequested.emit()"
-                        [matTooltip]="lockKey | translate"
-                        [attr.aria-label]="lockKey | translate"
-                        [attr.aria-pressed]="parentalLockState() === 'locked'"
+                        [matTooltip]="lockLabel"
+                        [attr.aria-label]="
+                            unlocked
+                                ? unlockedLabel + '. ' + lockLabel
+                                : lockLabel
+                        "
                     >
                         <mat-icon>{{
-                            parentalLockState() === 'locked'
-                                ? 'lock'
-                                : 'lock_open'
+                            unlocked ? 'lock_open' : 'lock'
                         }}</mat-icon>
+                        @if (unlocked) {
+                            <span class="header-parental-lock__label">{{
+                                unlockedLabel
+                            }}</span>
+                        }
                     </button>
                 }
             </div>
@@ -236,7 +247,7 @@
             class="header-actions header-actions--global"
             [class.header-actions--divided]="hasInlineContextualActions()"
         >
-            @if (isActionInline('add-source')) {
+            @if (!addSourceInTabBar() && isActionInline('add-source')) {
                 <button
                     type="button"
                     mat-icon-button

@@ -24,11 +24,14 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import {
     Channel,
     EpgProgram,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { linkedGroups, linkedServer } from './linked-groups.fixture';
 import { ChannelListContainerComponent } from './channel-list-container.component';
 import { M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY } from './epg-enrichment.util';
 import {
@@ -36,6 +39,14 @@ import {
     VISIBLE_EPG_FETCH_DEBOUNCE_MS,
     VisibleEpgKeys,
 } from './visible-epg-keys';
+
+vi.mock(
+    '@iptvnator/services/source-sync/connection',
+    async (importOriginal) => ({
+        ...(await importOriginal<object>()),
+        sourceConnection: vi.fn(),
+    })
+);
 
 function createChannel(id: string, url: string): Channel {
     return {
@@ -80,6 +91,12 @@ function createTrackedUrlChannel(
 
 describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
+    const selectionClient = {
+        observe: vi.fn(() => 'shared'),
+        mayRequireSelection: vi.fn(() => true),
+        peek: vi.fn(),
+        read: vi.fn(),
+    };
     let dispatch: Mock;
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
@@ -100,6 +117,9 @@ describe('ChannelListContainerComponent', () => {
     );
 
     beforeEach(async () => {
+        vi.mocked(sourceConnection).mockReturnValue(null);
+        selectionClient.peek.mockReset();
+        selectionClient.read.mockReset();
         localStorage.setItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY, 'off');
         const routerEvents$ = new Subject<NavigationEnd>();
         dispatch = vi.fn();
@@ -147,6 +167,10 @@ describe('ChannelListContainerComponent', () => {
         await TestBed.configureTestingModule({
             imports: [ChannelListContainerComponent],
             providers: [
+                {
+                    provide: CategorySelectionService,
+                    useValue: selectionClient,
+                },
                 { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
@@ -1043,6 +1067,55 @@ describe('ChannelListContainerComponent', () => {
                 .managementGroups()
                 .map((group) => group.key)
         ).toEqual(['Sports', '10', '2']);
+    });
+
+    it('filters M3U synced selections by exact source group before All browsing while preserving management rows', async () => {
+        const component = fixture.componentInstance;
+        const sourceId = 'linked-source';
+        vi.mocked(sourceConnection).mockReturnValue(linkedServer);
+        const snapshot = linkedGroups(sourceId);
+        selectionClient.peek.mockReturnValue(snapshot);
+        selectionClient.read.mockResolvedValue(snapshot);
+        activePlaylistSignal.update(
+            (playlist) =>
+                playlist && {
+                    ...playlist,
+                    _id: sourceId,
+                    hiddenGroupTitles: ['News'],
+                }
+        );
+        const channels = ['News', 'news', ''].map((title, index) => ({
+            ...createChannel(String(index), 'https://example.test/' + index),
+            group: { title },
+        }));
+        component.channelList = channels;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.hiddenGroupTitles()).toEqual(['news']);
+        expect(component.allViewChannels()).toEqual([channels[0], channels[2]]);
+        expect(component.managementGroups().map((row) => row.key)).toEqual([
+            'News',
+            'news',
+            '',
+        ]);
+    });
+
+    it('withholds all groups on a failed linked read and restores local choices for an unlinked source', async () => {
+        vi.mocked(sourceConnection).mockReturnValue(linkedServer);
+        selectionClient.read.mockRejectedValue(new Error('Offline'));
+        const component = fixture.componentInstance;
+        component.channelList = [createChannel('1', 'https://example.test/1')];
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.allViewChannels()).toEqual([]);
+        expect(component.hiddenGroupTitles()).toEqual(['Group']);
+        selectionClient.mayRequireSelection.mockReturnValueOnce(false);
+        activePlaylistSignal.update(
+            (playlist) => playlist && { ...playlist, _id: 'local' }
+        );
+        fixture.detectChanges();
+        expect(component.hiddenGroupTitles()).toEqual(['News']);
+        expect(component.allViewChannels()).toHaveLength(1);
     });
 
     it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvSelect } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { FavoriteSources, favoritesFor } from './favorites';
 import { useCatalogSync } from './use-catalog-sync';
@@ -40,7 +40,7 @@ export function PageHeader({
               ? tv.catalog.total
               : undefined;
     // Settings renders its own header, with its phone setup as `children`.
-    if (view === 'settings' && !children) return null;
+    if (view === 'home' || (view === 'settings' && !children)) return null;
     return (
         <header class={`page-header${sync ? ' has-sync' : ''}`}>
             {view === 'detail' || view === 'person' ? (
@@ -57,9 +57,7 @@ export function PageHeader({
                     {title ? <h1>{title}</h1> : null}
                     {count !== undefined ? (
                         <span class="catalog-count">
-                            {count}{' '}
-                            {tv.route.kind === 'live' ? 'channel' : 'title'}
-                            {count === 1 ? '' : 's'}
+                            {`${count} ${tv.route.kind === 'live' ? 'channel' : 'title'}${count === 1 ? '' : 's'}`}
                         </span>
                     ) : null}
                 </div>
@@ -81,7 +79,7 @@ export function PageHeader({
                 </div>
             ) : null}
             {children}
-            {view === 'home' || view === 'history' ? (
+            {view === 'history' ? (
                 <span class="home-scope">All sources</span>
             ) : view === 'favorites' ? (
                 <FavoriteSources tv={tv} cancel={cancelOpening} />
@@ -93,7 +91,7 @@ export function PageHeader({
                     placeholder="No source connected"
                     options={tv.data.sources.map((s) => ({
                         value: s.id,
-                        label: `${s.name} · ${s.provider.toUpperCase()}`,
+                        label: `${asName(s.name)} · ${s.provider.toUpperCase()}`,
                     }))}
                     onChange={(value) => {
                         void tv.switchSource(value);

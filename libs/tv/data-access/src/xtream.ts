@@ -5,10 +5,12 @@ import {
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
+    type CategoryProjection,
     tvCatalogPageSize,
     CatalogSort,
     Kind,
     Media,
+    type LivePlaybackVariant,
     Source,
     ProviderClient,
     rows,
@@ -30,6 +32,19 @@ import { resolveXtreamEpisode } from './xtream-episode';
 /** The whole list behind a kind; episodes come from their series. */
 const listOf = (kind: Kind) =>
     kind === 'movie' ? 'vod' : kind === 'episode' ? undefined : kind;
+
+// Account formats express global permission, not per-channel availability.
+// Match Desktop's Auto priority without offering unknown suffixes.
+function supportedLiveFormats(advertised: unknown) {
+    const formats = Array.isArray(advertised)
+        ? advertised
+              .filter((format) => typeof format === 'string')
+              .map((format) => format.trim().toLowerCase())
+        : [];
+    return (['m3u8', 'ts'] as const).filter((format) =>
+        formats.includes(format)
+    );
+}
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -96,9 +111,13 @@ export class XtreamProvider implements ProviderClient {
     /**
      * Categories are asked for with every page, so labels stay current. When
      * the provider fails them, a stored list still opens with the categories
-     * it answered last, or none.
+     * it answered last, or none. Editing requires a fresh inventory.
      */
-    private async categories(type: string, signal: AbortSignal) {
+    private async categories(
+        type: string,
+        signal: AbortSignal,
+        forEditor = false
+    ) {
         const key = `${type}:categories`;
         try {
             // A page or an error object is no answer: only a list replaces the last one.
@@ -110,7 +129,7 @@ export class XtreamProvider implements ProviderClient {
             this.lists.remember(key, value);
             return value;
         } catch (error) {
-            if (signal.aborted) throw error;
+            if (signal.aborted || forEditor) throw error;
             const kept = this.lists.recall(key);
             tvLog().warn(
                 'lists',
@@ -118,6 +137,14 @@ export class XtreamProvider implements ProviderClient {
             );
             return kept ?? [];
         }
+    }
+    async catalogCategories(kind: Kind, signal: AbortSignal) {
+        const type = listOf(kind);
+        if (!type) return [];
+        return rows(await this.categories(type, signal, true)).map((r) => ({
+            id: text(r.category_id),
+            name: text(r.category_name),
+        }));
     }
     media(
         raw: Record<string, unknown>,
@@ -153,7 +180,8 @@ export class XtreamProvider implements ProviderClient {
         page: number,
         query: string,
         signal: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         const type = kind === 'movie' ? 'vod' : kind;
         // A first page may adopt a list refreshed in the background; later pages keep theirs.
@@ -161,14 +189,16 @@ export class XtreamProvider implements ProviderClient {
             this.lists.get(type, page === 0, signal),
             this.categories(type, signal),
         ]);
-        const categories = rows(categoryRows).map((r) => ({
-            id: text(r.category_id),
-            name: text(r.category_name),
-        }));
+        const categories = rows(categoryRows)
+            .map((r) => ({
+                id: text(r.category_id),
+                name: text(r.category_name),
+            }))
+            .filter((c) => !selection || selection.allows(c.id));
         const sorted = await this.order.rows(
             type,
             data,
-            { kind, category, query, sort },
+            { kind, category, query, sort, selection },
             signal,
             () => !signal.aborted && this.lists.peek(type) === data
         );
@@ -203,7 +233,8 @@ export class XtreamProvider implements ProviderClient {
         return {
             ...item,
             raw: { ...item.raw, details: result },
-            description: text(info.plot ?? info.description),
+            description:
+                text(info.plot) || text(info.description) || item.description,
             year: text(info.releasedate ?? info.releaseDate),
             poster: artwork(info.movie_image ?? info.cover) ?? item.poster,
             backdrop: artwork(
@@ -263,17 +294,22 @@ export class XtreamProvider implements ProviderClient {
         }));
     }
     async resolve(item: Media, signal: AbortSignal) {
-        if (item.kind === 'live')
+        if (item.kind === 'live') {
+            const supported = supportedLiveFormats(this.client.formats);
+            const preferred = supported[0] ?? 'm3u8';
+            const variants: LivePlaybackVariant[] = supported.map((format) => ({
+                format,
+                url: this.client.stream('live', item.providerId, format),
+            }));
             return {
-                url: this.client.stream(
-                    'live',
-                    item.providerId,
-                    this.client.formats.includes('m3u8') ||
-                        !this.client.formats.length
-                        ? 'm3u8'
-                        : this.client.formats[0]
-                ),
+                url: this.client.stream('live', item.providerId, preferred),
+                // A single advertised HLS URL still permits same-source recovery.
+                // A guessed default never does.
+                ...(supported.includes('m3u8')
+                    ? { liveVariants: variants }
+                    : {}),
             };
+        }
         if (item.kind === 'episode') {
             const media = await resolveXtreamEpisode(
                 this.source,

@@ -154,6 +154,11 @@ $ruler-height: 34px;
         display: none;
     }
 
+    // Keys mean nothing on a touch screen, and the row costs 34px of grid.
+    @media (pointer: coarse) {
+        display: none;
+    }
+
     kbd {
         font: var(--app-text-2xs) $font-mono;
         color: $text-secondary;

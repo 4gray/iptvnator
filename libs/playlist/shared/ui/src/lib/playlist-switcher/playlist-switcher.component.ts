@@ -24,6 +24,7 @@ import {
     sourceDisplayName,
     sourceMetaParts,
 } from '@iptvnator/playlist/shared/util';
+import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceTileComponent } from '../source-row/source-tile.component';
@@ -47,6 +48,14 @@ const POSITIONS: ConnectedPosition[] = [
         offsetY: -8,
     },
 ];
+/**
+ * The pane gets its size before the deferred panel renders. The overlay
+ * measures the pane when it opens, and an empty pane has no area: every
+ * position "fits", so nothing was pushed back and the panel ran past the
+ * right edge on a phone. The template also gives the pane a 1px minimum
+ * height for the same reason.
+ */
+const PANE_WIDTH = 'min(440px, calc(100vw - 16px))';
 /** The popover keeps this far from the window's bottom edge. */
 const VIEWPORT_MARGIN = 12;
 
@@ -72,6 +81,7 @@ const VIEWPORT_MARGIN = 12;
 })
 export class PlaylistSwitcherComponent {
     private readonly playlistContext = inject(PlaylistContextFacade);
+    private readonly handheld = !!getAndroidShellControls();
     private readonly statusService = inject(SourceStatusService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -81,11 +91,14 @@ export class PlaylistSwitcherComponent {
     readonly currentTitle = input.required<string>();
     /** Shown under the name while no source is active ("3 sources"). */
     readonly subtitle = input<string>('');
+    /** The Library is open: every source together, none of them current. */
+    readonly libraryActive = input(false);
     readonly playlistSelected = output<string>();
     readonly accountInfoForPlaylistRequested = output<PlaylistMeta>();
     readonly addPlaylistRequested = output<void>();
 
     readonly positions = POSITIONS;
+    readonly paneWidth = PANE_WIDTH;
     readonly isOpen = signal(false);
     readonly maxHeight = signal<string | null>(null);
     readonly activePlaylistId = this.playlistContext.resolvedPlaylistId;
@@ -94,8 +107,15 @@ export class PlaylistSwitcherComponent {
     /** The active source's name; never its URL or a credential. */
     readonly displayTitle = computed(() => {
         this.languageTick();
+        if (this.libraryActive()) {
+            return this.translate.instant('SETTINGS.LABS.LIBRARY');
+        }
         if (!this.activePlaylistId()) {
-            return this.translate.instant('HOME.PLAYLISTS.SELECT_PLAYLIST');
+            return this.translate.instant(
+                this.handheld && this.playlistContext.playlists().length === 0
+                    ? 'HOME.PLAYLISTS.NO_SOURCES_YET'
+                    : 'HOME.PLAYLISTS.SELECT_PLAYLIST'
+            );
         }
         const active = this.activePlaylist();
         return (
@@ -106,9 +126,15 @@ export class PlaylistSwitcherComponent {
     /** "Stalker", "M3U · 3,220 channels", or the header's source count. */
     readonly triggerSubtitle = computed(() => {
         this.languageTick();
+        if (this.libraryActive()) {
+            return this.translate.instant('LIBRARY.SWITCHER_NOTE');
+        }
         const active = this.activePlaylist();
         if (!active) {
-            return this.subtitle();
+            return this.handheld &&
+                this.playlistContext.playlists().length === 0
+                ? ''
+                : this.subtitle();
         }
         return sourceMetaParts(
             active,

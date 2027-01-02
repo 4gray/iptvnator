@@ -13,7 +13,7 @@ import type {
 
 type DatabasePartKind = Exclude<
     StoragePartKind,
-    'downloads' | 'image-cache' | 'db-free'
+    'downloads' | 'image-cache' | 'channel-frames' | 'db-free'
 >;
 
 interface PlaylistRow {

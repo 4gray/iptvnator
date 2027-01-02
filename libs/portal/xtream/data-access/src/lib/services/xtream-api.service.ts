@@ -1,4 +1,7 @@
-import type { EpgResponse } from '../xtream-epg-normalizer';
+import {
+    type EpgResponse,
+    loadEpgNormalizer,
+} from '@iptvnator/portal/xtream/client/epg';
 import { inject, Injectable } from '@angular/core';
 import { EpgPreferencesService, DataService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
@@ -15,6 +18,7 @@ import {
     normalizeXtreamServerUrl,
 } from '@iptvnator/shared/interfaces';
 import { XtreamAccountInfo } from '../account-info/account-info.interface';
+import { normalizeXtreamSeriesEpisodes } from './xtream-series-episode-fields';
 
 /**
  * Xtream API credentials
@@ -67,12 +71,6 @@ const XTREAM_ACCOUNT_ACTIONS = [
     null,
     'get_profile',
 ] as const;
-
-async function loadEpgNormalizer(signal?: AbortSignal) {
-    const { XtreamEpgNormalizer } = await import('../xtream-epg-normalizer');
-    signal?.throwIfAborted();
-    return new XtreamEpgNormalizer();
-}
 
 /** Service for all Xtream Codes API interactions. */
 @Injectable({ providedIn: 'root' })
@@ -285,7 +283,7 @@ export class XtreamApiService {
         seriesId: string | number,
         options?: XtreamRequestOptions
     ): Promise<XtreamSerieDetails> {
-        return this.sendRequest(
+        const details = await this.sendRequest<XtreamSerieDetails>(
             credentials,
             {
                 action: XtreamCodeActions.GetSeriesInfo,
@@ -293,6 +291,7 @@ export class XtreamApiService {
             },
             options
         );
+        return normalizeXtreamSeriesEpisodes(details);
     }
 
     /**

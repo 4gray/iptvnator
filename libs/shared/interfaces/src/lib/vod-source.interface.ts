@@ -97,6 +97,20 @@ export interface VodSourceCandidateRow {
      * ("EN | Netflix") when the stream title itself states none.
      */
     categoryNames?: string[];
+    /**
+     * Present when the row comes from the local copy of a Stalker catalog.
+     * `xtreamId` is the portal's own id then and `categoryId` is 0.
+     */
+    stalker?: VodSourceStalkerRow;
+}
+
+/** What it takes to play a movie of a Stalker portal. */
+interface VodSourceStalkerRow {
+    /** The id as the portal wrote it. */
+    providerId: string;
+    categoryId: string | null;
+    /** The row as the portal listed it. */
+    item: Record<string, unknown>;
 }
 
 /**
@@ -111,8 +125,10 @@ export interface VodSourceCandidate {
     playlistId: string;
     playlistName: string;
     portalType: VodSourcePortalType;
-    /** Provider-side id of the item (Xtream `stream_id`). */
+    /** Provider-side id of the item (Xtream `stream_id`, Stalker `id`). */
     contentId: number;
+    /** Set for `portalType: 'stalker'`: what resolving its stream needs. */
+    stalker?: VodSourceStalkerRow;
     /** The provider's own title, unnormalized — shown for fuzzy matches. */
     rawTitle: string;
     matchConfidence: VodSourceMatchConfidence;

@@ -16,11 +16,9 @@ export const maxLinesBaseline = [
     'apps/electron-backend/src/app/services/app-update.service.ts',
     'apps/electron-backend/src/app/services/embedded-mpv-native.service.ts',
     'apps/electron-backend/src/app/workers/database.worker.ts',
-    'apps/stalker-mock-server/src/app/data-generator.ts',
     'apps/web-backend/src/app/web-backend-app.ts',
     'apps/web/src/app/services/electron.service.ts',
     'apps/web/src/app/services/pwa.service.ts',
-    'apps/xtream-mock-server/src/app/generators/marketing.generator.ts',
     'libs/m3u-state/src/lib/effects.ts',
     'libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts',
     'libs/playlist/shared/util/src/lib/playlist-context.facade.ts',
@@ -54,5 +52,4 @@ export const maxLinesBaseline = [
     'libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts',
     'libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts',
     'libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-command-builders.ts',
-    'tools/release/generate-marketing-artwork.ts',
 ];

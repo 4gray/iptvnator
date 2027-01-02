@@ -12,12 +12,14 @@ import { BlockList } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import type { Express } from 'express';
 import { markHostedIngress, markHostedLan } from './hosted-ingress';
+import { isWebOsHostedRequest } from './hosted-tv-oauth-request';
 
 // webOS app IDs from the stable and nightly package manifests. The packaged
 // app needs API CORS, not access to browser pages or owner-only endpoints.
 const packagedTvOrigins = new Set([
     'file://com.iptvnator.tv.prototype-webos',
     'file://com.iptvnator.tv.nightly-webos',
+    'file://com.iptvnator.tv.nightly.serverclient-webos',
 ]);
 
 function allowedOrigin(request: IncomingMessage, expected: string) {
@@ -34,7 +36,8 @@ export function listenHosted(
     host: string,
     port: number,
     httpsOrigin?: URL,
-    tls?: ServerOptions
+    tls?: ServerOptions,
+    cloudflare = false
 ): Promise<Server> {
     const lan = host !== '127.0.0.1';
     const peers = new BlockList();
@@ -70,7 +73,8 @@ export function listenHosted(
             (tls || (!lan && request.socket.remoteAddress === '127.0.0.1')) &&
             httpsOrigin !== undefined &&
             request.headers.host === httpsOrigin.host &&
-            allowedOrigin(request, httpsOrigin.origin);
+            (allowedOrigin(request, httpsOrigin.origin) ||
+                (cloudflare && isWebOsHostedRequest(request)));
         // Reject unrelated browser origins and DNS rebinding to this listener.
         if (
             (lan &&

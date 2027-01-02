@@ -157,6 +157,19 @@
     color: var(--app-body-color);
 }
 
+// Shrinks and scrolls in a short window, like the list it stands in for.
+.switcher__no-sources {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-5);
+}
+
+.switcher__search[hidden],
+.switcher__footer[hidden] {
+    display: none;
+}
+
 .switcher__footer {
     display: flex;
     align-items: center;
@@ -200,4 +213,64 @@
     .switcher__hints {
         display: none;
     }
+}
+
+// A touch screen has no arrow keys, Enter or Esc to hint at.
+@media (pointer: coarse) {
+    .switcher__hints,
+    .switcher__search kbd {
+        display: none;
+    }
+}
+
+// The Library lab: one entry for every source together, above the list.
+.switcher__library {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    margin: 0 var(--app-space-2) var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-2-5);
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--app-body-color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--app-card-hover-bg);
+        outline: none;
+    }
+}
+
+.switcher__library.is-current {
+    background: var(--app-list-selected-bg);
+    box-shadow: inset 0 0 0 1px var(--app-list-selected-outline);
+
+    .switcher__library-note {
+        color: var(--app-muted-on-tint-color);
+    }
+}
+
+.switcher__library-check {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--app-selection-color);
+}
+
+.switcher__library-name {
+    font-size: var(--app-text-md);
+    font-weight: 500;
+    color: var(--app-heading-color);
+}
+
+.switcher__library-note {
+    margin-inline-start: auto;
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
 }

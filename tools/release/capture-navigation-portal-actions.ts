@@ -159,8 +159,8 @@ async function openXtreamLiveChannel(
 
 /**
  * Opens a movie of the primary portal whose copy also exists in the secondary
- * one (seeded with `secondaryXtream`), opens the "…" menu and waits for lazy
- * discovery to add its "Other sources" row.
+ * one (seeded with `secondaryXtream`) and waits for lazy discovery to add the
+ * list of copies and the "Source" line that leads to it.
  */
 async function openXtreamVodSources(
     page: Page,
@@ -168,10 +168,9 @@ async function openXtreamVodSources(
 ): Promise<void> {
     requirePlaylistId('xtreams-secondary');
     await openXtreamVod(page, param ?? 'Action & Mystery');
-    await page.locator('[data-testid="vod-more-menu"]').click();
     await page
-        .locator('[data-test-id="vod-menu-sources"]')
-        .waitFor({ state: 'visible', timeout: 30_000 });
+        .locator('app-vod-source-list')
+        .waitFor({ state: 'attached', timeout: 30_000 });
     await page.waitForTimeout(500);
 }
 
@@ -180,23 +179,33 @@ async function openXtreamVodSourcesMenu(
     param: string | null
 ): Promise<void> {
     await openXtreamVodSources(page, param);
-    await page.locator('[data-test-id="vod-menu-sources"]').click();
+    await page.locator('[data-test-id="vod-source-line-more"]').click();
 
-    const menu = page.locator('app-vod-sources-menu');
-
-    await menu.waitFor({ state: 'visible', timeout: 15_000 });
-    // "check all" probes every unchecked copy (one get_vod_info plus a
-    // HEAD against the mock) so the rows carry verdicts in the frame.
-    const checkAll = menu.locator('.sources-menu__check-all');
-
-    if (await checkAll.isVisible().catch(() => false)) {
-        await checkAll.click();
-        await checkAll
-            .waitFor({ state: 'hidden', timeout: 30_000 })
+    // Checking probes a copy (one get_vod_info plus a HEAD against the mock)
+    // so the rows carry verdicts in the frame.
+    const checks = page
+        .locator('app-vod-source-list-row')
+        .getByRole('button', { name: 'Check', exact: true });
+    while ((await checks.count()) > 0) {
+        const left = await checks.count();
+        await checks.first().click();
+        await page
+            .waitForFunction(
+                ([selector, before]) =>
+                    [...document.querySelectorAll(String(selector))].filter(
+                        (button) => button.textContent?.trim() === 'Check'
+                    ).length < Number(before),
+                ['app-vod-source-list-row button', left],
+                { timeout: 30_000 }
+            )
             .catch(() => undefined);
+        if ((await checks.count()) >= left) {
+            break;
+        }
     }
 
-    await page.waitForTimeout(700);
+    // The highlight of the list has faded by then.
+    await page.waitForTimeout(1500);
 }
 
 export const PORTAL_ACTIONS: Readonly<Record<string, CaptureAction>> = {

@@ -2,6 +2,7 @@ import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-s
 import {
     Component,
     OnDestroy,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -19,7 +20,9 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { withEpisodeTitleFallback } from './stalker-series-episode-titles';
 import { FavoritesButtonComponent } from '../stalker-favorites-button/stalker-favorites-button.component';
 import {
+    canResumeStalkerSeries,
     findStalkerResumeLazySeason,
+    stalkerResumeOffset,
     resolveStalkerResumeEpisode,
     StalkerResumeSeasonHydration,
     stalkerSeriesResumeKey,
@@ -544,33 +547,25 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             );
         });
 
-        // Dashboard "Continue watching" handoff: once the persisted
-        // positions for THIS series are in (so the episode resumes at its
-        // saved offset, not from zero) and the target episode is on the
-        // page, play it exactly once. A lazy Ministra season the target
-        // lives in is hydrated first; the effect re-runs when its episodes
-        // land. Mirrors the Xtream serial-details resume effect.
-        effect(() => {
+        // Dashboard and mini player handoffs share lazy season loading.
+        // Wait for the season picker to process its new inputs first, so
+        // its initial selection cannot overwrite the returning season.
+        afterRenderEffect(() => {
             const target = this.seriesResumeTarget();
             const item = this.displayItem();
             const playlistId = this.stalkerStore.currentPlaylist()?._id;
-            const seriesXtreamId = this.toSeriesId(item?.id ?? 0);
             const episodesBySeason = this.mappedSeasons();
             const seasons = this.vodSeriesSeasons();
-            // Read so the effect re-runs after reconciliation, which is
-            // what `onEpisodeClicked` takes the start offset from.
-            this.episodePlaybackPositions();
             if (
                 !target ||
                 !item ||
                 !playlistId ||
-                seriesXtreamId <= 0 ||
-                target.seriesXtreamId !== seriesXtreamId ||
-                this.positions.seriesPositionsLoadedKey() !==
-                    this.positions.seriesPositionsKey(
-                        playlistId,
-                        seriesXtreamId
-                    )
+                !canResumeStalkerSeries(
+                    target,
+                    playlistId,
+                    item.id,
+                    this.positions
+                )
             ) {
                 return;
             }
@@ -586,15 +581,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             });
             if (episode) {
                 this.consumedSeriesResumeKey = resumeKey;
-                // Reconciliation attaches positions by exact or legacy
-                // tracking id only; an episode found by coordinates still
-                // resumes at the offset the dashboard card displayed.
-                const savedOffset = this.positions
-                    .rawSeriesPositions()
-                    .find(
-                        (position) =>
-                            position.contentXtreamId === target.contentXtreamId
-                    )?.positionSeconds;
+                const savedOffset = stalkerResumeOffset(
+                    target,
+                    episode,
+                    this.positions
+                );
                 untracked(() => this.onEpisodeClicked(episode, savedOffset));
                 return;
             }
@@ -988,14 +979,9 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     /**
-     * Handles episode click from the container
+     * An explicit return offset takes precedence over stored progress.
+     * "Play from beginning" ignores both positions.
      */
-    /**
-     * `startTimeOverride` lets the dashboard resume handoff carry the saved
-     * offset for an episode whose position row the page could not attach
-     * (matched by coordinates only), so it resumes where the card said.
-     */
-    /** `fromStart` ignores the saved position (the episode menu's "Play from beginning"). */
     onEpisodeClicked(
         episode: XtreamSerieEpisode,
         startTimeOverride?: number,
@@ -1064,6 +1050,13 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         });
         if (!item || !episodeState) return;
         this.syncSeriesPlaybackOwner(this.seriesPlaybackOwnerKey());
+        // A mini player return can have no stored row for the picker to follow.
+        if (
+            startTimeOverride !== undefined &&
+            this.seriesResumeTarget()?.miniPlayer
+        ) {
+            this.seasonContainerRef()?.selectSeason(episodeState.seasonKey);
+        }
 
         const mappedEpisode = episodeState.episode as StalkerMappedEpisode;
         const isLazyVod = mappedEpisode.custom_sid === 'vod-series';
@@ -1074,8 +1067,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         const trackingId = Number(mappedEpisode.id);
         const startTime = fromStart
             ? 0
-            : (this.episodePlaybackPositions().get(trackingId)
-                  ?.positionSeconds ?? startTimeOverride);
+            : (startTimeOverride ??
+              this.episodePlaybackPositions().get(trackingId)?.positionSeconds);
 
         void this.startPlayback(
             command,
@@ -1174,7 +1167,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     goBack() {
         const back = resolveStalkerBackNavigation(
             window.history.state,
-            this.stalkerStore.selectedItem()
+            this.stalkerStore.selectedItem(),
+            this.router.url
         );
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the

@@ -1,40 +1,160 @@
+/* Full-screen chooser: simple flat surfaces, flexbox only (webOS Chromium 53).
+ * The dialog still owns focus, keyboard, pointer and cancellation as before. */
+.tv-dialog.profile-picker {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    padding: 80px var(--tv-safe-x) 48px;
+    align-items: center;
+    justify-content: center;
+    background: var(--tv-bg);
+}
+.profile-picker .tv-dialog-header {
+    flex-shrink: 0;
+    justify-content: center;
+    margin: 0 0 32px;
+}
+.profile-picker .tv-dialog-header h2 {
+    margin: 0;
+    font-family: var(--tv-font-display);
+    font-size: 54px;
+    line-height: 1.15;
+    text-align: center;
+}
+.profile-picker .tv-dialog-header button {
+    position: absolute;
+    top: var(--tv-safe-y);
+    right: var(--tv-safe-x);
+    font-size: var(--tv-type-meta);
+}
+.profile-picker-busy .tv-dialog-header button {
+    z-index: 2;
+}
+/* The selected control remains visible and focusable while verification runs. */
+.profile-picker .profile-opening {
+    margin: 12px 0 0;
+    color: var(--tv-muted);
+    text-align: center;
+}
+.profile-picker.profile-picker-busy .profile-card {
+    transition: opacity 220ms ease-out;
+}
+.profile-picker.profile-picker-busy .profile-card:not(.profile-card-pending) {
+    opacity: 0.18;
+}
+.profile-picker.profile-picker-busy .profile-card-pending {
+    opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .profile-picker.profile-picker-busy .profile-card {
+        transition: none;
+    }
+}
 .profile-picker .profile-cards {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    width: 100%;
+    max-width: 1120px;
+    max-height: calc(100vh - 280px);
     overflow-y: auto;
     min-height: 0;
     padding: var(--tv-focus-reach);
 }
 .profile-picker .profile-card {
+    transition: none;
     display: flex;
+    flex: 0 0 224px;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    width: 190px;
-    min-height: 220px;
-    margin: 8px;
-    padding: 18px 12px;
+    width: 224px;
+    min-width: 0;
+    min-height: 250px;
+    margin: 12px 16px;
+    padding: 10px 8px;
     text-align: center;
-    overflow-wrap: break-word;
+    border: 0;
+    background: transparent;
+    color: var(--tv-muted);
 }
-.profile-card .profile-avatar {
+.profile-picker .profile-card:hover {
+    background: var(--tv-control-hover);
+    color: var(--tv-text);
+}
+.profile-picker .profile-card:focus {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
+}
+.profile-picker .profile-avatar {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 90px;
-    height: 90px;
-    margin-bottom: 16px;
-    border-radius: 16px;
-    color: white;
-    font-size: 36px;
+    width: 174px;
+    height: 174px;
+    margin-bottom: 14px;
+    border-radius: 18px;
+    color: var(--tv-text);
+    font-size: 64px;
     font-weight: 600;
 }
-.profile-card small {
-    margin-top: 6px;
+.profile-picker .profile-hint {
+    margin-top: var(--tv-space-1);
     font-size: var(--tv-type-eyebrow);
+    font-weight: 400;
+}
+.profile-picker .profile-name {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: var(--tv-type-body);
 }
 .profile-picker .profile-card:disabled {
-    opacity: 0.55;
+    opacity: 0.6;
+}
+.profile-picker .profile-pin-form {
+    width: 380px;
+    max-width: 100%;
+    text-align: center;
+}
+.profile-picker .profile-pin-name {
+    white-space: normal;
+    overflow-wrap: break-word;
+    margin: 0 0 20px;
+    font-size: var(--tv-type-heading);
+}
+.profile-picker .profile-pin-form label {
+    margin: 0 0 16px;
+}
+.profile-picker .profile-pin-form input {
+    width: 100%;
+    text-align: center;
+    letter-spacing: 8px;
+}
+.profile-picker .filters {
+    justify-content: center;
+    margin: 16px 0 0;
+}
+.profile-picker .filters button {
+    margin: 0 6px;
+    text-align: center;
+}
+.profile-picker .profile-status {
+    flex-shrink: 0;
+    max-width: 760px;
+    margin: 12px 0 0;
+    color: var(--tv-muted);
+    text-align: center;
+}
+.profile-picker .profile-status[role='alert'] {
+    color: var(--tv-text);
 }
 .profile-landing {
     display: flex;
@@ -42,4 +162,42 @@
     align-items: center;
     justify-content: center;
     min-height: 100vh;
+}
+@media (max-width: 1400px) {
+    .tv-dialog.profile-picker {
+        padding: 60px var(--tv-safe-x) 30px;
+    }
+    .profile-picker .tv-dialog-header {
+        margin-bottom: 20px;
+    }
+    .profile-picker .tv-dialog-header h2 {
+        font-size: 42px;
+    }
+    .profile-picker .profile-cards {
+        max-width: 840px;
+        max-height: calc(100vh - 220px);
+    }
+    .profile-picker .profile-card {
+        flex-basis: 174px;
+        width: 174px;
+        min-height: 194px;
+        margin: 8px 12px;
+    }
+    .profile-picker .profile-avatar {
+        width: 128px;
+        height: 128px;
+        border-radius: 14px;
+        font-size: 48px;
+    }
+}
+@media (max-width: 900px) {
+    .profile-picker .profile-card {
+        flex-basis: 142px;
+        width: 142px;
+        margin: 8px;
+    }
+    .profile-picker .profile-avatar {
+        width: 112px;
+        height: 112px;
+    }
 }

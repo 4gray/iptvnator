@@ -33,6 +33,8 @@ export interface ScenarioConfig {
     vodDetailsFixture?: 'empty-metadata';
     /** Optional fictional release-marketing dataset with local demo artwork. */
     marketingFixture?: true;
+    /** Opt-in diagnostic catalog with incomplete metadata and local media faults. */
+    edgeFixture?: true;
     /** The first movie is listed as separate 4K, FHD and HD streams. */
     vodVersionsFixture?: true;
     /** Optional deterministic catalog profile reserved for performance tests. */
@@ -268,12 +270,25 @@ const SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
     },
+    'edge:edge': {
+        name: 'edge',
+        description: 'Local logo, guide, media and metadata diagnostics',
+        seed: 53_000,
+        categoryCount: { live: 4, vod: 1, series: 0 },
+        itemsPerCategory: 4,
+        seasonsPerSeries: 0,
+        episodesPerSeason: 0,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        edgeFixture: true,
+        vodDetailsFixture: 'empty-metadata',
+    },
     'marketing:marketing': {
         name: 'marketing-demo',
         description:
             'Fictional catalog for release screenshots — local generated artwork, no real media covers',
         seed: 8020,
-        categoryCount: { live: 4, vod: 4, series: 4 },
+        categoryCount: { live: 8, vod: 4, series: 2 },
         itemsPerCategory: 6,
         seasonsPerSeries: 3,
         episodesPerSeason: 6,
@@ -287,7 +302,7 @@ const SCENARIOS: Record<string, ScenarioConfig> = {
         description:
             'The marketing catalog with its first movie listed as 4K, FHD and HD streams',
         seed: 8020,
-        categoryCount: { live: 4, vod: 4, series: 4 },
+        categoryCount: { live: 8, vod: 4, series: 2 },
         itemsPerCategory: 6,
         seasonsPerSeries: 3,
         episodesPerSeason: 6,
@@ -302,7 +317,7 @@ const SCENARIOS: Record<string, ScenarioConfig> = {
         description:
             'Second copy of the marketing catalog — a "backup subscription" for alternative-source screenshots',
         seed: 8020,
-        categoryCount: { live: 4, vod: 4, series: 4 },
+        categoryCount: { live: 8, vod: 4, series: 2 },
         itemsPerCategory: 6,
         seasonsPerSeries: 3,
         episodesPerSeason: 6,

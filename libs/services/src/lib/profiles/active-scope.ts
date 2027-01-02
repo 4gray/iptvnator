@@ -37,6 +37,8 @@ export function refuseProfileState(): ProfileStateUnavailableError {
 
 /** Whose personal state this device reads and writes; `'shared'` until a profile is chosen. */
 export const activePersonalScope = (): PersonalScope => untracked(active);
+/** For effects that must retire a projection when the selected profile changes. */
+export const observePersonalScope = (): PersonalScope => active();
 export const setActivePersonalScope = (scope: PersonalScope): void => {
     if (scope === activePersonalScope()) return;
     generation++;

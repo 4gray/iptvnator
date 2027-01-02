@@ -49,7 +49,8 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(trigger).toHaveAttribute('data-value', 'shelf');
     await expect(trigger).toBeFocused();
     await expect(page.locator('.tv-app')).toHaveClass(/cinema/);
-    // Past the Theme select to Save.
+    // Past the Theme and Language selects to Save.
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowRight');
     await expect(

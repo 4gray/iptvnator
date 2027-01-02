@@ -632,10 +632,16 @@ describe('GlobalFavoritesListComponent', () => {
 
         fixture.componentInstance.openChannelDetails();
 
+        // The row's own source, not the last opened one, finds its frame.
         expect(dialog.open).toHaveBeenCalledWith(
             ChannelDetailsDialogComponent,
             expect.objectContaining({
-                data: channel,
+                data: {
+                    channel,
+                    playlistId:
+                        fixture.componentInstance.enrichedChannels()[0]
+                            .playlistId,
+                },
                 maxWidth: 'calc(100vw - 32px)',
                 width: '560px',
             })

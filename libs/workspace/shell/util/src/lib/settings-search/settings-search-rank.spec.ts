@@ -12,8 +12,14 @@ describe('tokenizeSearchQuery', () => {
         expect(tokenizeSearchQuery('   ')).toEqual([]);
     });
 
-    it('folds the Turkish dotted capital I like the list filters do', () => {
-        expect(tokenizeSearchQuery('İnşaat')).toEqual(['inşaat']);
+    it('folds Turkish dotted I and accents like the list filters do', () => {
+        expect(tokenizeSearchQuery('İnşaat Işık')).toEqual(['insaat', 'isık']);
+        expect(tokenizeSearchQuery('InsaAt')).toEqual(['insaat']);
+        expect(tokenizeSearchQuery('  e\u0301PG   vidéo ')).toEqual([
+            'epg',
+            'video',
+        ]);
+        expect(tokenizeSearchQuery('ışık')).toEqual(['ısık']);
     });
 });
 
@@ -79,8 +85,18 @@ describe('rankSearchMatch', () => {
         expect(phrase).toBeGreaterThan(scattered);
     });
 
-    it('matches case-insensitively, accented letters included', () => {
-        expect(rank('epg', { label: 'EPG sources' })).toBeGreaterThan(0);
-        expect(rank('ÉPG', { label: 'épg' })).toBeGreaterThan(0);
+    it('ranks accented and plain query and label variants identically', () => {
+        expect(rank('epg', { label: 'ÉPG sources' })).toBe(56);
+        expect(rank('ÉPG', { label: 'EPG sources' })).toBe(56);
+        expect(rank('insaat', { label: 'İnşaat' })).toBe(56);
+        expect(rank('İnşaat', { label: 'Insaat' })).toBe(56);
+        expect(rank('ışık', { label: 'Işık' })).toBe(0);
+    });
+
+    it('folds curated keywords and supporting context with their own weights', () => {
+        expect(rank('vidéo', { label: 'Player', keywords: ['video'] })).toBe(
+            18
+        );
+        expect(rank('video', { label: 'Player', context: ['vidéo'] })).toBe(6);
     });
 });

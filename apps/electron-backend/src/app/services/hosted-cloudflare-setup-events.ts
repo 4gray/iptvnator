@@ -38,7 +38,13 @@ export function registerHostedCloudflareSetup(
         configuration: HostedServerMode,
         token: string
     ) => Promise<HostedServerStatus>
-): void {
+): {
+    isResetting: () => boolean;
+    reset: (
+        operation: () => Promise<HostedServerStatus>
+    ) => Promise<HostedServerStatus>;
+} {
+    let resetting = false;
     const bundle = () => resolveCloudflareCliBundle(process.resourcesPath);
     const diagnostics = createCloudflareSetupDiagnosticStore(hostedDataDir());
     const broker = new HostedCloudflareSetupBroker(
@@ -81,6 +87,7 @@ export function registerHostedCloudflareSetup(
             )
                 throw new Error('Invalid Cloudflare setup command');
             const action = command.action;
+            if (resetting) return { stage: 'busy' } as const;
             if (action === 'status' || action === 'cancel')
                 return broker.command({ action });
             if (!stopped()) return broker.blockedHost();
@@ -107,4 +114,29 @@ export function registerHostedCloudflareSetup(
             throw new Error('Invalid Cloudflare setup command');
         }
     );
+    return {
+        isResetting: () => resetting,
+        async reset(operation) {
+            if (resetting)
+                throw new Error('Hosted setup reset already running');
+            resetting = true;
+            try {
+                // Drain before entering the serialized hosted lifecycle queue:
+                // a confirmed local-start may itself be waiting on that queue.
+                if (broker.hasActiveSetup) {
+                    const result = await broker.cancel();
+                    if (
+                        result.stage === 'error' &&
+                        result.issue?.startsWith('session-')
+                    )
+                        throw new Error(
+                            'Could not close temporary Cloudflare authorization safely'
+                        );
+                }
+                return await operation();
+            } finally {
+                resetting = false;
+            }
+        },
+    };
 }

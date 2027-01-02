@@ -152,6 +152,14 @@ primary unless another source is the primary recommendation), so the screen
 never ends with only the copy utilities. A ranked retry shows no reason caption.
 The one fact under the description (HTTP status, else codecs, else container or
 MIME type) carries its detail label, and only the value is monospace.
+The panel sizes itself by the player box (container queries). In a player up to
+300px tall, such as the 16:9 inline player on a phone, it has to fit without
+scrolling: the title and the description keep two lines each, the fact and
+action captions stay in Technical details, and the actions are a row of compact
+buttons. Under 150px (the thumbnail docked beside the guide) only the title
+remains. A host that lays its own header over the player sets
+`--playback-diagnostic-inset-top` to that header's height (the inline player
+does, 48px), so the message starts under the title while Close stays on top.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
@@ -2049,6 +2057,24 @@ silently re-clamp on the other.
 
 Per-engine implementations:
 
+- **Video.js and HTML5, indexed Matroska text.** Opening the shared settings
+  panel calls the optional `discoverSubtitleTracks()` command. For finite
+  HTTP(S) MKV sources without existing subtitles, `MatroskaSubtitles` lazily
+  reads the SeekHead, Tracks, Info and Cues sections with bounded byte ranges.
+  Playback startup needs no probe. Only enabled, uncompressed `S_TEXT/UTF8`
+  tracks with indexed BlockGroups and CueRelativePosition are supported.
+  Servers must return readable HTTP 206 responses (including CORS in a PWA).
+  Unsupported sources keep the regular track menu and playback.
+  The first flagged default can start on discovery when Show captions is on.
+  Selecting a track loads text around the playback position, including after
+  seeks. Indexed `CueDuration` identifies overlapping lines even on a paused
+  seek. Where it is absent, the reader checks the latest group and up to 30
+  seconds of earlier entries. `BlockDuration` controls the rendered lifetime.
+  The cache holds up to 64 cues. The existing controls own selection and Off.
+  HTML5 uses removable track elements. Video.js uses its remote text tracks
+  so its emulated track list also receives the cues. A source change aborts
+  pending requests and removes the tracks. See `web-mkv-subtitles.e2e.ts` for
+  both engines.
 - **HTML5 + ArtPlayer (shared-controls mode, neutral source bridge).** The
   picker is a renderer-side DOM file input (`.srt`/`.vtt` only; works in the
   PWA and Electron alike, and no filesystem path ever enters the app). File

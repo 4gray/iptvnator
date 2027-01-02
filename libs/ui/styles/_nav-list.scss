@@ -9,6 +9,9 @@
 .nav-list {
     flex: 1;
     overflow-y: auto;
+    // The list scrolls down only; a row action's touch target may reach past
+    // the edge and must not add a sideways scroll.
+    overflow-x: hidden;
     padding: 2px 8px 12px;
     display: flex;
     flex-direction: column;
@@ -34,6 +37,11 @@
     font-weight: 500;
     line-height: 1.2;
     box-sizing: border-box;
+
+    // A row a finger can hit; a mouse keeps the dense list.
+    @media (pointer: coarse) {
+        min-height: 44px;
+    }
     transition:
         background 0.15s ease,
         color 0.15s ease,
