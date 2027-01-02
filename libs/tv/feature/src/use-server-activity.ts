@@ -57,6 +57,12 @@ function activityStatus(failed: boolean, count: number) {
           : 'No linked Xtream sources';
 }
 
+function hasResumeSource(data: UserData) {
+    return data.sources.some(
+        (source) => source.libraryId && source.provider === 'xtream'
+    );
+}
+
 /** Remote activity is view-owned and opt-in. It is never fed to repository updates. */
 export function useServerActivity(
     user: ReturnType<typeof useUserData>,
@@ -66,7 +72,9 @@ export function useServerActivity(
     const {
         snapshot,
         previewSettled,
+        registerArtwork,
         prefetchedArtwork,
+        prefetchedArtworkPending,
         latestSnapshot,
         replace,
         projection,
@@ -151,14 +159,15 @@ export function useServerActivity(
     );
 
     const enabled = activityReadEnabled(user.data);
+    const [artworkReadyFor, settleInitialResumeArtwork] =
+        useState<ActivitySnapshot>();
     const initialResumeReady = useInitialResumeGate(
-        user.storageReady &&
-            enabled &&
-            !playing &&
-            user.data.sources.some(
-                (source) => source.libraryId && source.provider === 'xtream'
-            ),
-        fullSettled || previewSettled,
+        user.storageReady && enabled && !playing && hasResumeSource(user.data),
+        fullSettled ||
+            (previewSettled &&
+                snapshot !== undefined &&
+                artworkReadyFor === snapshot &&
+                !prefetchedArtworkPending.size),
         user.viewSignal
     );
     useActivityRefresh(
@@ -174,7 +183,8 @@ export function useServerActivity(
         playing,
         fullSettled,
         outgoing.writer,
-        replacePreview
+        replacePreview,
+        registerArtwork
     );
 
     return {
@@ -187,7 +197,10 @@ export function useServerActivity(
         previewResumes,
         moreResumes,
         initialResumeReady,
+        artworkGateSnapshot: snapshot,
+        settleInitialResumeArtwork,
         prefetchedArtwork,
+        prefetchedArtworkPending,
         resolvePreview,
         observeEpisodes,
         enabled,
@@ -363,6 +376,8 @@ function useActivityConsent(
                       }
                     : data
             );
+            if (!enabled && !current().activityReadConsent)
+                user.resumePrefetch?.revokeProgress();
         } catch {
             if (owns())
                 setError(

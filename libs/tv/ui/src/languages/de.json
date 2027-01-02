@@ -3,7 +3,7 @@
         "Could not save the startup preference.": "Die Starteinstellung konnte nicht gespeichert werden.",
         "Home startup prefetch": "Startseite beim Start vorladen",
         "Prepare Continue Watching before profile selection": "Weiterschauen vor der Profilauswahl vorbereiten",
-        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Nur auf diesem TV wird die erste sichtbare Seite für berechtigte Erwachsenenprofile ohne PIN vorbereitet. Der persönliche Fortschritt wird erst nach der Profilauswahl angezeigt. Profile mit PIN, Kinderprofile und Profile mit lokalem Fortschritt werden nie vorgeladen.",
+        "On this TV only, preload the first page for adult profiles that sync progress and have no PIN. Kids profiles and local-only progress are excluded. Progress appears after profile selection. This TV keeps cover links between launches and deletes them when you turn off prefetch.": "Nur auf diesem Fernseher die erste Seite für Erwachsenenprofile ohne PIN mit synchronisiertem Fortschritt vorladen. Kinderprofile und rein lokaler Fortschritt sind ausgeschlossen. Der Fortschritt wird erst nach der Profilwahl angezeigt. Der Fernseher speichert Coverlinks über Neustarts hinweg und löscht sie, wenn Sie das Vorladen ausschalten.",
         "Turn startup prefetch off": "Vorladen beim Start deaktivieren",
         "Allow startup prefetch on this TV": "Vorladen beim Start auf diesem TV erlauben",
         "Personal synchronization uses the selected server profile.": "Die persönliche Synchronisierung verwendet das ausgewählte Serverprofil.",

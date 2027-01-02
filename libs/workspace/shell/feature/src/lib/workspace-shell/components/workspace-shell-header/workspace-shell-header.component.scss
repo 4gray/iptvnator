@@ -488,6 +488,16 @@
         .search-chip {
             max-width: 150px;
         }
+
+        // A chip that only names the page ("Movies") left the input about
+        // 50px of a 234px field here; the rail, the page title and the
+        // placeholder already say where the search runs. A category scope
+        // stays, as the category alone: its chip is the control that clears
+        // it.
+        .search-chip--scope:not(.search-chip--dismissible),
+        .search-chip__section {
+            display: none;
+        }
     }
 
     // On Windows/Linux the "Ctrl+K" label is ~50px against macOS's "⌘K";
@@ -525,6 +535,13 @@
         .search-chip {
             max-width: 116px;
             padding-inline: 8px;
+        }
+
+        // Beside the window controls the field is about 160px here, and a
+        // category chip was cut to its first letter. The catalog title
+        // names the category and changes it.
+        .search-chip--scope {
+            display: none;
         }
     }
 }

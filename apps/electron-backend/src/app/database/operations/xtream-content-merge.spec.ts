@@ -9,7 +9,7 @@ import {
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
 
-// Four changed rows per commit instead of 5,000, so that a handful of rows
+// Four changed rows per commit instead of 10,000, so that a handful of rows
 // already needs more than one commit.
 jest.mock('./catalog-deletion', () => ({ CONTENT_ROWS_PER_TRANSACTION: 4 }));
 jest.mock('./xtream-catalog-merge-state', () => ({
@@ -24,7 +24,12 @@ jest.mock('./xtream-content-operation-steps', () => ({
 
 type Write =
     | { kind: 'delete'; ids: unknown[] }
-    | { kind: 'update'; id: unknown; columns: Record<string, unknown> }
+    | {
+          kind: 'update';
+          renamed: boolean;
+          clearsMetadata: boolean;
+          rows: unknown[][];
+      }
     | { kind: 'positions'; pairs: [number, number][] }
     | { kind: 'details'; pairs: [number, string | null, string | null][] }
     | { kind: 'insert'; xtreamIds: number[] };
@@ -90,33 +95,27 @@ function createDb(rows: StoredContentRow[]) {
                     commit.push({ kind: 'delete', ids: params(condition) }),
             }),
         }),
-        update: () => ({
-            set: (columns: Record<string, unknown>) => ({
-                where: (condition: SQL) => ({
-                    run: () =>
-                        commit.push({
-                            kind: 'update',
-                            id: params(condition)[0],
-                            columns,
-                        }),
-                }),
-            }),
-        }),
-        insert: () => ({
-            values: (inserted: XtreamContentValue[]) => ({
-                run: () =>
-                    commit.push({
-                        kind: 'insert',
-                        xtreamIds: inserted.map(({ xtreamId }) => xtreamId),
-                    }),
-            }),
-        }),
         run: (statement: SQL) => {
             const { sql } = new SQLiteSyncDialect().sqlToQuery(statement);
-            commit.push({
-                kind: sql.includes('SET genre') ? 'details' : 'positions',
-                pairs: JSON.parse(String(params(statement)[0])),
-            });
+            const rows = JSON.parse(String(params(statement)[0]));
+            if (sql.startsWith('INSERT')) {
+                commit.push({
+                    kind: 'insert',
+                    xtreamIds: rows.map((row: unknown[]) => row[12]),
+                });
+            } else if (sql.includes('rating = ')) {
+                commit.push({
+                    kind: 'update',
+                    renamed: sql.includes('title = '),
+                    clearsMetadata: sql.includes('tmdb_id = NULL'),
+                    rows,
+                });
+            } else {
+                commit.push({
+                    kind: sql.includes('SET genre') ? 'details' : 'positions',
+                    pairs: rows,
+                });
+            }
         },
     };
     const transaction = jest.fn<
@@ -189,29 +188,23 @@ describe('writeXtreamContent', () => {
             'insert',
         ]);
         expect(commits[0][0]).toEqual({ kind: 'delete', ids: [12] });
-        const [rated, renamed] = commits[0].filter(
+        const [renamed, rated] = commits[0].filter(
             (write) => write.kind === 'update'
         );
         // Metadata resolved for a title goes with the title, not with a
-        // rating.
-        expect(rated).toEqual(
-            expect.objectContaining({
-                id: 10,
-                columns: expect.not.objectContaining({ tmdbId: null }),
-            })
-        );
-        expect(renamed).toEqual(
-            expect.objectContaining({
-                id: 11,
-                columns: expect.objectContaining({
-                    title: 'Synthetic Film Renamed',
-                    tmdbId: null,
-                    releaseYear: null,
-                    originalTitle: null,
-                    backdropUrl: null,
-                }),
-            })
-        );
+        // rating, and a row that keeps its title does not name that column.
+        expect(renamed).toEqual({
+            kind: 'update',
+            renamed: true,
+            clearsMetadata: true,
+            rows: [expect.arrayContaining([11, 'Synthetic Film Renamed'])],
+        });
+        expect(rated).toEqual({
+            kind: 'update',
+            renamed: false,
+            clearsMetadata: false,
+            rows: [expect.arrayContaining(['8.4', 10])],
+        });
         expect(commits[0][3]).toEqual({ kind: 'insert', xtreamIds: [4] });
         expect(disarmXtreamCatalogMerge).toHaveBeenCalledWith(
             db,
@@ -254,22 +247,23 @@ describe('writeXtreamContent', () => {
             true
         );
 
-        expect(
-            commits[0].map((write) => write.kind === 'update' && write.columns)
-        ).toEqual([
+        // raw category, rating, added, catalog date, poster, guide, archive,
+        // archive days, direct source, genre, row ID
+        const poster = (id: number) => `https://art.example.test/${id}.jpg`;
+        expect(commits[0]).toEqual([
             expect.objectContaining({
-                epgChannelId: 'synthetic.one',
-                tvArchive: 1,
-                tvArchiveDuration: 7,
-                directSource: 'http://stream.example.test/1',
-            }),
-            expect.objectContaining({
-                rating: '6.0',
-                catalogAdded: null,
-                epgChannelId: null,
-                tvArchive: null,
-                tvArchiveDuration: null,
-                directSource: null,
+                renamed: false,
+                rows: [
+                    [
+                        ...[null, '7.1', '1700000000', 1700000000, poster(1)],
+                        ...['synthetic.one', 1, 7],
+                        ...['http://stream.example.test/1', null, 10],
+                    ],
+                    [
+                        ...[null, '6.0', '1700000000', null, poster(2)],
+                        ...[null, null, null, null, null, 11],
+                    ],
+                ],
             }),
         ]);
     });
@@ -337,9 +331,14 @@ describe('writeXtreamContent', () => {
             true
         );
         // The plan's own transaction writes nothing; two commits follow.
-        expect(finished.commits.map((commit) => commit.length)).toEqual([
-            0, 4, 2,
-        ]);
+        const written = (commits: Write[][]) =>
+            commits.map(
+                (commit) =>
+                    commit.flatMap((write) =>
+                        write.kind === 'update' ? write.rows : []
+                    ).length
+            );
+        expect(written(finished.commits)).toEqual([0, 4, 2]);
         expect(disarmXtreamCatalogMerge).toHaveBeenCalledTimes(1);
 
         jest.clearAllMocks();
@@ -361,9 +360,7 @@ describe('writeXtreamContent', () => {
         ).rejects.toThrow('cancelled');
         // The first commit stays; the marker stays armed for the next
         // refresh to finish the list.
-        expect(cancelled.commits.map((commit) => commit.length)).toEqual([
-            0, 4,
-        ]);
+        expect(written(cancelled.commits)).toEqual([0, 4]);
         expect(disarmXtreamCatalogMerge).not.toHaveBeenCalled();
     });
 });

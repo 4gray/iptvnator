@@ -1,6 +1,6 @@
-import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+    libraryCredentialKey,
     catalogueArtwork,
     catalogueArtworkEnabled,
     safeCataloguePoster,
@@ -40,6 +40,9 @@ function artworkScope(tv: TvModel, sources: Source[]) {
             data.library?.url,
             libraryCredentialKey(data.library),
             data.library?.instanceId,
+            data.library?.profileSync,
+            data.library?.resumePrefetch,
+            data.library?.resumePrefetchDisabled,
         ],
         data.favoritesMode,
         data.favoritesConsent,
@@ -85,6 +88,9 @@ function remember(
     }
 }
 
+const supportsArtwork = (s: Source) =>
+    s.provider === 'xtream' && s.searchBrowsing === 'server' && !!s.libraryId;
+
 /** App-owned, bounded, memory-only artwork; no personal records are changed. */
 export function useCatalogueArtwork(
     tv: TvModel,
@@ -93,13 +99,7 @@ export function useCatalogueArtwork(
 ) {
     const { data } = tv;
     const enabled = catalogueArtworkEnabled();
-    const sources = data.sources.filter(
-        (s) =>
-            enabled &&
-            s.provider === 'xtream' &&
-            s.searchBrowsing === 'server' &&
-            s.libraryId
-    );
+    const sources = enabled ? data.sources.filter(supportsArtwork) : [];
     const supported = new Map(sources.map((s) => [s.id, s]));
     const scope = artworkScope(tv, sources);
     const owner = tv.viewSignal;
@@ -198,7 +198,7 @@ export function useCatalogueArtwork(
                                         description.item,
                                         description.text
                                     );
-                                if (posters.size || description)
+                                if (checked.length || description)
                                     repaint((n) => n + 1);
                             },
                             allowExact,
@@ -207,8 +207,10 @@ export function useCatalogueArtwork(
                         );
                     } catch {
                         // Back off transport failures without storing unverified item misses.
-                        if (owns())
+                        if (owns()) {
                             failedUntil.set(source.id, Date.now() + MISS_MS);
+                            repaint((n) => n + 1);
+                        }
                     } finally {
                         if (owns() && finishRejected(cache, batch, attempted))
                             repaint((n) => n + 1);
@@ -367,6 +369,17 @@ function artworkResolver(
         return poster === item.poster ? item : { ...item, poster };
     };
     return Object.assign(resolve, {
+        settled(item: Media) {
+            if (item.kind === 'episode' || !supported.has(item.sourceId))
+                return true;
+            if (!owns()) return false;
+            const key = artworkKey(item);
+            return (
+                !!cache.entries.get(key) ||
+                (cache.failedUntil.get(item.sourceId) ?? 0) > Date.now() ||
+                cache.rejected.get(key)?.pending === false
+            );
+        },
         description(item: Media) {
             const entry = owns()
                 ? cache.descriptions.get(artworkKey(item))

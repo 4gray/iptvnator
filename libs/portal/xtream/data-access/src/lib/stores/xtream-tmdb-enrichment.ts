@@ -238,7 +238,11 @@ export async function enrichSerialSelectionWithTmdb<
             ...current,
             info: preserveXtreamProviderIdentity(
                 info,
-                mergers.mergeSerieInfoWithTmdb(currentInfo, details),
+                mergers.mergeSerieInfoWithTmdb(
+                    currentInfo,
+                    details,
+                    (current as unknown as XtreamSerieDetails).episodes
+                ),
                 !!matchIdentity &&
                     matches?.read(matchIdentity)?.mode === 'manual'
             ),

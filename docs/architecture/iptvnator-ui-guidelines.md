@@ -1050,8 +1050,10 @@ and operates a timeline programme from the keyboard.
   over a player. With it the rail's hide chevron works on those views too
   (`canBeHidden`) and hands the focus to the handle.
   In a mouse-driven window of the compact desktop band (see UI-67 below;
-  a touch tablet there keeps its stored choice) the catalog rail is folded
-  whatever is stored: beside it a 900px window had two posters in a row and
+  a touch tablet there keeps its stored choice, and so does a page driven
+  by a TV remote, `injectRemoteLayer`: the TV shell's large interface size
+  is a 960px viewport, and `tv-shell/tests/tv-remote.mjs` walks the rail and
+  the posters as two columns) the catalog rail is folded whatever is stored: beside it a 900px window had two posters in a row and
   a title's player 511px. The fold is derived, not stored. The dropdown's
   "show categories panel", `Cmd/Ctrl+B` and the restore handle show the rail
   there until it is hidden again or the viewport leaves and re-enters the
@@ -1064,14 +1066,17 @@ and operates a timeline programme from the keyboard.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
-  900px window minimum still leaves the player about half the width.
+  band, down to the 720px window minimum, still leaves the player about half
+  the width.
   `LiveLayoutSidebarStateService.areCategoriesHiddenFor('portal')` derives
   this; nothing is persisted, and widening the window brings the stored level
   back. The popover's "show categories panel" unfolds the rail inside the band
   until the viewport leaves and re-enters it. The channel list's `max-width`
   is `clamp(250px, 36vw, 600px)` (`_portal-layout.scss`), so a stored or
   default width narrows with the window; the M3U Groups rail inside it caps
-  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px, and
+  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px (the
+  M3U sidebar's cap is `clamp(330px, 36vw, 600px)` while it shows Groups,
+  `sidebar--groups`: at the 720px window minimum 36vw left the pane 86px), and
   `ResizableDirective` neither saves a drag the CSS cap stopped nor more
   than the cap shows: an edge that did not move emits `resizeCancel` (with
   the saved width, for hosts that mirrored `widthChange`) instead of
@@ -1083,8 +1088,14 @@ and operates a timeline programme from the keyboard.
   capped rail never loses that chrome on commit. At ≤960px the header's playlist switcher yields
   first (`flex: 0 4 190px`, 88px floor) to a search field with a 200px basis,
   so the Windows/Linux header, whose window controls take 196px, still shows
-  a scope chip and input at 900px; the field shrinks too, so a route's full
-  set of actions never reaches the window controls. Inside the field the input has a 64px flex
+  a usable input at 900px; the field shrinks too, so a route's full
+  set of actions never reaches the window controls. At that width a scope chip
+  that only names the page ("Movies") is not rendered, because it left the
+  input about 50px of a 234px field and the rail, the page title and the
+  placeholder already name the scope; a chosen category keeps its dismissible
+  chip, shortened to the category ("Action", not "Movies / Action"). At 780px and
+  narrower no scope chip is rendered: the field is about 160px there, and the
+  catalog title names the category and changes it. Inside the field the input has a 64px flex
   basis and the scope chip shrinks twice as fast, so a long scope ellipsizes
   instead of leaving the input only its padding. On Windows/Linux the
   palette trigger shows its bolt icon instead of the ~50px "Ctrl+K" label at
@@ -1123,7 +1134,9 @@ and operates a timeline programme from the keyboard.
       off-canvas context drawer whose open state the level does not drive,
       also opens that drawer (`WorkspaceShellContextDrawerService.open()`).
     - The category dropdown (`data-test-id="live-category-dropdown"`) opens
-      `LIVE_CATEGORIES_POPOVER` anchored below itself. The token lives in
+      `LIVE_CATEGORIES_POPOVER` anchored below itself; the list grows to
+      the window's bottom edge (8px margin) and to 720px at most, so a
+      600px-tall window shows as many rows as the side rail would. The token lives in
       `@iptvnator/portal/shared/util`; the workspace shell provides it
       (`WorkspaceLiveCategoriesPopoverService`, CDK overlay hosting
       `WorkspaceLiveCategoriesPopoverComponent`, which stamps the context
@@ -2461,6 +2474,18 @@ already stacked but the component has not.
   (`railShortLabelKey`). The profile avatar and the server status keep
   their icon alone. A phone on its side keeps the icon rail: taller links
   would not fit its height.
+- A window too short for every rail link (the 600px minimum with a Stalker
+  source and the four Labs pages needs 737px) moves links into a "More"
+  menu (`data-test-id="rail-overflow"`, `rail-overflow.ts`) instead of
+  scrolling them out of sight: only as many as needed, never a lone one,
+  the Labs pages first from the last one (`PortalRailLink.yields`), then
+  the source's tools. Dashboard, Sources, search, favorites, recent and the
+  source's sections never move. The trigger is marked while the page on
+  screen is one of the menu's. The count is measured after render and on
+  resize, with 8px of hysteresis. The footer (server, profile, settings) is
+  sticky, so where the menu cannot take enough the links scroll under it
+  and settings stay in reach. Not on a phone, whose rail is the top bar.
+  `rail-overflow.e2e.ts` covers it.
 - The tab bar owns the bottom edge. `index.html` asks for
   `viewport-fit=cover`, without which iOS reports every
   `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset
@@ -2692,7 +2717,7 @@ for `matchMedia`, and its spec fails when the two files disagree.
 | `phone` | 640px | the phone layout (see Phone Layout) |
 | `compact` | 720px | narrow windows and tablets: rails and toolbars tighten |
 | `tablet` | 800px | detail pages and catalog panes drop to one column |
-| `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
+| `laptop` | 960px | the header yields room to the search field (window minimum 720×500) |
 | `desktop` | 1100px | the compact band above `phone` collapses the live TV categories rail and stacks the Favorites filter groups |
 
 | Step | Height | Where the layout changes |

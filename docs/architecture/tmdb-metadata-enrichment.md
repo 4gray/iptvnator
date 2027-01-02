@@ -562,6 +562,19 @@ both are withheld for one-season items (that poster is the show poster) and
 fold on a failed image request. Contract: "Two-State Detail Layout" in
 `embedded-inline-playback.md`.
 
+The **hero poster** of a series entry follows its title (`pickSeriesPoster`
+in `libs/shared/tmdb-runtime/src/lib/tmdb-series-poster.ts`, used by both
+provider merges). TMDB's show poster is often one season's art and differs by
+language, so an entry whose raw title names exactly one season
+("Show (4 season)") takes that season's `poster_path` from the details
+payload's `seasons[]` (no extra request), then the provider's own cover, then
+the show poster. Entries without a marker, with a range or list ("1-3 сезон", "Season 1 & 2"), with
+title fields naming different seasons, or holding several seasons keep the show
+poster, and selecting another season never changes the hero. Xtream knows its
+season count at merge time; Stalker loads seasons later, so the merge keeps
+`tmdb_show_poster` and the series view falls back to it once several seasons
+arrive. The backdrop is always the show's: TMDB has no season backdrops.
+
 The season number `{n}` is the provider's episode season number, with one
 correction (`resolveEnrichmentSeasonNumber` in
 `libs/shared/interfaces/src/lib/season-marker.util.ts`): providers often

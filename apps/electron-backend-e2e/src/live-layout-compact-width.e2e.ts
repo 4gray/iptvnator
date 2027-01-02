@@ -24,15 +24,15 @@ import {
 } from './portal-mock-fixtures';
 
 /**
- * UI-67: at the desktop window's minimum width (900 px, `minWidth` in
- * `apps/electron-backend/src/app/app.ts`) the live view used to give the
+ * UI-67: at 900 px, the desktop window's minimum width when this was
+ * written (720 px since, see `window-minimum-size.e2e.ts`), the live view used to give the
  * player about 117 px — the 300 px categories rail and the 400 px channel
  * list took the rest, and the controls dock ran past the right edge. Below
  * the compact breakpoint the categories rail folds into the channel header's
  * dropdown and the channel list narrows, so the player keeps a usable share.
  *
- * Measured at 900 px on purpose: below that the window cannot go, and an
- * emulated narrower viewport measures a layout no desktop user sees.
+ * Measured in the real window, not in an emulated viewport: the frameless
+ * header and the window controls are part of what has to fit.
  */
 
 const WIDTH = 900;
@@ -180,7 +180,8 @@ async function expectUsablePlayer(page: Page): Promise<void> {
 }
 
 /**
- * The header search keeps its scope chip readable, the command trigger (the
+ * The header search keeps its input and any category chip readable, the
+ * command trigger (the
  * shortcut hint) stays inside the field, and the field stays clear of the
  * header's actions.
  */
@@ -230,8 +231,15 @@ async function expectHeaderSearchFits(page: Page): Promise<void> {
     // but neither squeezes the other out. Before the fixes the input's
     // intrinsic width cut the chip to "L…", and then a long chip left the
     // input only its padding.
-    expect(layout.scopeLabel?.width ?? 0).toBeGreaterThanOrEqual(28);
-    expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(40);
+    // A scope that only names the page is not shown at this width, which
+    // leaves the field to the input; a chosen category keeps its chip.
+    const scopeWidth = layout.scopeLabel?.width ?? 0;
+    if (scopeWidth > 0) {
+        expect(scopeWidth).toBeGreaterThanOrEqual(28);
+        expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(40);
+    } else {
+        expect(layout.input?.width ?? 0).toBeGreaterThanOrEqual(96);
+    }
     expect(layout.actions).not.toBeNull();
     expect(layout.actionButtons.length).toBeGreaterThan(0);
     expect(layout.field?.right ?? Infinity).toBeLessThanOrEqual(
@@ -429,6 +437,29 @@ test.describe('Live layout at the minimum window width (UI-67)', () => {
                     localStorage.getItem('m3u-groups-sidebar-width'),
                 ])
             ).toEqual(['320', '600']);
+
+            // At the window's minimum width the sidebar's 36vw cap alone
+            // would leave the pane about 86 px, less than its header's two
+            // buttons.
+            await resizeWindow(app, 720, HEIGHT);
+            await expect
+                .poll(async () => (await pane.boundingBox())?.width ?? 0)
+                .toBeGreaterThanOrEqual(140);
+            const paneBox = await pane.boundingBox();
+            const paneEnd = (paneBox?.x ?? 0) + (paneBox?.width ?? 0);
+            const actions = pane.locator('.groups-content-header__action');
+            expect(await actions.count()).toBeGreaterThan(0);
+            for (const action of await actions.all()) {
+                const box = await action.boundingBox();
+                expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+                    paneEnd
+                );
+            }
+            const player = await app.mainWindow
+                .locator('app-web-player-view')
+                .first()
+                .boundingBox();
+            expect(player?.width ?? 0).toBeGreaterThanOrEqual(300);
         } finally {
             await closeElectronApp(app);
         }

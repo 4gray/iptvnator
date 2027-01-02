@@ -6,95 +6,25 @@ import {
 } from '@iptvnator/tv/data-access';
 import { chooseProfileSync } from '@iptvnator/tv/data-access';
 import { markUserDataOwner } from '@iptvnator/tv/data-access';
-import { initialData, type Source, type UserData } from '@iptvnator/tv/util';
+import {
+    initialData,
+    identity,
+    type Source,
+    type UserData,
+} from '@iptvnator/tv/util';
 import type { ActivityResumePreviewResponse } from '@iptvnator/shared/interfaces/activity-sync';
 
-const source: Source = {
-    id: 'local',
-    libraryId: 'source',
-    provider: 'xtream',
-    name: 'Synthetic',
-    url: 'https://provider.test/',
-    username: 'synthetic',
-    password: 'synthetic',
-};
-const base = chooseProfileSync(
-    {
-        url: 'https://library.test/api',
-        token: 'synthetic',
-        instanceId: 'instance',
-        lastSync: 0,
-        originals: {},
-    },
-    'all',
-    true
-);
-const grant = base.profileSync!;
-const library = {
-    ...base,
-    resumePrefetch: {
-        url: grant.url,
-        instanceId: grant.instanceId,
-        ownerBinding: grant.ownerBinding,
-        grantGeneration: grant.generation,
-        generation: 'prefetch-generation',
-    },
-};
-const context: ResumePrefetchContext = {
-    library,
+import {
     source,
-    eligibility: {
-        profileId: 'default',
-        profilesRevision: 2,
-        scope: 'shared',
-        instanceId: library.instanceId,
-        consentGeneration: 'consent-generation',
-        grantGeneration: grant.generation,
-        ownerBinding: grant.ownerBinding,
-        libraryUrl: grant.url,
-        prefetchGeneration: 'prefetch-generation',
-    },
-};
-const etag = '"generation"';
-const reply: ActivityResumePreviewResponse & {
-    profileId: string;
-    profilesRevision: number;
-} = {
-    instanceId: 'instance',
-    scope: 'shared',
-    sourceEtag: etag,
-    context: {
-        provider: 'xtream',
-        sourceId: 'source',
-        sourceIncarnation: 'incarnation',
-    },
-    revision: 'a'.repeat(64),
-    profileId: 'default',
-    profilesRevision: 2,
-    entries: [],
-};
-function selection(owner = {}): UserData {
-    return markUserDataOwner(
-        {
-            ...initialData(),
-            library,
-            sources: [source],
-            activityReadConsent: {
-                url: grant.url,
-                instanceId: 'instance',
-                scope: 'shared',
-                generation: 'consent-generation',
-            },
-        },
-        owner,
-        'shared'
-    );
-}
-const client = (value: unknown = reply) => ({
-    supportsPrefetch: async () => true,
-    catalogueSource: async () => ({ source, etag }),
-    prefetch: async () => value,
-});
+    base,
+    grant,
+    library,
+    context,
+    etag,
+    reply,
+    selection,
+    client,
+} from './resume-prefetch-transport-fixture';
 
 test('prefetch page is one-use and only normally selected matching owner can claim', async () => {
     const selected = selection();

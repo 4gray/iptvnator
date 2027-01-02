@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { activityAddressKey } from '@iptvnator/shared/interfaces/activity-sync';
 import { initialResumeDemand } from './continue-watching-rail';
 import { useMetadata } from './use-metadata';
@@ -18,8 +18,11 @@ import {
 import type { TvModel } from './use-tv';
 import {
     storedMediaPoster,
+    catalogueArtworkEnabled,
     activityReadEnabled,
     tvLibraryReadOptimizations,
+    resumePrefetchTrace,
+    resumePrefetchTracing,
 } from '@iptvnator/tv/data-access';
 
 /** A compact preview has a verified activity address, but intentionally no playable
@@ -131,7 +134,16 @@ export function useHomeArtwork(
             previewSeriesArtworkTarget(tv, item) ??
             item;
         const warmed = tv.activitySync?.prefetchedArtwork?.get(value.id);
-        return warmed && !value.poster ? { ...value, poster: warmed } : value;
+        return warmed &&
+            !value.poster &&
+            enabled &&
+            tv.ownsView() &&
+            catalogueArtworkEnabled() &&
+            tv.data.sources.some(
+                (s) => s.id === value.sourceId && s.searchBrowsing === 'server'
+            )
+            ? { ...value, poster: warmed }
+            : value;
     };
     const detailItem = tv.selected ?? tv.route.item;
     const items =
@@ -145,12 +157,7 @@ export function useHomeArtwork(
                             feature.resumeWindow.end || initialResumeDemand
                         )
                         .map((p) => p.item),
-                    ...recentChannels(tv.data),
-                    ...homeRails(tv, favorites).reduce<Media[]>(
-                        (result, [, , values]) => result.concat(values),
-                        []
-                    ),
-                    ...(feature.item ? [feature.item] : []),
+                    ...backgroundArtwork(tv, favorites, feature),
                 ]
               : tv.route.view === 'detail' && detailItem && !!tv.ready
                 ? [detailItem]
@@ -161,23 +168,78 @@ export function useHomeArtwork(
             return [value.id, value] as const;
         })
     );
-    const resolve = useCatalogueArtwork(tv, [...unique.values()], cache);
-    return Object.assign(
-        (item: Media) =>
-            resolve.displayPoster(
-                target(item),
-                storedMediaPoster(
-                    item,
-                    tv.data.sources.find((s) => s.id === item.sourceId),
-                    parents
-                )
-            ),
-        {
-            description: (item: Media) => resolve.description(target(item)),
-            failed: (item: Media, url: string) =>
-                resolve.failed(target(item), url),
-        }
+    const resolve = useCatalogueArtwork(
+        tv,
+        [...unique.values()].filter(
+            (item) =>
+                !!item.poster ||
+                !tv.activitySync?.prefetchedArtworkPending?.has(item.id)
+        ),
+        cache
     );
+    const poster = (item: Media) =>
+        resolve.displayPoster(
+            target(item),
+            storedMediaPoster(
+                item,
+                tv.data.sources.find((s) => s.id === item.sourceId),
+                parents
+            )
+        );
+    useInitialResumeArtworkSettlement(tv, feature, enabled, (item) => {
+        const value = target(item);
+        return (
+            !!poster(item) ||
+            (!tv.activitySync?.prefetchedArtworkPending?.has(value.id) &&
+                resolve.settled(value))
+        );
+    });
+    return Object.assign(poster, {
+        description: (item: Media) => resolve.description(target(item)),
+        failed: (item: Media, url: string) => resolve.failed(target(item), url),
+    });
+}
+
+function useInitialResumeArtworkSettlement(
+    tv: TvModel,
+    feature: HomeFeature,
+    enabled: boolean,
+    settled: (item: Media) => boolean
+) {
+    useLayoutEffect(() => {
+        const sync = tv.activitySync;
+        const snapshot = sync?.artworkGateSnapshot;
+        if (
+            !snapshot ||
+            !enabled ||
+            !tv.ownsView() ||
+            tv.route.view !== 'home' ||
+            tv.backgroundReady !== false
+        )
+            return;
+        const visible = feature.history.slice(
+            feature.resumeWindow.start,
+            feature.resumeWindow.end || initialResumeDemand
+        );
+        if (visible.every(({ item }) => settled(item)))
+            sync.settleInitialResumeArtwork(snapshot);
+    });
+}
+
+function backgroundArtwork(
+    tv: TvModel,
+    favorites: Media[],
+    feature: HomeFeature
+) {
+    if (tv.backgroundReady === false) return [];
+    return [
+        ...recentChannels(tv.data),
+        ...homeRails(tv, favorites).reduce<Media[]>(
+            (result, [, , values]) => result.concat(values),
+            []
+        ),
+        ...(feature.item ? [feature.item] : []),
+    ];
 }
 
 export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
@@ -192,11 +254,13 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
         artworkCache,
         retainArtwork
     );
+    useTraceFirstRow(tv, feature, homeArtwork);
     const cinematic = r.view === 'home' || r.view === 'detail';
     const metadata = useMetadata(
         r.view === 'detail'
             ? (tv.selected ?? r.item)
-            : r.view === 'home'
+            : r.view === 'home' &&
+                (tv.backgroundReady !== false || feature.progress)
               ? feature.item
               : undefined,
         tv.data.tmdb,
@@ -240,4 +304,26 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
         featured,
         display,
     };
+}
+
+function useTraceFirstRow(
+    tv: TvModel,
+    feature: HomeFeature,
+    artwork: (item: Media) => string | undefined
+) {
+    const previous = useRef('');
+    useLayoutEffect(() => {
+        if (
+            !resumePrefetchTracing() ||
+            tv.route.view !== 'home' ||
+            !tv.ownsView()
+        )
+            return;
+        const visible = feature.history.slice(0, initialResumeDemand);
+        const ready = visible.filter(({ item }) => !!artwork(item)).length;
+        const key = visible.length + ':' + ready;
+        if (previous.current === key) return;
+        previous.current = key;
+        resumePrefetchTrace('first-row-ready', visible.length, ready);
+    });
 }

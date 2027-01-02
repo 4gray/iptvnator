@@ -20,15 +20,19 @@ import {
  * same way. One giant transaction is not the answer either: the worker only
  * serves other requests between awaits, cancellation is cooperative between
  * commits, and the main-process and EPG-worker connections give up after
- * their 5 s `busy_timeout` while a write transaction holds the lock. Around
- * 5,000 rows keeps a commit near 100 ms on a laptop SSD.
+ * their 5 s `busy_timeout` while a write transaction holds the lock.
+ *
+ * The title index spreads the rows of every commit over the whole library, so
+ * each commit rewrites most of its pages: fewer, larger commits write less.
+ * 10,000 rows written as sets (xtream-content-rows.ts) hold the lock about
+ * as long as 5,000 rows did when every statement was built per row.
  *
  * `IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION` overrides the budget. It is a
  * test-only knob, the companion of `IPTVNATOR_DB_WORKER_BATCH_DELAY_MS`: the
  * responsiveness E2E suites slow the worker down and need enough commits in
  * a few-thousand-row mock catalog to observe progress mid-import.
  */
-const DEFAULT_CONTENT_ROWS_PER_TRANSACTION = 5000;
+const DEFAULT_CONTENT_ROWS_PER_TRANSACTION = 10_000;
 
 /** The budget behind `CONTENT_ROWS_PER_TRANSACTION`, parsed from one raw env value. */
 export function resolveContentRowsPerTransaction(

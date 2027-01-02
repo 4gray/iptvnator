@@ -114,6 +114,12 @@ test('Home continue watching exact saved artwork starts while provider catalogue
         raw: {},
     };
     const progress = { item, seconds: 10, duration: 100, updated: 1 };
+    const favorite: Media = {
+        ...item,
+        id: identity(source, 'movie', '3'),
+        providerId: '3',
+        title: 'Other rail',
+    };
     const data = {
         library,
         sources: [source],
@@ -126,7 +132,8 @@ test('Home continue watching exact saved artwork starts while provider catalogue
     const tv = {
         data,
         home: [],
-        favoriteItems: () => [],
+        favoriteItems: () => [favorite],
+        backgroundReady: false,
         route: { view: 'home' },
         ready: 0,
         busy: true,
@@ -155,6 +162,20 @@ test('Home continue watching exact saved artwork starts while provider catalogue
             requests.filter((r) => r.url.pathname.endsWith('/catalog')).length,
             1
         );
+        assert.equal(resolve(favorite), undefined);
+        const ids = () =>
+            requests
+                .filter((r) => r.url.pathname.endsWith('/catalog'))
+                .flatMap((r) =>
+                    JSON.parse(r.url.searchParams.get('ids') || '[]')
+                );
+        assert.deepEqual(ids(), ['1']);
+        tv.backgroundReady = true;
+        await act(() => render(h(View, {}), root));
+        for (let i = 0; i < 50 && !resolve(favorite); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.equal(resolve(favorite), 'https://art.test/3.jpg');
+        assert.deepEqual(ids().sort(), ['1', '3']);
         owner.abort();
         assert.equal(resolve(item), undefined);
     } finally {

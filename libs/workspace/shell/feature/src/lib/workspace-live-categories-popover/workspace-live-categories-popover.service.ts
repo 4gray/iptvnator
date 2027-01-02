@@ -171,7 +171,9 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
                 .withGrowAfterOpen(true)
                 .withPush(true)
                 .withViewportMargin(8),
-            maxHeight: 'min(480px, calc(100vh - 16px))',
+            // Up to the window's bottom edge, so a small window shows as
+            // many rows as a side panel would.
+            maxHeight: 'min(720px, calc(100vh - 16px))',
         });
         this.overlayRef = overlayRef;
         this.origin = origin;

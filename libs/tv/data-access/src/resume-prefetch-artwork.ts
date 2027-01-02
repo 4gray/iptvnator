@@ -7,6 +7,7 @@ import {
     safeCataloguePoster,
 } from './catalogue-artwork';
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
+import { ResumeArtworkReferenceCache } from './resume-artwork-reference-cache';
 import { validPage } from './server-catalog-page';
 
 type WarmClient = Pick<
@@ -16,6 +17,7 @@ type WarmClient = Pick<
 
 function eligibleArtworkPage(page: ResumePreviewPage, source: Source): boolean {
     return (
+        catalogueArtworkEnabled() &&
         source.provider === 'xtream' &&
         source.searchBrowsing === 'server' &&
         !!source.libraryId &&
@@ -45,6 +47,20 @@ function artworkGroups(page: ResumePreviewPage, source: Source) {
     return groups;
 }
 
+function missingArtworkGroups(
+    page: ResumePreviewPage,
+    source: Source,
+    cached: ReadonlyMap<string, string>
+) {
+    const groups = artworkGroups(page, source);
+    if (!groups) return;
+    for (const [kind, ids] of groups) {
+        for (const id of ids)
+            if (cached.has(identity(source, kind, id))) ids.delete(id);
+        if (!ids.size) groups.delete(kind);
+    }
+    return groups;
+}
 function verifiedPosters(
     result: Awaited<ReturnType<WarmClient['catalogue']>>,
     kind: 'series' | 'movie',
@@ -98,13 +114,14 @@ export async function warmResumePrefetchArtwork(
     library: WarmClient,
     signal: AbortSignal,
     owns: () => boolean,
-    publish: (posters: ReadonlyMap<string, string>) => void
+    publish: (posters: ReadonlyMap<string, string>) => void,
+    cached: ReadonlyMap<string, string> = new Map()
 ) {
     const current = () =>
         !signal.aborted && catalogueArtworkEnabled() && owns();
     if (!current() || !eligibleArtworkPage(page, source)) return;
-    const groups = artworkGroups(page, source);
-    if (!groups) return;
+    const groups = missingArtworkGroups(page, source, cached);
+    if (!groups?.size) return;
     try {
         if (!(await library.supportsWarmArtwork(signal)) || !current()) return;
         // Never ask a provider to populate its catalogue at startup. The
@@ -141,5 +158,108 @@ export async function warmResumePrefetchArtwork(
     } catch {
         // Warm-only optimization: a stale source, unsupported cache or
         // unavailable image must not block selecting the normal profile.
+    }
+}
+
+/** Bounded poster-reference cache. The caller must use a freshly verified
+ * source ETag/incarnation and profile/consent/grant key, never activity titles. */
+export class ResumeArtworkMemory {
+    constructor(
+        private readonly persistent = new ResumeArtworkReferenceCache()
+    ) {}
+    private canonical(page: ResumePreviewPage, source: Source) {
+        if (!eligibleArtworkPage(page, source)) return [];
+        const groups = artworkGroups(page, source);
+        if (!groups) return [];
+        const result: string[] = [];
+        for (const [kind, ids] of groups)
+            for (const id of ids) result.push(identity(source, kind, id));
+        return result;
+    }
+    readReferences(
+        key: string,
+        page: ResumePreviewPage,
+        source: Source,
+        owns: () => boolean
+    ) {
+        return this.persistent.read(
+            key,
+            this.canonical(page, source),
+            source,
+            owns
+        );
+    }
+    forPage(
+        key: string,
+        page: ResumePreviewPage,
+        source: Source,
+        owns: () => boolean
+    ) {
+        if (!owns()) return new Map<string, string>();
+        const posters = this.read(key, page, source);
+        for (const [id, url] of this.readReferences(key, page, source, owns))
+            if (!posters.has(id)) posters.set(id, url);
+        return owns() ? posters : new Map<string, string>();
+    }
+    rememberReferences(
+        key: string,
+        page: ResumePreviewPage,
+        source: Source,
+        posters: ReadonlyMap<string, string>,
+        owns: () => boolean
+    ) {
+        this.persistent.remember(
+            key,
+            this.canonical(page, source),
+            source,
+            posters,
+            owns
+        );
+    }
+
+    private entries = new Map<
+        string,
+        { expires: number; posters: Map<string, string> }
+    >();
+    clear() {
+        this.entries.clear();
+        this.persistent.clear();
+    }
+    read(key: string, page: ResumePreviewPage, source: Source) {
+        const result = new Map<string, string>();
+        const previous = this.entries.get(key);
+        if (
+            !previous ||
+            previous.expires <= Date.now() ||
+            !eligibleArtworkPage(page, source)
+        )
+            return result;
+        const groups = artworkGroups(page, source);
+        if (!groups) return result;
+        for (const [kind, ids] of groups)
+            for (const id of ids) {
+                const canonical = identity(source, kind, id);
+                const url = safeCataloguePoster(
+                    previous.posters.get(canonical),
+                    source
+                );
+                if (url) result.set(canonical, url);
+            }
+        return result;
+    }
+    remember(key: string, posters: ReadonlyMap<string, string>) {
+        if (
+            !catalogueArtworkEnabled() ||
+            !posters.size ||
+            posters.size > ACTIVITY_RESUME_PREVIEW_MAX_LIMIT
+        )
+            return;
+        this.entries.delete(key);
+        this.entries.set(key, {
+            expires: Date.now() + 10 * 60_000,
+            posters: new Map(posters),
+        });
+        while (this.entries.size > 12)
+            this.entries.delete(this.entries.keys().next().value!);
     }
 }

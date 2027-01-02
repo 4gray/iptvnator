@@ -359,6 +359,10 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(
             clearBtn?.querySelector('.search-chip__label')?.textContent
         ).toBe('Live Streams / Sports');
+        // The section prefix is its own element: a narrow header hides it.
+        expect(
+            clearBtn?.querySelector('.search-chip__section')?.textContent
+        ).toBe('Live Streams / ');
         expect(clearBtn?.querySelector('button')).toBeNull();
     });
 

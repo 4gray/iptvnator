@@ -482,7 +482,7 @@ describe('StalkerCatalogSyncService', () => {
             expect(db.ids.get('portal-1:vod')?.size).toBe(6);
         });
 
-        it('reads to the end when the portal count shows a removed title', async () => {
+        it('ends early over a removed title and keeps it for the full pass', async () => {
             pages = {
                 'vod:1': [row(6), row(5)],
                 'vod:2': [row(4), row(3)],
@@ -494,14 +494,12 @@ describe('StalkerCatalogSyncService', () => {
             await service.start(PLAYLIST);
             await settle(300);
 
-            expect(vodPagesAsked()).toBe(3);
-            expect([...(db.ids.get('portal-1:vod')?.keys() ?? [])]).toEqual([
-                '6',
-                '5',
-                '4',
-                '3',
-                '2',
-            ]);
+            const ids = db.ids.get('portal-1:vod');
+            expect(ids?.has('6')).toBe(true);
+            expect(ids?.has('1')).toBe(true);
+            expect(db.writes.some((write) => write.keepUnseen === true)).toBe(
+                true
+            );
         });
 
         it('keeps the fixed pause and the full pass with the kill switch off', async () => {

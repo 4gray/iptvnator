@@ -116,7 +116,10 @@ for (const { failCleanup, legacy, failCompletion } of [
         if (!target)
             throw new Error('Fixture needs a movie beyond the first batch');
         const recorder = await recordCatalogRequests();
-        let app = await launchElectronApp(dataDir);
+        // The fault below aborts the write that follows a commit of 5,000 rows.
+        let app = await launchElectronApp(dataDir, {
+            env: { IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION: '5000' },
+        });
         let page = app.mainWindow;
         const title = 'Interrupted selective write';
         try {
