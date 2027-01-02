@@ -153,6 +153,16 @@ app-html-video-player {
 }
 
 .web-player-android-actions--hidden {
-    visibility: hidden;
+    opacity: 0;
     pointer-events: none;
+
+    button {
+        pointer-events: none;
+    }
+
+    // A remote's focus rests on the button while the controls auto-hide, and
+    // `visibility: hidden` would drop it: the next press would leave the player.
+    &:not(:focus-within) {
+        visibility: hidden;
+    }
 }

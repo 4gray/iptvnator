@@ -28,6 +28,7 @@ export class AndroidPlayerMenuComponent {
     readonly actions = inject(ANDROID_PLAYBACK_ACTIONS);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private focusOrigin: FocusOrigin = null;
+
     onFocusChange(origin: FocusOrigin): void {
         this.focusOrigin = origin;
         const focusPins = origin === 'keyboard' || origin === 'program';
@@ -46,8 +47,14 @@ export class AndroidPlayerMenuComponent {
     // A remote press on the menu button reveals the controls and re-arms the
     // idle hide, matching the control bar. It must not pin, and it clears any
     // stale `engaged` latched from an early hover-capable reading of matchMedia.
-    onKeyDown(): void {
+    // While the controls are hidden the press only brings them back: it must not
+    // also open the menu behind the invisible button.
+    onKeyDown(event: KeyboardEvent): void {
         if (!this.noHover) return;
+        if (!this.actions.controlsVisible()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
         this.actions.engaged.set(false);
         this.actions.revealPulse.update((n) => n + 1);
     }
@@ -82,8 +89,9 @@ export class AndroidPlayerMenuComponent {
                 host.closest('app-web-player-view')
                     ?.querySelector('video')
                     ?.focus({ preventScroll: true });
-                host.querySelector<HTMLButtonElement>('[data-tv-player-menu]')
-                    ?.blur();
+                host.querySelector<HTMLButtonElement>(
+                    '[data-tv-player-menu]'
+                )?.blur();
             }
         });
     }

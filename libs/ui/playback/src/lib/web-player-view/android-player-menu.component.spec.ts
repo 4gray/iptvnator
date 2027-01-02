@@ -73,7 +73,6 @@ describe('Android player menu pointer dismissal', () => {
     );
 });
 
-
 describe('Android player menu on a no-hover remote', () => {
     let fixture: ComponentFixture<AndroidPlayerMenuComponent>;
     let actions: AndroidPlaybackActions;
@@ -132,8 +131,31 @@ describe('Android player menu on a no-hover remote', () => {
     it('a remote key press reveals, re-arms and clears a stale engaged latch', () => {
         actions.engaged.set(true);
         const before = actions.revealPulse();
-        fixture.componentInstance.onKeyDown();
+        const event = pressEnter();
+        expect(event.defaultPrevented).toBe(false);
         expect(actions.engaged()).toBe(false);
         expect(actions.revealPulse()).toBe(before + 1);
     });
+
+    it('a key on hidden controls only reveals and never opens the menu', () => {
+        actions.controlsVisible.set(false);
+        const before = actions.revealPulse();
+        const event = pressEnter();
+        expect(event.defaultPrevented).toBe(true);
+        expect(actions.revealPulse()).toBe(before + 1);
+    });
+
+    function pressEnter(): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        (
+            fixture.nativeElement.querySelector(
+                '[data-tv-player-menu]'
+            ) as HTMLButtonElement
+        ).dispatchEvent(event);
+        return event;
+    }
 });
