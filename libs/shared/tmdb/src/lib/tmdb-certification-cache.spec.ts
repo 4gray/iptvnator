@@ -11,6 +11,8 @@ const runtime = {
     language: () => 'en-US',
     appLanguage: () => 'en',
 };
+// A row cached with the title logo request; rows without it are upgraded.
+const images = { logos: [] };
 const legacy = {
     id: 1,
     title: 'Northstar Harbor',
@@ -52,8 +54,8 @@ it('adds movie and TV certifications to the existing details calls', async () =>
     await api.getMovieDetails(1, 'de-DE', 'key');
     await api.getTvDetails(1, 'de-DE', 'key');
     expect(append).toEqual([
-        'credits,videos,recommendations,release_dates',
-        'credits,aggregate_credits,videos,recommendations,content_ratings',
+        'credits,videos,recommendations,release_dates,images',
+        'credits,aggregate_credits,videos,recommendations,content_ratings,images',
     ]);
 });
 
@@ -63,10 +65,9 @@ it('upgrades a fresh legacy entry once under its existing key', async () => {
     const updated: TmdbMovieDetails = {
         ...legacy,
         release_dates: { results: [] },
+        images,
     };
-    const request = vi
-        .spyOn(api, 'getMovieDetails')
-        .mockResolvedValue(updated);
+    const request = vi.spyOn(api, 'getMovieDetails').mockResolvedValue(updated);
     expect(await open()).toEqual(updated);
     expect(await open()).toEqual(updated);
     expect(request).toHaveBeenCalledTimes(1);
@@ -82,7 +83,7 @@ it.each([{ results: [] }, { status_code: 34 }])(
     'reuses an attempted classification response %o',
     async (release_dates) => {
         const { seed, api, open } = setup();
-        const current = { ...legacy, release_dates };
+        const current = { ...legacy, release_dates, images };
         await seed(current);
         const request = vi.spyOn(api, 'getMovieDetails');
         expect(await open()).toEqual(current);
@@ -122,7 +123,7 @@ it('waits five minutes before retrying a failed legacy classification upgrade', 
     );
 
     now.mockReturnValue(startedAt + 5 * 60 * 1000);
-    const updated = { ...legacy, release_dates: { results: [] } };
+    const updated = { ...legacy, release_dates: { results: [] }, images };
     request.mockResolvedValue(updated);
     expect(await open()).toEqual(updated);
     expect(request).toHaveBeenCalledTimes(2);
@@ -170,6 +171,7 @@ it('upgrades TV payloads using content_ratings rather than release_dates', async
     const current: TmdbTvDetails = {
         ...old,
         content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA' }] },
+        images,
     };
     const request = vi.spyOn(api, 'getTvDetails').mockResolvedValue(current);
     expect(await client.enrichTv({ tmdbId: 1, title: old.name })).toEqual(
@@ -178,5 +180,19 @@ it('upgrades TV payloads using content_ratings rather than release_dates', async
     expect(await client.enrichTv({ tmdbId: 1, title: old.name })).toEqual(
         current
     );
+    expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('upgrades a row cached before the title logo was requested', async () => {
+    const { seed, api, open } = setup();
+    await seed({ ...legacy, release_dates: { results: [] } });
+    const updated: TmdbMovieDetails = {
+        ...legacy,
+        release_dates: { results: [] },
+        images: { logos: [{ file_path: '/mark.png', iso_639_1: 'en' }] },
+    };
+    const request = vi.spyOn(api, 'getMovieDetails').mockResolvedValue(updated);
+    expect(await open()).toEqual(updated);
+    expect(await open()).toEqual(updated);
     expect(request).toHaveBeenCalledTimes(1);
 });

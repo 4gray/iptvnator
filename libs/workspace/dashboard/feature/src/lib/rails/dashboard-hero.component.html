@@ -14,6 +14,9 @@
         (focusin)="onFocusIn()"
         (focusout)="onFocusOut($event)"
         (keydown)="onHeroKeydown($event)"
+        (touchstart)="onTouchStart($event)"
+        (touchend)="onTouchEnd($event)"
+        (touchcancel)="onTouchStart($event)"
     >
         <!-- Every slide's backdrop stays mounted so switching crossfades
              and the next image is already decoded. -->

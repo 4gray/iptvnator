@@ -1,5 +1,8 @@
 import {
+    carryM3uFavorites,
+    carryM3uHistory,
     dbConfig,
+    m3uAddressCarrier,
     PlaylistUpdateState,
     refreshM3uChannelVisibility,
     type Playlist,
@@ -24,6 +27,20 @@ function carryChannelVisibility(current: Playlist, updated: Playlist) {
               Date.now()
           )
         : channelVisibility;
+}
+
+/** Favorites and history follow a channel whose address the provider changed. */
+function carryChannelActivity(current: Playlist, updated: Playlist) {
+    const { favorites, recentlyViewed } = current;
+    const after = updated.playlist?.items;
+    if (!after?.length) return { favorites, recentlyViewed };
+    // History entries carry their own title and group, so they can move
+    // even when the saved channel list is empty.
+    const carry = m3uAddressCarrier(current.playlist?.items ?? [], after);
+    return {
+        favorites: carryM3uFavorites(favorites, carry),
+        recentlyViewed: carryM3uHistory(recentlyViewed, carry),
+    };
 }
 
 /** Refresh owns parsed content; the current row owns connection and device activity. */
@@ -70,8 +87,7 @@ export function mergeRefreshedPlaylist(
                       currentPlaylist,
                       updatedPlaylist
                   ),
-                  favorites: currentPlaylist.favorites,
-                  recentlyViewed: currentPlaylist.recentlyViewed,
+                  ...carryChannelActivity(currentPlaylist, updatedPlaylist),
                   position: currentPlaylist.position,
               }
             : {}),

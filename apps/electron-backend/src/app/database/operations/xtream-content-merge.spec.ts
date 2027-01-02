@@ -26,7 +26,7 @@ type Write =
     | { kind: 'delete'; ids: unknown[] }
     | { kind: 'update'; id: unknown; columns: Record<string, unknown> }
     | { kind: 'positions'; pairs: [number, number][] }
-    | { kind: 'genres'; pairs: [number, string | null][] }
+    | { kind: 'details'; pairs: [number, string | null, string | null][] }
     | { kind: 'insert'; xtreamIds: number[] };
 
 function value(
@@ -114,7 +114,7 @@ function createDb(rows: StoredContentRow[]) {
         run: (statement: SQL) => {
             const { sql } = new SQLiteSyncDialect().sqlToQuery(statement);
             commit.push({
-                kind: sql.includes('SET genre') ? 'genres' : 'positions',
+                kind: sql.includes('SET genre') ? 'details' : 'positions',
                 pairs: JSON.parse(String(params(statement)[0])),
             });
         },
@@ -274,24 +274,27 @@ describe('writeXtreamContent', () => {
         ]);
     });
 
-    it('fills the genre of rows saved before it was stored in one statement', async () => {
+    it('fills the genre and raw category ID of rows saved without them in one statement', async () => {
         const { commits, db } = createDb([stored(10, 1), stored(11, 2)]);
 
         await writeXtreamContent(
             db,
             'playlist-1',
             'movie',
-            [value(1, { genre: 'Drama' }), value(2, { genre: 'Comedy' })],
+            [
+                value(1, { genre: 'Drama', rawCategoryId: '007' }),
+                value(2, { genre: 'Comedy' }),
+            ],
             true
         );
 
         expect(commits).toEqual([
             [
                 {
-                    kind: 'genres',
+                    kind: 'details',
                     pairs: [
-                        [10, 'Drama'],
-                        [11, 'Comedy'],
+                        [10, 'Drama', '007'],
+                        [11, 'Comedy', null],
                     ],
                 },
             ],

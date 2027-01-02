@@ -21,52 +21,6 @@
     gap: 0.25rem 0.5rem;
 }
 
-// Subheader row for global search filters and options.
-.global-search-subheader {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--app-space-2-5);
-
-    .global-search-controls {
-        display: flex;
-        align-items: center;
-        gap: var(--app-space-5);
-        flex-wrap: wrap;
-    }
-
-    .global-search-filters,
-    .global-search-options {
-        display: flex;
-        align-items: center;
-        gap: var(--app-space-3);
-        flex-wrap: wrap;
-    }
-
-    .global-search-options {
-        padding-inline-start: var(--app-space-5);
-        border-inline-start: 1px solid var(--mat-sys-outline-variant);
-    }
-
-    ::ng-deep mat-checkbox {
-        flex-shrink: 0;
-    }
-}
-
-@media (max-width: 900px) {
-    .global-search-subheader {
-        .global-search-controls {
-            gap: var(--app-space-2-5);
-        }
-
-        .global-search-options {
-            width: 100%;
-            padding-inline-start: 0;
-            border-inline-start: 0;
-        }
-    }
-}
-
 // Playlist grouping styles for global search
 .playlist-group {
     margin-bottom: 2rem;

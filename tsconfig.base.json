@@ -476,6 +476,15 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/data-access/native-personal-outbox": [
+                "libs/tv/data-access/src/native-personal-outbox.ts"
+            ],
+            "@iptvnator/tv/data-access/native-activity-outbox": [
+                "libs/tv/data-access/src/native-activity-outbox.ts"
+            ],
+            "@iptvnator/tv/data-access/native-history-outbox": [
+                "libs/tv/data-access/src/native-history-outbox.ts"
+            ],
             "@iptvnator/tv/data-access/native-media-tracks": [
                 "libs/tv/data-access/src/native-media-tracks.ts"
             ],
@@ -490,6 +499,9 @@
             ],
             "@iptvnator/tv/feature/episode-card": [
                 "libs/tv/feature/src/episode-card.tsx"
+            ],
+            "@iptvnator/tv/feature/shared-favorite-sync-runner": [
+                "libs/tv/feature/src/shared-favorite-sync-runner.ts"
             ],
             "@iptvnator/tv/feature/use-provider": [
                 "libs/tv/feature/src/use-provider.ts"

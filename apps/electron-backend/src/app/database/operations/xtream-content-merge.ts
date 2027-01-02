@@ -32,7 +32,8 @@ type MergeStep = (tx: MergeTransaction) => void;
  * index, like a row of an import, so a commit holds as many of them as a
  * commit of an import does. A position is a single integer on a row no index
  * covers (0.3 s per 100,000 rows), so a commit may move forty times as many;
- * a genre is a single text on such a row and is written the same way.
+ * a genre and a raw category ID are short texts on such a row and are written
+ * the same way.
  */
 const MERGE_ROWS = CONTENT_ROWS_PER_TRANSACTION;
 const MERGE_POSITIONS = 40 * CONTENT_ROWS_PER_TRANSACTION;
@@ -114,14 +115,14 @@ function fitsOneCommit(plan: ContentMergePlan): boolean {
         plan.deletes.length + plan.updates.length + plan.inserts.length;
     return (
         rows <= MERGE_ROWS &&
-        plan.positions.length + plan.genres.length <= MERGE_POSITIONS
+        plan.positions.length + plan.details.length <= MERGE_POSITIONS
     );
 }
 
 /**
  * The plan as commits of a bounded size, in an order that never has two rows
  * with the same provider ID: removals, then changes, then positions and
- * genres, then additions.
+ * details, then additions.
  */
 function mergeSteps(plan: ContentMergePlan): MergeStep[] {
     return [
@@ -159,16 +160,17 @@ function mergeSteps(plan: ContentMergePlan): MergeStep[] {
                 }
             }
         ),
-        ...chunkValues(plan.genres, MERGE_POSITIONS).map<MergeStep>(
-            (genres) => (tx) => {
-                for (const pairs of chunkValues(
-                    genres,
+        ...chunkValues(plan.details, MERGE_POSITIONS).map<MergeStep>(
+            (details) => (tx) => {
+                for (const rows of chunkValues(
+                    details,
                     POSITIONS_PER_STATEMENT
                 )) {
                     tx.run(sql`UPDATE content
-                        SET genre = pair.value ->> 1
-                        FROM json_each(${JSON.stringify(pairs)}) AS pair
-                        WHERE content.id = pair.value ->> 0`);
+                        SET genre = detail.value ->> 1,
+                            raw_category_id = detail.value ->> 2
+                        FROM json_each(${JSON.stringify(rows)}) AS detail
+                        WHERE content.id = detail.value ->> 0`);
                 }
             }
         ),

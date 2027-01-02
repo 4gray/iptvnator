@@ -978,6 +978,16 @@ EPG inputs, so a late response cannot PATCH an old NAS definition or republish
 obsolete channels. The canonical refresh merge loads lazily from
 `libs/services/src/lib/playlist-refresh-merge.ts`.
 
+Favorites and history name a channel by its address. When a refresh no longer
+lists a saved address, the merge moves the entry to the channel's new address
+(`m3uAddressCarrier`): the channel that had the old address is looked up by
+name and group, then by guide id, and the entry moves only when exactly one
+refreshed address answers. A history entry without a saved channel uses its
+own title, group and guide id. An entry with no such match keeps its address
+and matches again if the provider restores it. The favorite reference used by
+sync and by favorite folders is a hash of the address and is not rewritten, so
+a moved favorite has no folder and counts as a new one for sync.
+
 Two paths re-download an M3U playlist from its original source:
 
 - **Explicit refresh** — `PLAYLIST_REFRESH` runs in `playlist-refresh.worker.ts`, reports

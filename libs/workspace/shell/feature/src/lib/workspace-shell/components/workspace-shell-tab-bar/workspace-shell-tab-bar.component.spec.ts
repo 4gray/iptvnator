@@ -118,7 +118,7 @@ describe('WorkspaceShellTabBarComponent', () => {
             'movieHome',
             'playlist_playSources',
             'movieWORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
-            'movieRecent',
+            'moviePORTALS.SIDEBAR.RECENT',
         ]);
         expect(tabs().map((tab) => tab.getAttribute('aria-current'))).toEqual([
             null,

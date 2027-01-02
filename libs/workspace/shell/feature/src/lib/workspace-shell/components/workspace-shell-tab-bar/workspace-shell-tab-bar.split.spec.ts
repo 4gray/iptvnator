@@ -29,6 +29,17 @@ describe('splitTabBarLinks', () => {
         expect(more).toEqual([]);
     });
 
+    it('keeps global search out of the tab row: the header field opens it', () => {
+        const search = link('/workspace/search');
+        const { tabs, more } = splitTabBarLinks(
+            [home, sources, search, favorites, recent],
+            [],
+            []
+        );
+        expect(paths(tabs)).toEqual(paths(workspace));
+        expect(paths(more)).toEqual(['/workspace/search']);
+    });
+
     it('shows Home and the source sections, with radio giving way first', () => {
         const stalker = [
             link('vod', 'vod'),

@@ -1,7 +1,7 @@
 import { findLibraryUploadMatch } from './library-upload-match';
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
-import { LibraryError, libraryErrorForStatus } from './library-error';
+import { LibraryError, libraryResponseError } from './library-error';
 import { readLibrarySources } from './library-read-sources';
 import {
     HISTORY_SYNC_CAPABILITY,
@@ -111,7 +111,7 @@ export class ServerLibrary {
             );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
-                throw libraryErrorForStatus(response.status);
+                throw await libraryResponseError(path, response);
             }
             init.readEtag?.(response.headers.get('etag'));
             return await response.json();

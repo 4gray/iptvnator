@@ -45,6 +45,11 @@ export class ContentHeroComponent {
     readonly posterUrl = input<string>();
     readonly backdropUrl = input<string>();
     /**
+     * TMDB title logo (wordmark). Shown above the text title, which always
+     * stays: the logo may be lettered in another language than the title.
+     */
+    readonly logoUrl = input<string>();
+    /**
      * Stable identity of the shown title (provider + id). The layout is
      * decided once per identity; enrichment may replace the title itself.
      */
@@ -57,6 +62,12 @@ export class ContentHeroComponent {
     readonly errorMessage = input<string>();
 
     readonly posterError = signal(false);
+    private readonly failedLogoUrl = signal<string | undefined>(undefined);
+    /** The logo to draw, unless it failed to load. */
+    readonly shownLogoUrl = computed(() => {
+        const logo = this.logoUrl();
+        return logo && logo !== this.failedLogoUrl() ? logo : undefined;
+    });
     private readonly failedBackdropUrl = signal<string | undefined>(undefined);
     readonly backdropSourceUrl = computed(
         () => this.backdropUrl() || this.posterUrl()
@@ -126,6 +137,10 @@ export class ContentHeroComponent {
         });
 
         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
+    }
+
+    onLogoError(): void {
+        this.failedLogoUrl.set(this.logoUrl());
     }
 
     onPosterError(): void {

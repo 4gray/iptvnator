@@ -13,47 +13,18 @@ import {
     activityWriteEnabled,
     historyWriteEnabled,
 } from '@iptvnator/tv/data-access';
-import { initialData, type UserData } from '@iptvnator/tv/util';
+
 import { fakeIndexedDb } from './fake-idb';
+import { a, aId, b, bId, server, signal } from './profile-runtime-fixture';
+
 import {
-    a,
-    aId,
-    b,
-    bId,
-    media,
-    server,
-    signal,
-} from './profile-runtime-fixture';
-import { source } from './favorites-fixture';
-
-const library = {
-    url: 'http://library.example/api',
-    instanceId: 'inst-1',
-    token: 'paired-device-owner-a',
-    lastSync: 0,
-    originals: {},
-};
-const local = (): UserData => ({
-    ...initialData(),
     library,
-    sources: [source],
-    favorites: [media('Local favorite')],
-});
-function requiredLibrary(data: UserData) {
-    assert.ok(data.library);
-    return data.library;
-}
-const synced = () => ({
-    ...local(),
-    library: chooseProfileSync(library, 'all', true),
-});
-const capabilities = [
-    'profiles-v1',
-    'favorites-v1',
-    'activity-v1',
-    'history-v1',
-];
-
+    local,
+    requiredLibrary,
+    synced,
+    capabilities,
+    setup,
+} from './server-profile-sync-fixture';
 function readOnly(scope: string) {
     return {
         url: library.url,
@@ -61,21 +32,6 @@ function readOnly(scope: string) {
         scope,
         generation: 'synthetic-read-only',
     };
-}
-
-async function setup(
-    t: Parameters<typeof fakeIndexedDb>[0],
-    data: UserData,
-    serverClient = true
-) {
-    fakeIndexedDb(t);
-    const storage = new UserDataStorage();
-    await storage.write(data);
-    const repo = new UserDataRepository(storage, () => undefined, serverClient);
-    await repo.load();
-    if (serverClient && data.library)
-        await repo.confirmDefaultSync(data.library, signal(), true);
-    return { storage, repo };
 }
 
 test('a first device grant preserves legacy read-only preferences on Default and a named profile', async (t) => {

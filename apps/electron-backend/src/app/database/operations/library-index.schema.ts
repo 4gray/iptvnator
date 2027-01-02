@@ -20,7 +20,7 @@ import type BetterSqlite3 from 'better-sqlite3';
  * `ix_library_new` covers every column a filter reads, so a filter that
  * matches little is answered from the index alone and never from the rows.
  */
-export const LIBRARY_INDEX_VERSION = 4;
+export const LIBRARY_INDEX_VERSION = 5;
 const VERSION_KEY = 'library-index:version';
 
 const BULK_KEY = 'library-index:bulk';

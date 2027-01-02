@@ -4,14 +4,17 @@ import { XtreamSerieInfo } from '@iptvnator/shared/interfaces';
 import { TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
 
 describe('trimDetailsForCache', () => {
-    it('passes a movie payload through untouched', () => {
+    it('keeps a movie payload whole and records that images were asked for', () => {
         const movie: TmdbMovieDetails = {
             id: 603,
             title: 'The Matrix',
             credits: { cast: [{ name: 'Keanu Reeves' }] },
         };
 
-        expect(trimDetailsForCache(movie)).toBe(movie);
+        expect(trimDetailsForCache(movie)).toEqual({
+            ...movie,
+            images: { logos: [] },
+        });
     });
 
     it('keeps every aggregate cast member', () => {

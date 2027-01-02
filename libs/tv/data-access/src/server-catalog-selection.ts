@@ -1,7 +1,11 @@
 import type { XtreamCataloguePage } from '@iptvnator/shared/interfaces';
 import { text, type CategoryProjection } from '@iptvnator/tv/util';
 import { ProviderUnavailableError } from './gateway';
-import { LibraryError } from './library-error';
+import {
+    LibraryError,
+    LibraryTransportError,
+    isTransientLibraryError,
+} from './library-error';
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
 export const unavailable = () =>
     new ProviderUnavailableError(
@@ -53,6 +57,11 @@ export function catalogueFailure(
 ) {
     if (signal.aborted || error instanceof ProviderUnavailableError)
         return error;
+    if (isTransientLibraryError(error))
+        return new LibraryTransportError(
+            unavailable().message,
+            error instanceof LibraryError ? error.status : undefined
+        );
     if (selection && error instanceof LibraryError && error.status === 412) {
         selection.onConflict?.();
         return new ProviderUnavailableError(

@@ -49,7 +49,7 @@ test('@mobile @pwa @xtream touch phones navigate from a bottom tab bar', async (
         'Dashboard',
         'Sources',
         'Favorites',
-        'Recently viewed',
+        'Recent',
         'More',
     ]);
     await expect(

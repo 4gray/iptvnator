@@ -244,10 +244,17 @@ test('native prefetch admits only paired bounded unprotected-profile revision sh
     ])assert.throws(()=>decodeOperation(bad));
 });
 
-test('native prefetch needs both capabilities and exact identity before sending scope',async()=>{
+test('native prefetch needs all personal capabilities and exact identity before sending scope',async()=>{
     const lane=libraryLaneFixture();
     const preview={path:'/v1/activity/sources/source/resume-prefetch?profileId=default&profilesRevision=2&scope=shared&limit=12',ifMatch:'"source-generation"'};
-    const cap=['activity-resume-prefetch-v1','profiles-v1'];
+    const cap=['activity-resume-prefetch-v1','profiles-v1','favorites-v1','activity-v1','history-v1'];
+    for (const missing of cap) {
+        const partial=libraryLaneFixture();
+        const request=partial.start(preview);
+        partial.reply(partial.calls[0],'fixture',cap.filter(value=>value!==missing));
+        assert.equal((await request.result).returnValue,false);
+        assert.equal(partial.calls.length,1);
+    }
     const older=lane.start(preview);
     lane.reply(lane.calls[0],'fixture',['profiles-v1']);
     assert.equal((await older.result).returnValue,false);

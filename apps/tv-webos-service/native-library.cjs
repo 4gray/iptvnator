@@ -349,7 +349,10 @@ function registerNativeLibrary(service, appId, transport, lookup) {
                 return answer(new Error('Server profiles are no longer available.'));
             if(op.categoryCapability&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf(op.categoryCapability)<0))
                 return answer(new Error('Server category selection is no longer available.'));
-            if(op.resumePrefetch&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('activity-resume-prefetch-v1')<0||identity.capabilities.indexOf('profiles-v1')<0))
+            if(op.resumePrefetch&&(!Array.isArray(identity.capabilities)||
+                !['activity-resume-prefetch-v1','profiles-v1','favorites-v1','activity-v1','history-v1'].every(function(capability){
+                    return identity.capabilities.indexOf(capability)>=0;
+                })))
                 return answer(new Error('Server activity resume prefetch unavailable.'));
             if(op.resumePreview&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('activity-resume-preview-v1')<0))
                 return answer(new Error('Server activity resume preview unavailable.'));

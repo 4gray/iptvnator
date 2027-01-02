@@ -70,6 +70,8 @@ export interface NormalizedVodMeta {
     posterUrl?: string;
     /** Backdrop image URL (Xtream only) */
     backdropUrl?: string;
+    /** TMDB title logo (wordmark) URL */
+    logoUrl?: string;
     /** Release year (4 digits) */
     year?: string;
     /** Genre(s) */

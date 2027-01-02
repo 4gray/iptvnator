@@ -22,7 +22,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     PlaybackPositionData,
-    PlayerContentInfo,
     ResolvedPortalPlayback,
     VideoPlayer,
     type VodSourceDescriptor,
@@ -51,7 +50,10 @@ import type {
     SeriesEpisodeMetadata,
     SeriesPlaybackNavigation,
 } from './series-playback-navigation';
-import { VodSourcesChipComponent } from '@iptvnator/ui/components';
+import {
+    revealVodSourceList,
+    VodSourcesChipComponent,
+} from '@iptvnator/ui/components';
 import {
     ambientImageStyle as toAmbientImageStyle,
     observeStageSize,
@@ -221,9 +223,7 @@ export class PortalInlinePlayerComponent {
     readonly overlayChrome = computed<boolean>(
         () => this.isWebPlayerEngine() && this.sharedControlsEnabled()
     );
-    readonly contentInfo = computed<PlayerContentInfo | undefined>(
-        () => this.playback()?.contentInfo
-    );
+    readonly contentInfo = computed(() => this.playback()?.contentInfo);
     readonly hasPlayback = computed(() => !!this.playback()?.streamUrl);
     readonly episodeMetadataText = computed(() => {
         const metadata = this.episodeMetadata();
@@ -324,6 +324,7 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
     /** Every source incl. the playing one — powers the in-player picker. */
     readonly allSources = input<VodSourceDescriptor[]>([]);
+    protected readonly revealSourceList = revealVodSourceList;
     /** Formatted resume timecode shown in the picker header. */
     readonly sourcesResumeLabel = input<string | null>(null);
     /** How the sources were matched — the picker states it, so it must be true. */

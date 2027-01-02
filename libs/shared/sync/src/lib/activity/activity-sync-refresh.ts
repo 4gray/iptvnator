@@ -1,6 +1,7 @@
 import {
     activityAddressKey,
     type ActivityListResponse,
+    type ActivityAddress,
     type ActivityLocalRecord,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
@@ -19,11 +20,53 @@ function keepsLocalActivity(
     );
 }
 
+function receiveActivityRecord(
+    client: ActivitySyncClient,
+    address: ActivityAddress,
+    change: (record: ActivityLocalRecord | null) => ActivityLocalRecord
+) {
+    return (client.store.receive ?? client.store.mutate).call(
+        client.store,
+        address,
+        change
+    );
+}
+function observeVerifiedActivity(
+    client: ActivitySyncClient,
+    entry: ActivityListResponse['entries'][number]
+) {
+    client.store.observeReceive?.(entry.address, {
+        state: entry.state,
+        position: projectActivity(
+            entry.address,
+            entry.state,
+            client.alias(entry.address)
+        ),
+        pending: [],
+    });
+}
+
+async function beginActivityRefresh(
+    client: ActivitySyncClient,
+    sourceId: string
+) {
+    await client.store.beginReceive?.(sourceId);
+}
+
+async function completeActivityRefresh(
+    client: ActivitySyncClient,
+    sourceId: string
+) {
+    await client.store.finishReceive?.(sourceId);
+    client.completeRefreshes.add(sourceId);
+}
+
 /** Pulls the server's listing; only entries the server is ahead on touch the store. */
 export async function refreshActivity(
     this: ActivitySyncClient,
     sourceId: string
 ): Promise<void> {
+    this.completeRefreshes.delete(sourceId);
     if (!this.options.consent()) return;
     let applied = false;
     let announced = false;
@@ -41,6 +84,7 @@ export async function refreshActivity(
                 entry.record,
             ])
         );
+        await beginActivityRefresh(this, sourceId);
         let cursor: string | undefined;
         const seen = new Set<string>();
         do {
@@ -61,6 +105,7 @@ export async function refreshActivity(
                         context.sourceIncarnation
                 )
                     throw new Error('Activity scope mismatch');
+                observeVerifiedActivity(this, entry);
                 if (
                     keepsLocalActivity(
                         local.get(activityAddressKey(entry.address)),
@@ -69,7 +114,7 @@ export async function refreshActivity(
                 )
                     continue;
                 let replaced = false;
-                await this.store.mutate(entry.address, (current) => {
+                await receiveActivityRecord(this, entry.address, (current) => {
                     replaced = false;
                     if (
                         current &&
@@ -94,6 +139,7 @@ export async function refreshActivity(
                 throw new Error('Activity cursor repeated');
             if (cursor) seen.add(cursor);
         } while (cursor);
+        await completeActivityRefresh(this, sourceId);
         announced = true;
         if (applied) this.options.changed();
         await this.flush();

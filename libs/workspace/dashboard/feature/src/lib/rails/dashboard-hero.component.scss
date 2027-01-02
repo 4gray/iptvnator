@@ -20,6 +20,9 @@
 }
 
 .hero {
+    // Vertical scrolling and pinch zoom stay the browser's; horizontal
+    // swipes switch slides.
+    touch-action: pan-y pinch-zoom;
     // Offset of the rails' content edge from the content-area edge: the page
     // gutter plus whatever the centred max-width leaves on either side.
     // `100cqw` is the rails page host (the `dashboard` size container).

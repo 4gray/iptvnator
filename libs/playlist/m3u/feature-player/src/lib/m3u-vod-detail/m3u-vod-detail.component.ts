@@ -14,7 +14,11 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
-import { tmdbBackdropUrl, tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
+import {
+    tmdbBackdropUrl,
+    tmdbLogoUrl,
+    tmdbPosterUrl,
+} from '@iptvnator/shared/tmdb-runtime';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     Channel,
@@ -146,6 +150,10 @@ export class M3uVodDetailComponent {
     readonly backdropUrl = computed(
         () => tmdbBackdropUrl(this.tmdb()?.backdrop_path) ?? undefined
     );
+    readonly logoUrl = computed(() => {
+        const details = this.tmdb();
+        return (details && tmdbLogoUrl(details)) ?? undefined;
+    });
     readonly year = computed(() => {
         const releaseDate = this.tmdb()?.release_date ?? '';
         return /^\d{4}/.test(releaseDate) ? releaseDate.slice(0, 4) : '';
@@ -190,12 +198,10 @@ export class M3uVodDetailComponent {
     );
 
     scrollToCast(): void {
-        document
-            .getElementById('detail-cast-crew')
-            ?.scrollIntoView({
-                behavior: smoothScrollBehavior(),
-                block: 'start',
-            });
+        document.getElementById('detail-cast-crew')?.scrollIntoView({
+            behavior: smoothScrollBehavior(),
+            block: 'start',
+        });
     }
 
     /**

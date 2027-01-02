@@ -6,12 +6,16 @@ import {
 } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityReadConsent } from '@iptvnator/tv/util';
 import { validateActivityState } from './server-activity';
+import { nativeOutbox } from './native-personal-outbox';
+import { NativeActivityOutbox } from './native-activity-outbox';
 
 /** One exact TV library/profile/consent namespace; obsolete consent cannot
  * obstruct a new outbox or be replayed under its generation. */
 export function tvActivityStore(
     consent: ActivityReadConsent
 ): ActivityLocalStore {
+    const outbox = nativeOutbox();
+    if (outbox) return new NativeActivityOutbox(outbox, consent);
     const verify = (address: ActivityAddress) => {
         const parsed = parseActivityAddress(address);
         if (

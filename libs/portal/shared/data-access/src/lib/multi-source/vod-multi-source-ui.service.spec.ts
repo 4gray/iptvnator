@@ -102,6 +102,35 @@ describe('VodMultiSourceUiService', () => {
         expect(service.playbackLive()).toBe(false);
     });
 
+    it('waits for playback on open, on retry and after switching copies', () => {
+        inlinePlayback.set(PLAYBACK);
+        const loading = { currentTime: 0, duration: 0, playing: false };
+        const running = { currentTime: 130, duration: 6000, playing: true };
+        service.handleInlineTimeUpdate(loading);
+        expect(service.playbackLive()).toBe(false);
+        service.handleInlineTimeUpdate({ ...loading, playbackFailed: true });
+        expect(service.playbackLive()).toBe(false);
+
+        service.handleInlineTimeUpdate(running);
+        expect(service.playbackLive()).toBe(true);
+        const paused = { ...running, playing: false };
+        service.handleInlineTimeUpdate(paused);
+        expect(service.playbackLive()).toBe(true);
+        expect(acceptTimeUpdate).toHaveBeenLastCalledWith(paused);
+
+        service.handleInlineTimeUpdate({ ...paused, playbackFailed: true });
+        expect(service.playbackLive()).toBe(false);
+        service.handleInlineTimeUpdate(paused);
+        expect(service.playbackLive()).toBe(false);
+        expect(multiSource.failover).not.toHaveBeenCalled();
+        service.handleInlineTimeUpdate(running);
+        expect(service.playbackLive()).toBe(true);
+
+        service.beginPlayback();
+        service.handleInlineTimeUpdate(loading);
+        expect(service.playbackLive()).toBe(false);
+    });
+
     it('counts an external player from the moment its window is open', () => {
         const session = (status: ExternalPlayerSession['status']) =>
             externalPlayback.set({ status } as ExternalPlayerSession);

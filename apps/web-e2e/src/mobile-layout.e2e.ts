@@ -215,6 +215,24 @@ test.describe('portrait phone 375x812', () => {
         expect(panelBox.width).toBeGreaterThanOrEqual(300);
         expect(panelBox.width).toBeLessThanOrEqual(PHONE.width - 20);
 
+        // The close control takes no row: the panel starts at the drawer's
+        // top, and the control only shows once it has keyboard focus.
+        const drawerBox = await boxOf(
+            page.locator('app-workspace-shell-context-sidebar')
+        );
+        expect(panelBox.y - drawerBox.y).toBeLessThanOrEqual(1);
+        const close = page.locator('[data-test-id="context-drawer-close"]');
+        const closeHeight = () =>
+            close.evaluate((el) => el.getBoundingClientRect().height);
+        expect(await closeHeight()).toBeLessThanOrEqual(1);
+        const closeFocused = () =>
+            close.evaluate((el) => el === document.activeElement);
+        for (let step = 0; step < 30 && !(await closeFocused()); step += 1) {
+            await page.keyboard.press('Tab');
+        }
+        await expect(close).toBeFocused();
+        expect(await closeHeight()).toBe(40);
+
         // No footer Back any more; the list scrolls and ends inside the
         // panel instead of painting past it (#1326).
         await expect(panel.locator('button:has-text("Back")')).toHaveCount(0);
