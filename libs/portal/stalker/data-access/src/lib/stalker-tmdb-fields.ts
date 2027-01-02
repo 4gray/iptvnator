@@ -17,6 +17,7 @@ const TMDB_ENRICHMENT_KEYS: Record<TmdbEnrichmentKey, true> = {
     tmdb_directors: true,
     tmdb_status: true,
     tmdb_backdrop: true,
+    tmdb_logo: true,
     tmdb_trailer: true,
     tmdb_recommendations: true,
     tmdb_genres: true,

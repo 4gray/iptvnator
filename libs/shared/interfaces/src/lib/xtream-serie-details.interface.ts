@@ -55,6 +55,8 @@ export interface XtreamSerieInfo {
     tmdb_directors?: TmdbEnrichedCastMember[];
     /** Series production status (token, never a raw TMDB string) */
     tmdb_status?: TmdbSeriesStatus;
+    /** TMDB title logo (wordmark) URL */
+    tmdb_logo?: string;
     /** Populated by TMDB enrichment; matched against the catalog in views */
     tmdb_recommendations?: TmdbRecommendation[];
     /** Matched TMDB show id — enables lazy season/episode enrichment */

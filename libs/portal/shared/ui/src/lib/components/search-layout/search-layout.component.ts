@@ -55,6 +55,8 @@ export class SearchLayoutComponent {
      * an inline detail above them brings its own.
      */
     readonly backAvailable = input<boolean>(false);
+    /** On a phone the title and the filter menus share one row. */
+    readonly compactHeader = input<boolean>(false);
 
     /** Whether to show results count */
     readonly showResultsCount = input<boolean>(true);

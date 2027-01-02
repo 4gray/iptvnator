@@ -45,12 +45,26 @@ export function assertActivityLocalRecord(
 
 /** Local storage boundary: caller supplies a synchronous, side-effect-free mutation. */
 export interface ActivityLocalStore {
+    readonly requiresVerifiedSnapshot?: boolean;
+    /** Optional evidence collection for bounded durable receipt compaction. */
+    beginReceive?(sourceId: string): Promise<void>;
+    observeReceive?(
+        address: ActivityAddress,
+        record: ActivityLocalRecord
+    ): void;
+    /** Optional bounded cleanup after a fully verified server listing. */
+    finishReceive?(sourceId: string): Promise<void>;
     entries(
         sourceId: string
     ): Promise<{ address: ActivityAddress; record: ActivityLocalRecord }[]>;
     read(address: ActivityAddress): Promise<ActivityLocalRecord | null>;
     /** Recover queued intents after restart; caller filters by current consent before sending. */
     pending(): Promise<ActivityPendingOperation[]>;
+    /** Optional transient mirror of a verified server read; local intents still use mutate. */
+    receive?(
+        address: ActivityAddress,
+        change: (current: ActivityLocalRecord | null) => ActivityLocalRecord
+    ): Promise<ActivityLocalRecord>;
     mutate(
         address: ActivityAddress,
         change: (current: ActivityLocalRecord | null) => ActivityLocalRecord

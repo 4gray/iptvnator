@@ -156,7 +156,8 @@
     bottom: 0;
     left: 0;
     z-index: 1;
-    height: 55%;
+    // Recovery screens can limit the gradient to the dock itself.
+    height: var(--pc-bottom-scrim-height, 55%);
     opacity: 0;
     pointer-events: none;
     background: linear-gradient(

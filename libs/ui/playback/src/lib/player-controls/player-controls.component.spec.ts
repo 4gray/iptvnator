@@ -49,6 +49,7 @@ describe('PlayerControlsComponent', () => {
     const androidMenuOpen = signal(false);
     const androidEngaged = signal(false);
     const androidControlsVisible = signal(true);
+    const androidRevealPulse = signal(0);
 
     const setCapabilities = (
         overrides: Partial<PlayerControlsCapabilities>
@@ -79,6 +80,7 @@ describe('PlayerControlsComponent', () => {
                         visible: signal(true),
                         menuOpen: androidMenuOpen,
                         engaged: androidEngaged,
+                        revealPulse: androidRevealPulse,
                         controlsVisible: androidControlsVisible,
                     },
                 },
@@ -133,6 +135,62 @@ describe('PlayerControlsComponent', () => {
         expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
         expect(androidControlsVisible()).toBe(true);
         expect(query('[data-test-id="android-open-external"]')).toBeNull();
+    });
+
+    it('reveals hidden controls on a menu button pulse and hides them again', () => {
+        vi.useFakeTimers();
+        try {
+            setState({ status: 'playing' });
+            const { visible } = fixture.componentInstance['visibility'];
+            visible.set(false);
+            fixture.detectChanges();
+            expect(visible()).toBe(false);
+
+            androidRevealPulse.update((count) => count + 1);
+            fixture.detectChanges();
+            expect(visible()).toBe(true);
+
+            vi.advanceTimersByTime(3000);
+            expect(visible()).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('lets a remote press the Up next card after the controls hid', () => {
+        vi.stubGlobal('matchMedia', (media: string) => ({
+            matches: media === '(hover: none)',
+        }));
+        try {
+            setCapabilities({ seriesNavigation: true });
+            setState({
+                status: 'playing',
+                canNextEpisode: true,
+                durationSeconds: 1200,
+                positionSeconds: 1180,
+            });
+            fixture.componentRef.setInput('upNext', {
+                label: 'S01E02',
+                title: 'Synthetic episode',
+                thumbnailUrl: null,
+                progressPercent: null,
+            });
+            fixture.componentInstance['visibility'].visible.set(false);
+            fixture.detectChanges();
+            const press = (selector: string) => {
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    cancelable: true,
+                });
+                query(selector)?.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            expect(press('app-player-up-next-card')).toBe(false);
+            fixture.componentInstance['visibility'].visible.set(false);
+            expect(press('.player-controls__bar')).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     describe('capability gating', () => {

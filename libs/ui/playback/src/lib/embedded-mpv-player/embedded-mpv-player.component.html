@@ -48,36 +48,20 @@
                 <p [class.embedded-mpv-player__http-error]="httpError()">
                     {{ statusLabel() }}
                 </p>
-                @if (
-                    !isReconnecting() && sourceSearch?.searchOffer();
-                    as offer
-                ) {
-                    <button
-                        mat-flat-button
-                        class="embedded-mpv-player__retry"
-                        type="button"
-                        data-test-id="playback-find-source"
-                        (click)="sourceSearch?.findWorking()"
-                    >
-                        <mat-icon>travel_explore</mat-icon>
-                        <span>{{
-                            (offer.exhausted
-                                ? 'PORTALS.LIVE_BACKUP.SEARCH_AGAIN'
-                                : 'PORTALS.LIVE_BACKUP.FIND_WORKING'
-                            ) | translate
-                        }}</span>
-                    </button>
-                }
-                <button
-                    mat-flat-button
-                    class="embedded-mpv-player__retry"
-                    type="button"
-                    [disabled]="!retryEnabled()"
-                    (click)="retry()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
-                </button>
+                <app-embedded-mpv-recovery-actions
+                    [retryEnabled]="retryEnabled()"
+                    [showSources]="
+                        isErrored() && !isReconnecting() && !!revealSourceList()
+                    "
+                    [searchOffer]="
+                        isReconnecting()
+                            ? null
+                            : (sourceSearch?.searchOffer() ?? null)
+                    "
+                    (retryRequested)="retry()"
+                    (sourcesRequested)="tryAnotherSource()"
+                    (searchRequested)="sourceSearch?.findWorking()"
+                />
             </div>
         } @else if (isLoading() && !stalled()) {
             <div
@@ -102,16 +86,11 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button
-                    mat-flat-button
-                    class="embedded-mpv-player__retry"
-                    type="button"
-                    [disabled]="!retryEnabled()"
-                    (click)="retry()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
-                </button>
+                <app-embedded-mpv-recovery-actions
+                    [retryEnabled]="retryEnabled()"
+                    [showSources]="false"
+                    (retryRequested)="retry()"
+                />
             </div>
         } @else if (statusLabel()) {
             <div

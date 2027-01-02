@@ -42,19 +42,23 @@ interface SeparatorMatch {
  *   "US | "              → "US |"             (stripping would leave nothing)
  */
 export function stripCountryPrefix(name: string): string {
-    const trimmed = name.trim();
-    if (!trimmed) return trimmed;
+    let trimmed = name.trim();
+    // A leading separator ("|DE| ARD") strips nothing by itself: skip the
+    // whole run at once, then remove the actual tag segment. A loop, since a
+    // provider-controlled name can hold thousands of separators.
+    for (;;) {
+        const match = trimmed && findTagSeparator(trimmed);
+        if (!match) return trimmed;
 
-    const match = findTagSeparator(trimmed);
-    if (!match) return trimmed;
-
-    const prefix = trimmed.slice(0, match.index).trim();
-    const stripped = trimmed.slice(match.index + match.length).trim();
-    if (!stripped) return trimmed;
-
-    // A leading separator ("|DE| ARD") strips nothing by itself — retry on
-    // the remainder so the actual tag segment is removed too.
-    return prefix ? stripped : stripCountryPrefix(stripped);
+        const prefix = trimmed.slice(0, match.index).trim();
+        const stripped = trimmed
+            .slice(match.index + match.length)
+            .replace(prefix ? /^\s+/ : /^[\s|]+/, '');
+        // Nothing but separators: keep the last one, as a name must remain.
+        if (!stripped) return prefix ? trimmed : '|';
+        if (prefix) return stripped;
+        trimmed = stripped;
+    }
 }
 
 /**

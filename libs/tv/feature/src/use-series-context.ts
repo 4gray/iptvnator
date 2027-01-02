@@ -27,7 +27,7 @@ export function useSeriesContext(tv: TvModel) {
         tv.selected,
         tv.data.history,
         tv.data.favorites,
-        tv.data.sharedFavorites,
+        tv.favoritesSync.projectionEntries,
         tv.data.favoritesMode,
         tv.data.positions,
     ]);

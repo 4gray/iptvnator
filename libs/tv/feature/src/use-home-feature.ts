@@ -72,6 +72,7 @@ export function useHomeFeature(
             tv.activitySync.snapshot,
             tv.data.history,
             tv.data.positions,
+            tv.data.favorites,
             tv.data.sources,
             lists,
             revision,

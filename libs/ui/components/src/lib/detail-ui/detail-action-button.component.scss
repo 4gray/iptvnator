@@ -92,6 +92,17 @@
 }
 
 @include bp.width-below(phone) {
+    // In the hero's action row the primary takes the width the icon
+    // actions leave, so Play is the widest target under the thumb.
+    :host(.detail-action--primary) {
+        --detail-action-flex: 1 1 auto;
+    }
+
+    :host-context(.action-buttons) {
+        flex: var(--detail-action-flex, 0 1 auto);
+        min-width: 0;
+    }
+
     .play-btn {
         flex: 1;
         justify-content: center;

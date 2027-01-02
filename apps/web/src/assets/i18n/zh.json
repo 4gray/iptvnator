@@ -2071,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "无法搜索 {{playlist}}。",
             "GLOBAL_SEARCH_MORE_VOD": "查看 {{playlist}} 的更多结果",
             "GLOBAL_SEARCH_MORE_SERIES": "查看 {{playlist}} 的更多剧集",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "搜索其余来源（{{count}}）",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "将先下载其目录。",
+            "ALL_TYPES": "所有类型",
+            "TYPES": "内容类型",
+            "OPTIONS": "搜索选项",
             "GLOBAL_INITIAL_DESCRIPTION": "输入标题或频道名称以搜索您的源。",
             "STALKER_INITIAL_DESCRIPTION": "输入电影或剧集名称以搜索此门户。",
             "LOADING_MORE_RESULTS": "正在加载更多结果…"

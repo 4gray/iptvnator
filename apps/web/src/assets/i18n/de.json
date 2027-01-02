@@ -2071,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Die Suche in {{playlist}} ist fehlgeschlagen.",
             "GLOBAL_SEARCH_MORE_VOD": "Weitere Ergebnisse aus {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Weitere Serien aus {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Übrige Quellen durchsuchen ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Ihre Kataloge werden zuerst geladen.",
+            "ALL_TYPES": "Alle Typen",
+            "TYPES": "Inhaltstypen",
+            "OPTIONS": "Suchoptionen",
             "GLOBAL_INITIAL_DESCRIPTION": "Gib einen Titel oder Sendernamen ein, um deine Quellen zu durchsuchen.",
             "STALKER_INITIAL_DESCRIPTION": "Gib den Titel eines Films oder einer Serie ein, um dieses Portal zu durchsuchen.",
             "LOADING_MORE_RESULTS": "Weitere Ergebnisse werden geladen..."

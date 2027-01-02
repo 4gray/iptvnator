@@ -7,6 +7,7 @@ export {
     tmdbSearchLanguageForTitle,
     tmdbPosterUrl,
     tmdbBackdropUrl,
+    tmdbLogoUrl,
     tmdbStillUrl,
     tmdbSeasonPosterUrl,
 } from '@iptvnator/shared/tmdb';

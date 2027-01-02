@@ -14,10 +14,12 @@ export async function simulateWebOs(page: Page) {
                 this.onservicecallback = undefined;
             }
             call(uri: string, text: string) {
-                const row = JSON.parse(
-                    localStorage.getItem('mock:db8') ?? 'null'
-                );
                 const request = JSON.parse(text);
+                const kind = request.query?.from ?? request.objects?.[0]?._kind;
+                const key = kind?.endsWith('.personal-outbox:1')
+                    ? 'mock:outbox'
+                    : 'mock:db8';
+                const row = JSON.parse(localStorage.getItem(key) ?? 'null');
                 let result: object = { returnValue: false };
                 switch (uri) {
                     case 'luna://com.palm.db/putKind':
@@ -33,7 +35,7 @@ export async function simulateWebOs(page: Page) {
                         const [next] = request.objects;
                         if (next._rev !== (row?._rev ?? 0)) break;
                         localStorage.setItem(
-                            'mock:db8',
+                            key,
                             JSON.stringify({ ...next, _rev: next._rev + 1 })
                         );
                         result = { returnValue: true };

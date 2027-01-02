@@ -16,6 +16,11 @@ import {
     StalkerVodItem,
 } from './vod-details-item.interface';
 
+/** The TMDB title logo merged into a provider's info, when there is one. */
+function tmdbLogo(info?: { tmdb_logo?: string } | null): string | undefined {
+    return info?.tmdb_logo;
+}
+
 /**
  * Normalizes Xtream VOD details into a display-friendly format.
  * Handles the various field name variations in Xtream API responses.
@@ -37,6 +42,7 @@ export function normalizeXtreamVod(item: XtreamVodDetails): NormalizedVodMeta {
         description: firstProviderText(info?.description, info?.plot),
         posterUrl: firstProviderText(info?.movie_image, info?.cover_big),
         backdropUrl: readProviderText(info?.backdrop_path?.[0]),
+        logoUrl: tmdbLogo(info),
         year: extractYear(readProviderText(info?.releasedate)),
         genre: readProviderText(info?.genre),
         duration:
@@ -75,6 +81,7 @@ export function normalizeStalkerVod(
         posterUrl: readProviderText(info?.movie_image),
         // Stalker portals never provide a backdrop; TMDB enrichment can
         backdropUrl: info?.tmdb_backdrop,
+        logoUrl: tmdbLogo(info),
         year: extractYear(readProviderText(info?.releasedate)),
         genre: readProviderText(info?.genre),
         duration: undefined, // Stalker doesn't provide duration

@@ -56,6 +56,12 @@ for (const engine of ['frame-copy', 'native'] as const) {
             await saveSettings(page);
             await goToDashboard(page);
             await addXtreamPortal(page, {
+                name: 'Second catalog',
+                username: 'minimal',
+                password: 'minimal',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await addXtreamPortal(page, {
                 name: 'Movie retry fixture',
                 serverUrl: portal.origin,
                 username: 'minimal',
@@ -104,6 +110,13 @@ for (const engine of ['frame-copy', 'native'] as const) {
             );
             await expect(dot).toHaveAttribute('data-state', 'ok');
             await expect(trigger).toContainText('Playback failed');
+            const otherSource = alert.getByRole('button', {
+                name: 'Try another source',
+            });
+            await expect(otherSource).toBeVisible();
+            const copies = page.locator('#detail-vod-sources');
+            const badge = copies.locator('.copy__badge');
+            await expect(badge).toContainText('Current');
             await page.mouse.move(0, 0);
             await expect(
                 page
@@ -112,6 +125,7 @@ for (const engine of ['frame-copy', 'native'] as const) {
             ).toBeHidden();
             for (const theme of ['light', 'dark'] as const) {
                 await applyTheme(page, theme);
+                await expectTextContrast(otherSource);
                 await expectTextContrast(
                     trigger.locator('[data-playback="failed"]')
                 );
@@ -122,9 +136,24 @@ for (const engine of ['frame-copy', 'native'] as const) {
                 });
             }
             expect(portal.mediaRequests.length).toBeGreaterThan(0);
+            const attempts = portal.mediaRequests.length;
+            // A narrow player wraps the transport controls. Both recovery
+            // actions must remain clickable above them.
+            await page.setViewportSize({ width: 820, height: 740 });
+            await alert.getByRole('button', { name: 'Retry' }).click({
+                trial: true,
+            });
+            await otherSource.click();
+            await expect(copies).toBeFocused();
+            await expect(copies).toBeInViewport();
+            await expect(copies).toContainText('Second catalog');
+            await expect(page.locator('app-vod-sources-menu')).toHaveCount(0);
+            await expect(alert).toContainText('HTTP 404');
+            expect(portal.mediaRequests).toHaveLength(attempts);
 
             // The same URL now serves the fixture clip. Loading alone must
             // not satisfy the retry check.
+            await page.setViewportSize({ width: 1280, height: 720 });
             available = true;
             await alert.getByRole('button', { name: 'Retry' }).click();
             await expect
@@ -142,6 +171,7 @@ for (const engine of ['frame-copy', 'native'] as const) {
                 .toBe(true);
             await expect(alert).toBeHidden();
             await expect(trigger).toContainText('Playback started');
+            await expect(badge).toContainText('Playing');
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: test.info().outputPath('playback-started.png'),

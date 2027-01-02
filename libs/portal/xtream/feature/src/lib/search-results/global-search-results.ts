@@ -6,7 +6,7 @@ export interface AdditionalGlobalSearchResult {
     playlist_name: string;
     title: string;
     poster_url?: string;
-    type: 'movie' | 'series';
+    type: 'live' | 'movie' | 'series';
     open(): void;
 }
 

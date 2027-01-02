@@ -225,6 +225,12 @@ back; that and the playback settings are where automatic switching is turned on.
 Its number is the alternatives count: "N other places to go", not "N copies
 exist".
 
+When an embedded MPV movie fails and alternatives exist, **Try another source**
+beside **Retry** leaves player fullscreen if needed and calls `revealVodSourceList`.
+It focuses and highlights the same **Where to watch** section as the movie
+details link. The failed session stays available for Retry. The action opens
+no picker and starts no probe or source switch.
+
 ### The version button
 
 When the playlist Play uses lists the film more than once, the details page
@@ -1076,10 +1082,12 @@ on selection alone would send the next Play to the route copy. Discovery sets it
 moment the page opens, and it survives closing the player — so it cannot, on
 its own, back a statement in the present tense.
 
-`VodDetailsRouteComponent.playbackLive` is that statement. Inline, it needs a
-`timeupdate`: `inlinePlayback()` is only the REQUEST to play, non-null while
-the engine is still opening the stream and still non-null after it fails, while
-a timeupdate is the engine reporting frames. External, it needs the session
+`VodMultiSourceUiService.playbackLive` is that statement. Inline, a position
+update confirms playback when `playing` is true or the engine omits that flag.
+Embedded MPV also sends updates while opening, paused and on error. A false
+flag preserves the previous state, so pausing keeps the mark. An explicit
+`playbackFailed` clears it until a playing update, without triggering automatic
+failover. External playback needs the session
 past `launching`. Every path that mounts a stream clears the latch first —
 Play, Restart, and a source switch, which puts a DIFFERENT stream into the
 same host and so cannot inherit the old one's evidence.

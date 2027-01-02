@@ -385,8 +385,43 @@ const genreFill: Scenario = async (db) => {
     assert.deepEqual(writes(), {});
 };
 
+/**
+ * A catalog saved before the raw category column existed: a refresh fills
+ * it without touching the title index, which only a write of `title` does.
+ */
+const rawCategoryFill: Scenario = async (db) => {
+    await importMovies(db, 'p', SAVED);
+    db.run(sql`UPDATE content SET raw_category_id = NULL`);
+    const before = movieRowIds(db, 'p');
+    db.run(sql`CREATE TEMP TABLE title_writes (item INTEGER NOT NULL)`);
+    db.run(sql`CREATE TEMP TRIGGER count_title_write
+        AFTER UPDATE OF id, title ON main.content BEGIN
+            INSERT INTO title_writes VALUES (new.xtream_id);
+        END`);
+    const writes = countContentWrites(db);
+
+    await refreshMovies(db, 'p', SAVED);
+    assert.deepEqual(
+        db
+            .all<{ raw: string | null }>(
+                sql`SELECT raw_category_id AS raw FROM content
+                    ORDER BY xtream_id`
+            )
+            .map(({ raw }) => raw),
+        SAVED.streams.map((stream) => stream['category_id'])
+    );
+    assert.deepEqual(writes(), { update: SAVED.streams.length });
+    assert.deepEqual(db.all(sql`SELECT item FROM title_writes`), []);
+    assert.deepEqual(movieRowIds(db, 'p'), before);
+    assertTitleIndexMatchesRows(db);
+
+    await refreshMovies(db, 'p', SAVED);
+    assert.deepEqual(writes(), {});
+};
+
 const SCENARIOS: Record<string, Scenario> = {
     'genre-fill': genreFill,
+    'raw-category-fill': rawCategoryFill,
     'changed-answer': changedAnswer,
     'large-change': largeChange,
     'marker-lifecycle': markerLifecycle,

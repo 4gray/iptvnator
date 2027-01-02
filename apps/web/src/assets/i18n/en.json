@@ -2071,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Could not search {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "More results from {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "More series from {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Search the remaining sources ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Their catalogs are downloaded first.",
+            "ALL_TYPES": "All types",
+            "TYPES": "Content types",
+            "OPTIONS": "Search options",
             "GLOBAL_INITIAL_DESCRIPTION": "Enter a title or channel name to search your sources.",
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this portal.",
             "LOADING_MORE_RESULTS": "Loading more results..."

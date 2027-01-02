@@ -4,7 +4,10 @@
 
     @if (!showDetails()) {
         <div class="search-content">
-            <div class="header sticky-header">
+            <div
+                class="header sticky-header"
+                [class.header--compact]="compactHeader()"
+            >
                 <div class="header-top">
                     <div class="header-left">
                         <h1>{{ title() | translate }}</h1>

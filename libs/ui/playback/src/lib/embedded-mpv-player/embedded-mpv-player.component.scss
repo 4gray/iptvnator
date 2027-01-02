@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
 
 :host {
@@ -213,8 +211,9 @@
     inset: 0;
     display: grid;
     grid-auto-rows: max-content;
-    place-content: center;
+    place-content: safe center;
     justify-items: center;
+    overflow-y: auto;
     gap: 14px;
     padding: var(--app-space-6);
     text-align: center;
@@ -247,20 +246,27 @@
     }
 }
 
-// The kit's secondary button, in the scrim's fixed white pair: the overlay
-// is black in both themes.
-.embedded-mpv-player__retry {
-    $fill: rgba(255, 255, 255, 0.14);
-    @include controls.secondary-button(md);
-    @include mat.button-overrides(
-        (
-            filled-container-color: $fill,
-            filled-disabled-container-color: $fill,
-            filled-label-text-color: #fff,
-            filled-disabled-label-text-color: #fff,
-            filled-state-layer-color: #fff,
-        )
-    );
+// Keep the dock and its gradient below the recovery actions. In compact
+// players the transport controls wrap onto additional rows.
+.embedded-mpv-player--frame-copy:has(.embedded-mpv-player__sources) {
+    --embedded-mpv-controls-height: 104px;
+    --pc-bottom-scrim-height: var(--embedded-mpv-controls-height);
+
+    @container (max-width: 479px) {
+        --embedded-mpv-controls-height: 176px;
+
+        .embedded-mpv-player__stalled {
+            gap: var(--app-space-2);
+            padding: var(--app-space-3);
+        }
+    }
+}
+
+.embedded-mpv-player--frame-copy,
+.embedded-mpv-player--controls-overlay {
+    .embedded-mpv-player__stalled:has(.embedded-mpv-player__sources) {
+        bottom: var(--embedded-mpv-controls-height);
+    }
 }
 
 .embedded-mpv-player__feedback {

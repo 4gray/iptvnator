@@ -41,6 +41,19 @@
 
 :host-context(.dark-theme) {
     --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+
+    .details__logo {
+        display: block;
+    }
+
+    // Under a logo the text title is the caption, not the headline.
+    .details__title--with-logo {
+        font-size: var(--app-text-xl);
+        font-weight: 600;
+        letter-spacing: 0;
+        line-height: 1.25;
+        -webkit-line-clamp: 2;
+    }
 }
 
 // ============================================================================
@@ -272,6 +285,17 @@
         color: var(--text-secondary);
     }
 
+    // Title logos are drawn for dark artwork: light lettering, no plate.
+    // The light theme keeps the text title alone.
+    &__logo {
+        display: none;
+        max-width: min(100%, 320px);
+        max-height: 96px;
+        object-fit: contain;
+        object-position: left bottom;
+        filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.45));
+    }
+
     &__title {
         margin: 0;
         font-size: clamp(28px, 3.2vw, 40px);
@@ -461,8 +485,51 @@
     }
 
     .action-buttons {
+        // The row spans the column so the primary can take the spare width.
+        align-self: stretch;
         // Leave room for the primary label when a classic scrollbar takes space.
         gap: 6px 4px;
+    }
+
+    // The eyebrow repeats what the tab and the page already say; the phone
+    // spends that line on the title.
+    .details__kind,
+    .skeleton--kind {
+        display: none;
+    }
+
+    // A real 16:9 backdrop gets a band of its own above the title instead
+    // of hiding behind the whole text column: the artwork keeps its shape
+    // at the top and dissolves into the page where the title starts.
+    .hero:not(.hero--compact) {
+        --hero-art-height: calc(75cqw + 88px);
+        // The title starts over the lower, already fading part of the art.
+        --hero-art-clear: calc(75cqw - 44px);
+
+        .hero__backdrop,
+        .hero__trailer,
+        .hero__vignette {
+            inset: 0 0 auto;
+            height: var(--hero-art-height);
+        }
+
+        .hero__backdrop-image {
+            object-position: center top;
+        }
+
+        .hero__vignette {
+            background: linear-gradient(
+                180deg,
+                color-mix(in srgb, var(--surface-bg) 12%, transparent) 0%,
+                transparent 24%,
+                color-mix(in srgb, var(--surface-bg) 58%, transparent) 64%,
+                var(--surface-bg) 100%
+            );
+        }
+
+        .hero__content {
+            padding-top: var(--hero-art-clear);
+        }
     }
 }
 

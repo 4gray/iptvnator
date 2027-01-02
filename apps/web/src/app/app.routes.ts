@@ -72,20 +72,6 @@ const dashboardAccessGuard = async () => {
         : router.parseUrl(redirectPath);
 };
 
-export function resolveElectronOnlyGlobalSearchRoute(
-    runtime: Pick<RuntimeCapabilitiesService, 'isElectron'>,
-    router: Pick<Router, 'parseUrl'>
-) {
-    return runtime.isElectron ? true : router.parseUrl('/workspace/sources');
-}
-
-const electronOnlyGlobalSearchGuard = () => {
-    return resolveElectronOnlyGlobalSearchRoute(
-        inject(RuntimeCapabilitiesService),
-        inject(Router)
-    );
-};
-
 /**
  * A Settings → Labs experiment's route: with the lab off its URL leads to
  * Settings → Labs, where it can be switched on.
@@ -206,7 +192,6 @@ export const routes: Routes = [
             },
             {
                 path: 'search',
-                canActivate: [electronOnlyGlobalSearchGuard],
                 data: {
                     isGlobalSearch: true,
                 },

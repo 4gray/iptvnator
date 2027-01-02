@@ -53,6 +53,24 @@ export function forYouSeedKey(item: { type: string; title: string }): string {
     return `${item.type}:${normalizeTitleKeys(item.title).exact || item.title}`;
 }
 
+/**
+ * A saved mute keeps the title it was made from, so its key is rebuilt from
+ * that title on every read: a mute saved under an older title rule still
+ * matches the row after the rule changes.
+ */
+function rekeyMuted(entries: readonly ForYouEntry[]): ForYouEntry[] {
+    const byKey = new Map<string, ForYouEntry>();
+    for (const entry of entries) {
+        const type = entry.key.slice(0, entry.key.indexOf(':'));
+        const key =
+            type === 'movie' || type === 'series'
+                ? forYouSeedKey({ type, title: entry.title })
+                : entry.key;
+        byKey.set(key, { key, title: entry.title });
+    }
+    return [...byKey.values()];
+}
+
 /** The key a dismissed recommendation is stored under. */
 export function forYouCardKey(card: {
     mediaType: 'movie' | 'tv';
@@ -157,7 +175,7 @@ export class ForYouPreferencesService {
             }
             const parsed = JSON.parse(raw) as Partial<StoredForYou> | null;
             return {
-                muted: parseEntries(parsed?.muted),
+                muted: rekeyMuted(parseEntries(parsed?.muted)),
                 dismissed: parseEntries(parsed?.dismissed),
             };
         } catch (error) {
