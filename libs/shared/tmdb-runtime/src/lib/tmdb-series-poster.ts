@@ -26,7 +26,8 @@ function singleSeasonInTitles(
     }
     const seasons = new Set(
         titles
-            .flatMap((title) => (title ?? '').split(LIST_SEPARATOR))
+            .join(',')
+            .split(LIST_SEPARATOR)
             .map(extractSeasonFromTitle)
             .filter((season): season is number => season !== null)
     );
