@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-Allow the separate TV Server Client package to synchronize favorites, viewing progress and history automatically for each verified server profile after one explicit pairing choice. Preserve local-only preferences per profile, require existing PIN checks, and never import existing TV-only viewing data automatically.
+In TV Server Client, you can opt in to sync favorites, viewing progress and history for each profile you unlock. Existing local items stay on the TV unless you choose to upload them. You can turn sync off even when the server is offline.

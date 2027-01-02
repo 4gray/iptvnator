@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { ServerLibrary } from '@iptvnator/tv/data-access';
 import type { TvModel } from './use-tv';
 import {
@@ -11,9 +11,10 @@ import {
 export function HomeServer({ tv }: { tv: TvModel }) {
     const url = tv.data.backend;
     const serverMode = serverProfileSyncEnabled();
-    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>(
-        tv.data.library?.profileSync?.choice ?? 'all'
-    );
+    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>();
+    useLayoutEffect(() => {
+        setSyncChoice(undefined);
+    }, [url, tv.data.backendToken, tv.data.library?.url]);
     const [capability, setCapability] = useState<{
         url: string;
         available: boolean;
@@ -49,7 +50,7 @@ export function HomeServer({ tv }: { tv: TvModel }) {
                 <>
                     {!linked && (
                         <ServerProfileSyncChoice
-                            choice={syncChoice}
+                            choice={syncChoice ?? 'local'}
                             change={setSyncChoice}
                         />
                     )}
@@ -67,7 +68,9 @@ export function HomeServer({ tv }: { tv: TvModel }) {
                     >
                         {linked
                             ? 'Server sources connected'
-                            : 'Use this server’s sources'}
+                            : serverMode && syncChoice === 'all'
+                              ? 'Use this server’s sources and sync profiles'
+                              : 'Use this server’s sources'}
                     </button>
                     <p class="muted">
                         {serverMode

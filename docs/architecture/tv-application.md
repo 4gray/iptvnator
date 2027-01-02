@@ -771,16 +771,20 @@ and a narrowly configured gateway to an existing PWA library without touching it
 service or database. The existing server remains authoritative; the gateway does not
 create a second shared database. Electron still does not activate server storage.
 
-The separate Server Client package offers a device-level, explicit choice to
-synchronize personal viewing data for all authorized profiles, or keep it on
-the TV. A pending choice does not authorize personal data: the existing
-paired owner, exact server instance, and favorites/activity/history capabilities
-must first be verified. Each profile initializes its own consent generation
-only after normal verified selection (including the existing PIN check).
-Local favorites, progress and history are not uploaded automatically. Per-profile
-local-only or read-only overrides survive subsequent selection and matching
-owner refresh. Revocation or identity/capability change retires the old
-projection before new state can be published; no inactive partition is initialized.
+The separate Server Client package keeps viewing data local on a new
+connection unless the viewer explicitly chooses to sync authorized profiles.
+Changing the server address or token clears any pending choice. Connecting
+to the same verified owner without a new choice preserves existing settings.
+The paired owner, exact server instance and support for favorites, progress
+and history must be verified before an automatic grant takes effect.
+Each profile gets its own consent generation only after verified selection,
+including any required PIN. Existing local items are never uploaded automatically.
+Local-only and read-only preferences survive refresh and profile switches.
+
+The viewer can turn off automatic sync without a connection. A new consent
+generation invalidates pending mode changes and old profile projections.
+Before Default is verified, unrelated settings saves preserve its hidden
+outbox. Selecting a profile never initializes other profiles' storage.
 
 ## Shared profile discovery (transport foundation)
 

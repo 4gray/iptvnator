@@ -45,6 +45,21 @@ const synced = () => ({
     ...local(),
     library: chooseProfileSync(library, 'all', true),
 });
+const capabilities = [
+    'profiles-v1',
+    'favorites-v1',
+    'activity-v1',
+    'history-v1',
+];
+
+function readOnly(scope: string) {
+    return {
+        url: library.url,
+        instanceId: library.instanceId,
+        scope,
+        generation: 'synthetic-read-only',
+    };
+}
 
 async function setup(
     t: Parameters<typeof fakeIndexedDb>[0],
@@ -57,9 +72,85 @@ async function setup(
     const repo = new UserDataRepository(storage, () => undefined, serverClient);
     await repo.load();
     if (serverClient && data.library)
-        await repo.confirmDefaultSync(data.library, signal());
+        await repo.confirmDefaultSync(data.library, signal(), true);
     return { storage, repo };
 }
+
+test('a first device grant preserves legacy read-only preferences on Default and a named profile', async (t) => {
+    server(t, undefined, capabilities);
+    const { repo, storage } = await setup(t, {
+        ...synced(),
+        activityReadConsent: readOnly('shared'),
+        historyReadConsent: readOnly('shared'),
+    });
+    const verify = (scope: string) => {
+        assert.equal(repo.data.activityReadConsent?.scope, scope);
+        assert.equal(repo.data.historyReadConsent?.scope, scope);
+        assert.equal(repo.data.activityReadConsent?.mode, undefined);
+        assert.equal(repo.data.historyReadConsent?.mode, undefined);
+        assert.equal(repo.data.favoritesMode, 'shared');
+    };
+    verify('shared');
+    await storage.updateProfileState(library, b, (data) => ({
+        ...data,
+        activityReadConsent: readOnly(b.scope),
+        historyReadConsent: readOnly(b.scope),
+    }));
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    verify(b.scope);
+});
+
+test('switching off a manual read before the first device grant keeps it local', async (t) => {
+    const { repo } = await setup(t, {
+        ...local(),
+        activityReadConsent: readOnly('shared'),
+    });
+    await repo.update((data) => ({ ...data, activityReadConsent: undefined }));
+    await repo.update((data) => ({
+        ...data,
+        library: chooseProfileSync(library, 'all', true),
+    }));
+    assert.equal(repo.data.activityReadConsent, undefined);
+    assert.equal(historyWriteEnabled(repo.data), true);
+});
+
+test('a confirmed PIN cannot restore a previous grant after a capability disappears', async (t) => {
+    const advertised = [...capabilities];
+    server(
+        t,
+        async () => {
+            advertised.splice(advertised.indexOf('history-v1'), 1);
+            return Response.json({ unlocked: true });
+        },
+        advertised
+    );
+    const { repo } = await setup(t, synced());
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    assert.equal(repo.data.library?.profileSync?.verified, false);
+    assert.equal(repo.data.favoritesMode, 'local');
+    assert.equal(repo.data.activityReadConsent, undefined);
+    assert.equal(repo.data.historyReadConsent, undefined);
+});
+
+test('a repeated deliberate device opt-out retires later manual sharing', async (t) => {
+    const first = chooseProfileSync(library, 'local');
+    const { repo } = await setup(t, { ...local(), library: first });
+    await repo.update((data) => ({
+        ...data,
+        favoritesMode: 'shared',
+        favoritesConsent: 'synthetic-favorites',
+    }));
+    assert.equal(repo.data.favoritesMode, 'shared');
+    await repo.update((data) => ({
+        ...data,
+        library: chooseProfileSync(requiredLibrary(data), 'local', false, true),
+    }));
+    assert.equal(repo.data.favoritesMode, 'local');
+    assert.notEqual(
+        repo.data.library?.profileSync?.generation,
+        first.profileSync?.generation
+    );
+});
 
 test('fresh verified paired server mode syncs Default but never uploads local items or initializes inactive named profiles', async (t) => {
     server(t);
@@ -84,7 +175,7 @@ test('fresh verified paired server mode syncs Default but never uploads local it
 
 test('owner-authorized profiles get separate consent after selection; locked refusal never writes, and local opt-out survives reload/switch', async (t) => {
     let unlocked = false;
-    server(t, async () => Response.json({ unlocked }));
+    server(t, async () => Response.json({ unlocked }), capabilities);
     const { storage, repo } = await setup(t, synced());
     const defaultGeneration = repo.data.favoritesConsent;
     await assert.rejects(
@@ -120,7 +211,11 @@ test('owner-authorized profiles get separate consent after selection; locked ref
     assert.equal(repo.data.favoritesMode, 'local');
     assert.equal(activityWriteEnabled(repo.data), false);
     assert.equal(historyWriteEnabled(repo.data), false);
-    await repo.returnToDefault(() => undefined);
+    await repo.returnToDefault(
+        () => undefined,
+        () => undefined,
+        async () => true
+    );
     assert.equal(repo.data.favoritesConsent, defaultGeneration);
     assert.equal(activityWriteEnabled(repo.data), true);
 });
@@ -181,7 +276,7 @@ test('credential owner or server identity change invalidates persisted grant and
         library: chooseProfileSync(requiredLibrary(data), 'all', true),
     }));
     assert.equal(repo.data.favoritesMode, 'local');
-    await repo.confirmDefaultSync(requiredLibrary(repo.data), signal());
+    await repo.confirmDefaultSync(requiredLibrary(repo.data), signal(), true);
     assert.equal(repo.data.favoritesMode, 'shared');
     assert.notEqual(repo.data.favoritesConsent, before.favoritesConsent);
     assert.deepEqual(repo.data.sharedFavorites, {});
@@ -237,11 +332,11 @@ test('saved grant is not applied to Default before verified policy discovery or 
     await repo.load();
     assert.equal(repo.data.favoritesMode, 'local');
     assert.equal((await storage.read()).activityReadConsent, undefined);
-    await repo.confirmDefaultSync(requiredLibrary(repo.data), signal());
+    await repo.confirmDefaultSync(requiredLibrary(repo.data), signal(), true);
     assert.equal(repo.data.favoritesMode, 'shared');
 });
 test('active named profile capability revoke is fenced and does not rewrite inactive Default', async (t) => {
-    server(t);
+    server(t, undefined, capabilities);
     const { repo, storage } = await setup(t, synced());
     const defaults = await storage.read();
     await repo.activateProfile(bId, '', signal(), () => undefined);

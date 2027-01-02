@@ -1,13 +1,29 @@
-import { libraryCredentialKey } from './cloudflare-access-session';
 import {
     initialData,
     type UserData,
     type LibrarySettings,
+    type Progress,
     type TvAccessSession,
     type ProfilePersonalState,
 } from '@iptvnator/tv/util';
-import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
+import {
+    DEFAULT_PERSONAL_SCOPE,
+    type ServerProfile,
+} from '@iptvnator/shared/interfaces/profiles';
 import { favoriteContextKey } from './favorites-scope';
+import { applyCheckpoint } from './playback-journal';
+import type { UserDataStorage } from './storage';
+import {
+    applyProfileSync,
+    chooseProfileSync,
+    fenceProfileSyncProjection,
+    newProfileSyncGenerations,
+    resetProfileSyncConnection,
+    sameVerifiedSyncConnection as sameConnection,
+    validProfileSyncGrant,
+} from './server-profile-sync';
+
+export { sameConnection };
 
 export type NamedSession = {
     profile: ServerProfile;
@@ -33,8 +49,10 @@ export function sameSession(a: TvAccessSession, b: TvAccessSession) {
 }
 
 export function personal(data: UserData): ProfilePersonalState {
+    return { ...local(data), ...sharing(data) };
+}
+function sharing(data: UserData) {
     return {
-        ...local(data),
         favoritesMode: data.favoritesMode,
         favoritesConsent: data.favoritesConsent,
         profileSyncPreferences: data.profileSyncPreferences,
@@ -57,7 +75,7 @@ function local(
         positions: data.positions,
     };
 }
-export function mergePersonalChanges(
+function mergePersonalChanges(
     state: ProfilePersonalState,
     before: ProfilePersonalState,
     viewing: ProfilePersonalState
@@ -69,19 +87,8 @@ export function mergePersonalChanges(
     }
     return next;
 }
-export const personalKeys = new Set(Object.keys(personal(initialData())));
-export function sameConnection(
-    a: LibrarySettings | undefined,
-    b: LibrarySettings | undefined
-) {
-    return (
-        !!a &&
-        !!b &&
-        a.url === b.url &&
-        a.instanceId === b.instanceId &&
-        libraryCredentialKey(a) === libraryCredentialKey(b)
-    );
-}
+const personalKeys = new Set(Object.keys(personal(initialData())));
+const sharingKeys = Object.keys(sharing(initialData()));
 /** Legacy PR8 context keys are safe only within this validated named partition.
  * Normalize them to scoped keys, preferring an already revalidated scoped row. */
 function namedContexts(named: NamedSession, instanceId: string) {
@@ -98,7 +105,7 @@ function namedContexts(named: NamedSession, instanceId: string) {
     }
     return contexts;
 }
-export function projection(data: UserData, named?: NamedSession): UserData {
+function projection(data: UserData, named?: NamedSession): UserData {
     if (!named || !data.library) return { ...data };
     return {
         ...data,
@@ -109,17 +116,91 @@ export function projection(data: UserData, named?: NamedSession): UserData {
         sharedFavoriteContexts: namedContexts(named, data.library.instanceId),
     };
 }
-export function differs(a: object, b: object, keys: string[]) {
+function differs(a: object, b: object, keys: string[]) {
     const left = a as Record<string, unknown>;
     const right = b as Record<string, unknown>;
     return keys.some((key) => left[key] !== right[key]);
 }
 
-import type { UserDataStorage } from './storage';
-import {
-    applyProfileSync,
-    newProfileSyncGenerations,
-} from './server-profile-sync';
+/** A named edit must target one storage partition. Never commit half a
+ * source change or copy a named user's viewing data into Default. */
+export function namedEdit(
+    before: UserData,
+    next: UserData,
+    progress?: Progress
+) {
+    const viewing = personal(next);
+    const previous = personal(before);
+    const localChanged = differs(viewing, previous, Object.keys(viewing));
+    const globalChanged = differs(
+        next,
+        before,
+        [...new Set([...Object.keys(next), ...Object.keys(before)])].filter(
+            (key) => !personalKeys.has(key)
+        )
+    );
+    if (localChanged && globalChanged)
+        throw new Error(
+            'Return to Default to change sources and viewing data together.'
+        );
+    if (globalChanged) return 'global';
+    if (localChanged)
+        return (state: ProfilePersonalState) =>
+            progress
+                ? applyCheckpoint(state, progress)
+                : mergePersonalChanges(state, previous, viewing);
+    return undefined;
+}
+
+export function visibleProfileData(
+    defaults: UserData,
+    named: NamedSession | undefined,
+    serverClient: boolean,
+    authorized?: LibrarySettings
+) {
+    const data = projection(defaults, named);
+    if (!serverClient) return data;
+    if (
+        !named &&
+        data.profileSyncPreferences?.appliedGeneration &&
+        !sameConnection(authorized, data.library)
+    )
+        return resetProfileSyncConnection(data);
+    return fenceProfileSyncProjection(data);
+}
+
+/** Before Default is verified the view hides its sync state. Saving a local
+ * edit must not replace the durable outbox with that temporary projection. */
+export function preserveDormantSync(
+    defaults: UserData,
+    before: UserData,
+    next: UserData
+): UserData {
+    if (defaults.library && !sameConnection(defaults.library, next.library))
+        return resetProfileSyncConnection(next);
+    const applied = defaults.profileSyncPreferences?.appliedGeneration;
+    const grant = validProfileSyncGrant(next.library);
+    // A deliberate opt-out must retire legacy manual consent even offline.
+    if (grant?.choice === 'local' && grant.generation !== applied)
+        return applyProfileSync(next, DEFAULT_PERSONAL_SCOPE);
+    if (
+        applied &&
+        grant?.verified &&
+        grant.generation === applied &&
+        !differs(before, next, sharingKeys)
+    )
+        return { ...next, ...sharing(defaults) };
+    return fenceProfileSyncProjection(next);
+}
+
+/** Discovery may retire an old grant, but only authenticated catalogue
+ * verification can promote a pending pairing to an active grant. */
+export function withFreshCapabilities(data: UserData, verified: boolean) {
+    const grant = validProfileSyncGrant(data.library);
+    if (verified || !data.library || grant?.choice !== 'all' || !grant.verified)
+        return data;
+    return { ...data, library: chooseProfileSync(data.library, 'all', false) };
+}
 
 export async function initializeNamedSync(
     storage: Partial<Pick<UserDataStorage, 'updateProfileState'>>,

@@ -11,7 +11,7 @@ export function ServerProfileSyncChoice({
     choice,
     change,
 }: {
-    choice: ProfileSyncChoice;
+    choice?: ProfileSyncChoice;
     change: (choice: ProfileSyncChoice) => void;
 }) {
     if (!serverProfileSyncEnabled()) return null;
@@ -28,13 +28,14 @@ export function ServerProfileSyncChoice({
             <TvSelect
                 label="Profile synchronization"
                 focusKey="library:personal-sync"
-                value={choice}
+                value={choice ?? ''}
+                placeholder="Keep current profile settings"
                 options={[
-                    { value: 'all', label: 'Sync all authorized profiles' },
                     {
                         value: 'local',
                         label: 'Keep viewing data on this TV only',
                     },
+                    { value: 'all', label: 'Sync all authorized profiles' },
                 ]}
                 onChange={(value) => change(value === 'all' ? 'all' : 'local')}
             />
