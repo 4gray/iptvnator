@@ -27,10 +27,12 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     const current = () => user.repo.current!.data;
     const replace = (value?: ActivitySnapshot) => {
         setFullSettled(true);
+        // A periodic read may have started before playback verified an
+        // episode. Keep the current mapping, never its older progress.
         const withMappings = carryVerifiedResumeMappings(
             current(),
             value,
-            latestEarly.current
+            latestSnapshot.current ?? latestEarly.current
         );
         latestEarly.current = undefined;
         setEarlySnapshot(undefined);
@@ -51,7 +53,7 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     const replacePreview = (value?: ActivitySnapshot) => {
         const next = observeActivityEpisodes(
             current(),
-            value,
+            carryVerifiedResumeMappings(current(), value, latestEarly.current),
             loadedEpisodes.current
         );
         latestEarly.current = next;

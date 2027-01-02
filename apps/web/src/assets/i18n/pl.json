@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "SERVER_AUDIO": "Dźwięk przekodowany na serwerze",
+            "SERVER_AUDIO_DESCRIPTION": "Gdy kanał na żywo gra bez dźwięku, bo przeglądarka nie dekoduje Dolby ani DTS, odtwarzacz zaproponuje włączenie dźwięku. Twój serwer przekodowuje wtedy tylko dźwięk, a obraz zostawia bez zmian. Wideo przechodzi przez twój serwer.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
                 "LIBRARY_RUNTIME_HINT": "Biblioteka czyta katalogi zapisane przez aplikację na komputer.",
                 "LIBRARY_SOURCE": "Źródło Xtream lub Stalker",
-                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki."
+                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki.",
+                "SERVER_AUDIO": "FFmpeg na twoim serwerze",
+                "SERVER_AUDIO_HINT": "Obraz Docker zawiera FFmpeg. Na innym serwerze zainstaluj FFmpeg i uruchom serwer ponownie."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1465,7 +1469,11 @@
         "REPORT_PRIVACY": "Kopiuje dane techniczne bez adresów strumieni, danych logowania i surowych komunikatów błędów.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Wbudowany MPV go odtworzy.",
+            "TRY_BUILT_IN_PLAYER": "Dźwięk nie jest dekodowany. Jeśli to wideo powinno mieć dźwięk, odtwarzacz internetowy prawdopodobnie nie obsługuje jego formatu audio (na przykład Dolby lub DTS). Wbudowany odtwarzacz go obsługuje.",
             "TRY_EXTERNAL": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Spróbuj MPV lub VLC.",
+            "TRY_SERVER_AUDIO": "Dźwięk nie jest dekodowany. Odtwarzacz przeglądarki prawdopodobnie nie obsługuje formatu dźwięku tego kanału (np. Dolby lub DTS). Twój serwer może go przekodować.",
+            "TURN_ON_SOUND": "Włącz dźwięk",
+            "SERVER_AUDIO_FAILED": "Serwer nie zdołał przekodować dźwięku.",
             "SWITCH_TO_EMBEDDED_MPV": "Przełącz na Wbudowany MPV"
         }
     },
@@ -3255,6 +3263,18 @@
         "PAIR_SCAN": "W sekcji „Connectivity” (Łączność) dotknij ikony kodu QR, aby go zeskanować. Możesz również użyć aparatu w telefonie, a następnie otworzyć uzyskany link w aplikacji IPTVnator, aby uzyskać dostęp. Upewnij się, że oba urządzenia znajdują się w tej samej sieci."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Serwery w Twojej sieci",
+        "FIND_HINT": "Znajdź serwery IPTVnator działające w sieci domowej.",
+        "FIND": "Znajdź w sieci",
+        "FINDING": "Przeszukiwanie sieci…",
+        "FOUND_COUNT": "Znalezione serwery: {{count}}",
+        "FIND_EMPTY": "Nie znaleziono serwerów. Sprawdź, czy serwer działa i jest w tej samej sieci, albo wpisz jego adres.",
+        "FIND_EMPTY_MAC": "Jeśli macOS poprosi o dostęp do sieci lokalnej, zezwól na niego i wyszukaj ponownie.",
+        "FIND_ADDED": "Już dodany",
+        "FIND_MOVED": "Zapisany jako {{address}}, ale ten adres nie odpowiada.",
+        "FIND_TOKEN": "Wymagany token dostępu.",
+        "FIND_PAIRED_ONLY": "IPTVnator na innym komputerze. Przyjmuje tylko sparowane przeglądarki i urządzenia z Androidem, więc aplikacja komputerowa nie może się połączyć.",
+        "FIND_USE_ADDRESS": "Użyj tego adresu",
         "ACTIVE": "Aktywna",
         "USE_LOCAL": "Użyj lokalnej biblioteki",
         "ADD": "Dodaj serwer",
@@ -3840,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Nie udało się sprawdzić",
         "SUBTITLES": "Napisy: {{language}}",
         "SWITCHER_NOTE": "Wszystkie źródła razem"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Co nowego",
+        "CARD_HEADING": "Nowości w IPTVnator {{version}}",
+        "STEP": "{{current}} z {{total}}",
+        "NEXT": "Dalej",
+        "DONE": "Gotowe",
+        "ALL_CHANGES": "Wszystkie zmiany",
+        "ALSO": "Także w tej wersji",
+        "FULL_NOTES": "Pełne informacje o wersji",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Pomiń czołówkę jednym kliknięciem",
+            "SKIP_INTRO_TEXT": "Podczas czołówki pojawia się przycisk. Kliknij go lub naciśnij S, a odcinek się zacznie.",
+            "PASTE_SOURCE_TITLE": "Dodaj źródło jednym wklejeniem",
+            "PASTE_SOURCE_TEXT": "Skopiuj całą wiadomość od dostawcy i wklej ją. IPTVnator znajdzie w niej link, login i hasło.",
+            "COPIES_TITLE": "Wszystkie kopie filmu",
+            "COPIES_TEXT": "Strona filmu pokazuje, które z twoich źródeł go mają i w jakiej jakości. Wybierz i oglądaj.",
+            "THEMES_TITLE": "Szesnaście nowych motywów kolorów",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin i inne, jasne i ciemne. Wybierz motyw w ustawieniach.",
+            "ALSO_PICTURE": "Suwaki jasności, kontrastu i koloru w odtwarzaczu",
+            "ALSO_LANGUAGE": "Odtwarzacz pamięta język dźwięku i napisów"
+        }
     }
 }

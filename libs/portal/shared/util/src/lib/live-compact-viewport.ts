@@ -21,9 +21,10 @@ export const LIVE_COMPACT_VIEWPORT_QUERY = `${widthAbove('phone')} and ${widthBe
  * `matchMedia` is missing (JSDOM).
  */
 export function injectLiveCompactViewport(
-    onChange?: (compact: boolean) => void
+    onChange?: (compact: boolean) => void,
+    query = LIVE_COMPACT_VIEWPORT_QUERY
 ): Signal<boolean> {
-    const media = viewportMediaQuery(LIVE_COMPACT_VIEWPORT_QUERY);
+    const media = viewportMediaQuery(query);
     const compact = signal(media?.matches ?? false);
     if (media) {
         const listener = (event: MediaQueryListEvent) => {

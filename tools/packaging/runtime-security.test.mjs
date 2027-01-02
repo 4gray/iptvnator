@@ -15,6 +15,15 @@ const root = fileURLToPath(rootUrl);
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(path, rootUrl), 'utf8');
 
+test('Electron updater uses a patched YAML parser for release metadata', () => {
+    const updater = createRequire(require.resolve('electron-updater'));
+    const { version } = updater('js-yaml/package.json');
+    assert.ok(
+        updater('semver').satisfies(version, '>=4.3.3'),
+        `electron-updater resolves js-yaml@${version}`
+    );
+});
+
 test('archive tools meet the tar version floor for each consumer', () => {
     const from = (parent, name) => createRequire(parent.resolve(name));
     const builder = from(from(require, 'electron-builder'), 'app-builder-lib');

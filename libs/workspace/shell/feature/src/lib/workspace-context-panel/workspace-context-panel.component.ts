@@ -27,6 +27,7 @@ import {
 } from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
+    CatalogCategoriesFoldService,
     LiveLayoutSidebarStateService,
     PortalCategorySortStateService,
 } from '@iptvnator/portal/shared/util';
@@ -133,6 +134,9 @@ export class WorkspaceContextPanelComponent {
         }
     );
     private readonly liveSidebarState = inject(LiveLayoutSidebarStateService);
+    private readonly catalogCategoriesFold = inject(
+        CatalogCategoriesFoldService
+    );
     private readonly parentalLock = inject(ParentalLockService);
     private readonly categoryLockAction = inject(
         WorkspaceCategoryLockActionService
@@ -162,7 +166,7 @@ export class WorkspaceContextPanelComponent {
         );
     });
     // Every live view carries its own way back (the channels header or the
-    // all-items header). Not in the open phone drawer: its stylesheet ignores
+    // all-items header), and a catalog's title turns into the dropdown. Not in the open phone drawer: its stylesheet ignores
     // the folded state, so the tap would change nothing visible while
     // persisting a preference that only bites once the window is wide again.
     // Nor on a blocked Xtream portal, whose error view has no way back and
@@ -170,7 +174,8 @@ export class WorkspaceContextPanelComponent {
     readonly canHideCategories = computed(
         () =>
             this.presentation() === 'sidebar' &&
-            this.isLiveSection() &&
+            (this.isLiveSection() ||
+                this.catalogCategoriesFold.hasDropdownHost()) &&
             !this.contextDrawer?.isOpen() &&
             !(
                 this.context().provider === 'xtreams' &&
@@ -674,7 +679,11 @@ export class WorkspaceContextPanelComponent {
     }
 
     hideCategories(): void {
-        this.liveSidebarState.hideCategories('portal');
+        if (this.isLiveSection()) {
+            this.liveSidebarState.hideCategories('portal');
+        } else {
+            this.catalogCategoriesFold.hide();
+        }
     }
 
     onXtreamCategoryClicked(category: XtreamCategoryLike): void {

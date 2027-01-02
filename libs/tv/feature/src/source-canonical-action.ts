@@ -5,7 +5,7 @@ import { isCollectionView } from './navigation';
 import type { NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
 
-export interface PlaybackAction {
+interface PlaybackAction {
     job: SourceRequest;
     controller: AbortController;
     inFlight: boolean;

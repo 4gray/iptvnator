@@ -26,6 +26,7 @@ import {
     PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,
 } from '@iptvnator/ui/breakpoints';
+import { touchRailLabels } from '../workspace-shell-rail-links/rail-labels';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 
 @Component({
@@ -64,6 +65,8 @@ export class WorkspaceShellRailComponent {
     readonly serverLabelKey = computed(
         () => SERVER_LABEL_KEYS[this.serverState()]
     );
+    /** Touch tablets: names under the icons, in place of hover tooltips. */
+    protected readonly labelled = touchRailLabels();
     private readonly phoneQuery = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
     /**
      * On a phone the rail is a top bar, so the profile menu drops below it;

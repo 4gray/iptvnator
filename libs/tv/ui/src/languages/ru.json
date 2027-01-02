@@ -364,6 +364,7 @@
         "Server profiles are unavailable.": "Профили сервера недоступны.",
         "Viewing history and favorites stay separate on this TV. Each profile can choose whether to share favorites with the server.": "История просмотра и избранное на этом ТВ хранятся раздельно. Каждый профиль может решить, делиться ли избранным с сервером.",
         "Opening profile.": "Открываем профиль.",
+        "Opening profile:": "Открываем профиль:",
         "Retry server profiles": "Повторить загрузку профилей",
         "Not available on this TV": "Недоступно на этом ТВ",
         "PIN required": "Требуется PIN",

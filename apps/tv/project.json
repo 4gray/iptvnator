@@ -30,7 +30,7 @@
         },
         "test": {
             "dependsOn": [{ "projects": ["tv-tests"], "target": "test" }],
-            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test apps/tv/*.test.mjs"
+            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test apps/tv/*.test.mjs apps/tv/*.test.ts"
         },
         "package": {
             "dependsOn": ["verify-build"],

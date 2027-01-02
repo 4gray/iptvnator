@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { NativePlayer } from '@iptvnator/tv/data-access';
 import { installImeGuard, installRemote } from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
@@ -13,7 +13,8 @@ export function useTvRemote(state: {
 }) {
     const latest = useRef(state);
     latest.current = state;
-    useEffect(() => {
+    // Install the session's remote before the startup overlay releases input.
+    useLayoutEffect(() => {
         const removeImeGuard = installImeGuard();
         const removeRemote = installRemote(
             () => latest.current.back(),

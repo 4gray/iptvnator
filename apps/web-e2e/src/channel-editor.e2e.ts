@@ -237,3 +237,31 @@ test('switches the edited source in the header @m3u', async ({ page }) => {
     await byTestId(page, 'channel-editor-done').click();
     await expect(page).toHaveURL(/\/workspace\/sources$/);
 });
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('opens as the list, every row inside the screen @m3u @mobile', async ({
+        page,
+    }, testInfo) => {
+        await seedSource(page);
+        await page.goto(`/workspace/sources/${sourceId}/channels`);
+
+        // The board would show one column and the edge of the next.
+        await expect(byTestId(page, 'channel-editor-list')).toBeVisible();
+        await expect(
+            byTestId(page, 'channel-editor-list-pinned')
+        ).toContainText('Synthetic news');
+        await expect(byTestId(page, 'channel-editor-row')).toHaveCount(5);
+        const row = await byTestId(page, 'channel-editor-row')
+            .first()
+            .boundingBox();
+        expect(row!.x).toBeGreaterThanOrEqual(0);
+        expect(row!.x + row!.width).toBeLessThanOrEqual(390);
+        await page.screenshot({ path: testInfo.outputPath('editor.png') });
+
+        // The board is still one tap away.
+        await byTestId(page, 'channel-editor-layout-board').click();
+        await expect(byTestId(page, 'channel-editor-list')).toHaveCount(0);
+    });
+});

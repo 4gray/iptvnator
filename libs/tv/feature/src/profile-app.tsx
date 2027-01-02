@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { installImeGuard, installRemote, restoreFocus } from '@iptvnator/tv/ui';
 import { TvApp as TvSessionApp } from './app';
 import type { TvBuildInfo } from './about';
@@ -8,12 +8,27 @@ import { CloudflarePairingDialog } from './cloudflare-pairing-dialog';
 import type { TvAccessSession } from '@iptvnator/tv/util';
 
 /** The active TV view is keyed by scope; the persisted repository never remounts. */
-export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+export function TvApp({
+    buildInfo,
+    onStartupReady,
+}: {
+    buildInfo: TvBuildInfo;
+    onStartupReady?: () => void;
+}) {
     const session = useProfileSession(
         buildInfo.serverClient ? buildInfo.appId : undefined
     );
     const [recovery, setRecovery] = useState<TvAccessSession>();
-    useEffect(() => {
+    const recoveryReady = !!(
+        session.storageError ||
+        session.listFailed ||
+        recovery
+    );
+    const startupReady =
+        session.renderView ||
+        recoveryReady ||
+        (session.startupLocked && (!session.listing || !!session.profiles));
+    useLayoutEffect(() => {
         if (session.renderView) return;
         const removeIme = installImeGuard();
         const removeRemote = installRemote(
@@ -26,6 +41,9 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
             removeRemote();
         };
     }, [session.renderView]);
+    useLayoutEffect(() => {
+        if (startupReady) onStartupReady?.();
+    }, [startupReady, onStartupReady]);
     useEffect(() => {
         if (session.startupLocked && !session.pickerOpen)
             restoreFocus('profile:open');
