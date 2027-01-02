@@ -102,6 +102,10 @@ export class ControlsChromeInteractions {
      * focused ({@link onClick}), but a press released off the control does,
      * without a pin, and the key press then produces no new focus event, so
      * this is the only place that hands ownership back to the keyboard.
+     *
+     * Pass the event only from a region that hides with the controls: the
+     * settings panel and the Up next card stay on screen, so a key on them
+     * must always act.
      */
     onKeyDown(event?: KeyboardEvent): void {
         if (this.noHover) {

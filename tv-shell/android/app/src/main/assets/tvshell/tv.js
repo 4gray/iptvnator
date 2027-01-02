@@ -985,8 +985,8 @@
             }
         }
         // Settings with unsaved changes: the sticky Save bar is the end of the page. Down past
-        // the last control reaches Save changes (Left then gives Discard).
-        if (dir === 'down') {
+        // the last control reaches Save changes (Left then gives Discard). The rail is not the page.
+        if (dir === 'down' && !railColumn(exclude)) {
             var save = unsavedBarAction(scope, exclude);
             if (save) {
                 setFocus(save);

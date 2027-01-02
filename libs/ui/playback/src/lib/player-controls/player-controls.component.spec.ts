@@ -136,6 +136,42 @@ describe('PlayerControlsComponent', () => {
         expect(query('[data-test-id="android-open-external"]')).toBeNull();
     });
 
+    it('lets a remote press the Up next card after the controls hid', () => {
+        vi.stubGlobal('matchMedia', (media: string) => ({
+            matches: media === '(hover: none)',
+        }));
+        try {
+            setCapabilities({ seriesNavigation: true });
+            setState({
+                status: 'playing',
+                canNextEpisode: true,
+                durationSeconds: 1200,
+                positionSeconds: 1180,
+            });
+            fixture.componentRef.setInput('upNext', {
+                label: 'S01E02',
+                title: 'Synthetic episode',
+                thumbnailUrl: null,
+                progressPercent: null,
+            });
+            fixture.componentInstance['visibility'].visible.set(false);
+            fixture.detectChanges();
+            const press = (selector: string) => {
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    cancelable: true,
+                });
+                query(selector)?.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            expect(press('app-player-up-next-card')).toBe(false);
+            fixture.componentInstance['visibility'].visible.set(false);
+            expect(press('.player-controls__bar')).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('capability gating', () => {
         it('hides every optional control when no capability is enabled', () => {
             expect(query('[aria-label="Back 10 seconds"]')).toBeNull();

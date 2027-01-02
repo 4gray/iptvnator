@@ -144,8 +144,12 @@ for (let i = 0; i < 12 && await inRail() && !(await settingsLink.evaluate((link)
     await key('ArrowDown');
 }
 await expect(settingsLink).toBeFocused();
+// Not even to the floating Save bar of a page with unsaved changes.
+await page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+    '<div class="unsaved-bar" style="position:fixed;left:500px;bottom:0;z-index:9"><button>Synthetic save</button></div>'));
 await key('ArrowDown');
 check(await inRail(), 'Down on the last rail shortcut stays in the rail: ' + await focused());
+await page.evaluate(() => document.querySelector('.unsaved-bar').remove());
 for (let i = 0; i < 12 && !/Sources/.test(await focused()); i++) await key('ArrowUp');
 await expect(page.getByRole('link', { name: 'Sources', exact: true })).toBeFocused();
 // Right enters the page. Right from the paste field reaches its action, which has the
