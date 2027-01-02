@@ -18,7 +18,7 @@ function resumePriorityEnabled() {
 /** Only the first selected view's actual compact read gets presentation priority.
  * If the server is slow/unavailable, release Home and start normal activity sync.
  * A completed view never becomes a startup overlay again. */
-export const INITIAL_RESUME_FALLBACK_MS = 2000;
+const INITIAL_RESUME_FALLBACK_MS = 2000;
 export function useInitialResumeGate(
     eligible: boolean,
     settled: boolean,

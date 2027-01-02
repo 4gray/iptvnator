@@ -803,7 +803,8 @@ and an eligible adult profile without a PIN. The chooser stays interactive.
 An inactive profile gets no new consent or viewing history from this read.
 Revoking sharing or replacing the paired owner invalidates the preference.
 
-The optional `activity-resume-prefetch-v1` route verifies the paired device,
+The optional `activity-resume-prefetch-v1` route uses the server's scoped
+read authorization, including device enrollment in hosted mode. It checks
 profile revision, exact scope, PIN policy and source version before returning
 a bounded page. The TV keeps prepared progress in memory. Only the matching
 verified selection may consume it after rechecking the source. Direct image
