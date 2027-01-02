@@ -39,13 +39,16 @@ export class WorkspaceShellSearchService {
 
     private readonly languageTick = injectTranslationTick();
 
-    /** The global search route's guard and a source it can query. */
-    private readonly canLaunchGlobalSearch = computed(
-        () =>
-            this.runtime.isElectron &&
-            this.routeState
-                .playlists()
-                .some(isWorkspaceGlobalSearchablePlaylist)
+    /** A source the global search can query in this runtime. */
+    private readonly canLaunchGlobalSearch = computed(() =>
+        this.routeState
+            .playlists()
+            .some((playlist) =>
+                isWorkspaceGlobalSearchablePlaylist(
+                    playlist,
+                    this.runtime.supportsXtreamSqliteDataSource
+                )
+            )
     );
 
     /**

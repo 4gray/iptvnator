@@ -137,4 +137,31 @@
         justify-content: flex-start;
         flex-wrap: wrap;
     }
+
+    // Menus in place of the checkboxes: the title and the menus share one
+    // row, and the results count takes the line below.
+    .header.header--compact {
+        padding-block-start: var(--app-space-2-5);
+
+        .header-top {
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--app-space-1) var(--app-space-2-5);
+        }
+
+        .header-left h1 {
+            font-size: var(--app-text-xl);
+        }
+
+        .header-right {
+            display: contents;
+        }
+
+        .results-count {
+            order: 1;
+            flex-basis: 100%;
+            padding-inline: 0;
+        }
+    }
 }

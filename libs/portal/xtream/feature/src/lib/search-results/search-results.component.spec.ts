@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
-import { DatabaseService } from '@iptvnator/services';
+import {
+    DatabaseService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import { SearchResultsComponent } from './search-results.component';
 import { XtreamContentItem } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -112,6 +115,10 @@ describe('SearchResultsComponent global search', () => {
                     },
                 },
                 {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsXtreamSqliteDataSource: true },
+                },
+                {
                     provide: DatabaseService,
                     useValue: {
                         globalSearchContent: jest.fn().mockResolvedValue([]),
@@ -134,6 +141,25 @@ describe('SearchResultsComponent global search', () => {
         expect(component.searchTerm()).toBe('');
         expect(component.isGlobalSearch).toBe(true);
         expect(component.backAvailable).toBe(false);
+    });
+
+    it('leaves the search to the page in a browser, which has no index', async () => {
+        TestBed.overrideProvider(RuntimeCapabilitiesService, {
+            useValue: { supportsXtreamSqliteDataSource: false },
+        });
+        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+        const database = TestBed.inject(DatabaseService);
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+
+        store.searchTerm.set('matrix');
+        component.executeSearch();
+        await Promise.resolve();
+
+        expect(database.globalSearchContent).not.toHaveBeenCalled();
+        expect(store.searchError()).toBe(false);
+        expect(store.isSearching()).toBe(false);
     });
 
     it('keeps the global query and type filters when search fails', async () => {
@@ -545,6 +571,29 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(store.searchContent).toHaveBeenCalledTimes(1);
     });
 
+    it('feeds the phone menus and applies their choices', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+        expect(component.compactFilters()).toBe(false);
+        expect(component.filterMenuTypes().map(({ key }) => key)).toEqual([
+            'live',
+            'movie',
+            'series',
+        ]);
+        const keys = () => component.filterMenuOptions().map(({ key }) => key);
+        expect(keys()).toEqual(
+            component.isGlobalSearch ? ['visible', 'group'] : ['visible']
+        );
+
+        const before = component.excludeHidden();
+        component.updateOption('visible', !before);
+        expect(component.filterMenuOptions()[0].checked).toBe(!before);
+        component.updateOption('group', false);
+        expect(component.groupByPlaylist()).toBe(false);
+        localStorage.clear();
+    });
+
     it('changes the reset identity on filter-only transitions', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const component = TestBed.runInInjectionContext(
@@ -592,6 +641,10 @@ describe('SearchResultsComponent search trigger', () => {
                         },
                         queryParamMap: queryParams.asObservable(),
                     },
+                },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsXtreamSqliteDataSource: true },
                 },
                 {
                     provide: DatabaseService,

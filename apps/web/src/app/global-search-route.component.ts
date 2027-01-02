@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     untracked,
@@ -15,14 +16,23 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     buildStalkerDetailNavigationTarget,
     buildStalkerStateItem,
+    buildXtreamNavigationTarget,
     queryParamSignal,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { ParentalLockService } from '@iptvnator/services';
+import {
+    ParentalLockService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import {
     GLOBAL_SEARCH_MIN_LENGTH,
     isStalkerAccountPlaylist,
+    isXtreamAccountPlaylist,
 } from '@iptvnator/shared/interfaces';
+import {
+    PwaXtreamGlobalSearchService,
+    type PwaXtreamSearchType,
+} from './pwa-xtream-global-search.service';
 import { StalkerGlobalSearchService } from './stalker-global-search.service';
 import type {
     StalkerGlobalSearchContext,
@@ -57,6 +67,14 @@ export class GlobalSearchRouteComponent {
     private readonly stalkerSources = computed(() =>
         this.playlists().filter(isStalkerAccountPlaylist)
     );
+    /** The browser has no SQLite index: Xtream sources are searched here. */
+    private readonly xtream = inject(RuntimeCapabilitiesService)
+        .supportsXtreamSqliteDataSource
+        ? null
+        : inject(PwaXtreamGlobalSearchService);
+    private readonly xtreamSources = computed(() =>
+        this.xtream ? this.playlists().filter(isXtreamAccountPlaylist) : []
+    );
     readonly term = queryParamSignal(inject(ActivatedRoute), 'q', (term) =>
         (term ?? '').trim()
     );
@@ -70,8 +88,19 @@ export class GlobalSearchRouteComponent {
         lockVersion: this.parentalLock.version(),
     }));
     readonly groups = this.preview.groups;
-    readonly searchingPlaylists = computed(() =>
-        this.groups().some(({ loading }) => loading)
+    readonly xtreamGroups = computed(() => this.xtream?.groups() ?? []);
+    readonly waitingXtreamSources = computed(
+        () => this.xtream?.waiting().length ?? 0
+    );
+    /** A source's own search starts at three characters, this page at two. */
+    readonly canOpenSourceSearch = computed(() => this.term().length >= 3);
+    readonly failedXtreamSources = computed(() =>
+        this.xtreamGroups().filter(({ state }) => state === 'failed')
+    );
+    readonly searchingPlaylists = computed(
+        () =>
+            this.groups().some(({ loading }) => loading) ||
+            this.xtreamGroups().some(({ state }) => state === 'loading')
     );
     readonly failedPlaylists = computed(() =>
         this.groups().filter(({ hasError }) => hasError)
@@ -93,11 +122,68 @@ export class GlobalSearchRouteComponent {
                     });
                 }
             }
+            for (const group of this.xtreamGroups()) {
+                for (const item of group.items) {
+                    const type = item.type as PwaXtreamSearchType;
+                    results.push({
+                        id: `xtream:${group.playlistId}:${type}:${item.xtream_id}`,
+                        playlist_id: group.playlistId,
+                        playlist_name: group.playlistName,
+                        title: item.title,
+                        poster_url: item.poster_url,
+                        type,
+                        open: () => {
+                            const target = buildXtreamNavigationTarget({
+                                playlistId: group.playlistId,
+                                type,
+                                categoryId: item.category_id,
+                                itemId: item.xtream_id,
+                                title: item.title,
+                                imageUrl: item.poster_url,
+                            });
+                            void this.router.navigate(target.link, {
+                                state: target.state,
+                            });
+                        },
+                    });
+                }
+            }
             return results;
         }
     );
 
     constructor() {
+        const xtream = this.xtream;
+        if (xtream) {
+            inject(DestroyRef).onDestroy(() => xtream.clear());
+            effect(() => {
+                const term = this.term();
+                const filters = this.filters();
+                const sources = this.xtreamSources();
+                const excludeHidden = this.results()?.excludeHidden() ?? false;
+                const lockVersion = this.parentalLock.version();
+                const types = (['live', 'movie', 'series'] as const).filter(
+                    (type) => filters[type]
+                );
+                untracked(() => {
+                    if (
+                        term.length < GLOBAL_SEARCH_MIN_LENGTH ||
+                        !types.length ||
+                        !sources.length
+                    ) {
+                        xtream.clear();
+                        return;
+                    }
+                    void xtream.search({
+                        term,
+                        types,
+                        excludeHidden,
+                        sources,
+                        lockVersion,
+                    });
+                });
+            });
+        }
         effect(() => {
             const { term, movies, series, sources } = this.context();
             if (
@@ -108,6 +194,14 @@ export class GlobalSearchRouteComponent {
                 untracked(() => this.preview.search(this.context));
             }
         });
+    }
+
+    loadWaitingXtreamSources(): void {
+        void this.xtream?.loadWaiting();
+    }
+
+    retryXtream(playlistId: string): void {
+        void this.xtream?.retry(playlistId);
     }
 
     retryStalker(playlistId: string): void {

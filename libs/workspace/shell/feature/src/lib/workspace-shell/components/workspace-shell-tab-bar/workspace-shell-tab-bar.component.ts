@@ -45,6 +45,9 @@ const TAB_BAR_SLOTS = 4;
 /** Sections that give way first when a source has more than fit. */
 const OVERFLOW_FIRST: ReadonlySet<string> = new Set(['radio']);
 
+/** The header's search field already opens it, so it needs no tab. */
+const GLOBAL_SEARCH_PATH = '/workspace/search';
+
 /**
  * True on a touch phone, the only place the tab bar is shown. The shell
  * renders the bar from this, so other windows carry no hidden copy of
@@ -84,7 +87,12 @@ export function splitTabBarLinks(
     const isHome = (link: PortalRailLink) =>
         link.path.join('/') === '/workspace/dashboard';
     const home = workspaceLinks.filter(isHome);
-    const rest = workspaceLinks.filter((link) => !isHome(link));
+    const isSearch = (link: PortalRailLink) =>
+        link.path.join('/') === GLOBAL_SEARCH_PATH;
+    const rest = [
+        ...workspaceLinks.filter((link) => !isHome(link) && !isSearch(link)),
+        ...workspaceLinks.filter(isSearch),
+    ];
     const sections = [
         ...primaryContextLinks.filter(
             (l) => !OVERFLOW_FIRST.has(l.section ?? '')

@@ -161,9 +161,9 @@ The shell is intentionally split into four persistent regions:
     Navigation uses icons with localized tooltips and accessible names;
     visible captions are omitted to keep long translations from crowding it.
 
-    1. Static workspace links for dashboard, sources, global favorites, and
-       recently viewed. The routed global-search rail link is Electron-only
-       because its data source is the SQLite worker bridge.
+    1. Static workspace links for dashboard, sources, global search, global
+       favorites, and recently viewed. Global search reads the SQLite worker
+       bridge on desktop and searches the portals itself in a browser.
     2. Provider-aware context links derived from the active or current playlist.
     3. Settings remains a persistent footer shortcut in the rail. In
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
@@ -643,13 +643,22 @@ Search is shell-owned and route-aware:
 1. On the dashboard, an active Xtream source keeps its advanced search
    (Enter opens that source's search page). Otherwise the desktop app makes
    the field a launcher for global search ("Search all playlists...", Enter
-   opens `/workspace/search?q=`). Without global search (the PWA, or no
-   searchable source) the field is left out.
+   opens `/workspace/search?q=`). Without a searchable source the field is
+   left out; a browser counts Xtream and Stalker sources only, because M3U
+   channels are searched through the desktop index.
 2. Enabled on sources routes.
-3. Enabled for `/workspace/search`, which is the Electron-only routed
-   global-search view. `Ctrl/Cmd+F` in Electron opens this route and
-   focuses/selects the header search input instead of opening a fullscreen
-   dialog.
+3. Enabled for `/workspace/search`, the routed global-search view, in
+   every runtime. `Ctrl/Cmd+F` opens this route in Electron only (a browser
+   keeps its own find) and focuses/selects the header search input instead
+   of opening a fullscreen dialog. In a browser the page itself searches
+   the Xtream sources (`PwaXtreamGlobalSearchService`): the source whose
+   catalog is in memory is searched at once, every other source waits for
+   the "Search the remaining sources" button, because it has to download
+   its whole catalog first. Two sources load at a time, each source shows
+   at most 20 matches per kind with a link to its own search, and catalogs
+   the search loaded are released again past a budget of 300,000 rows. The
+   phone tab bar keeps the link in More: the header field already opens
+   it.
 4. Enabled for supported Xtream and Stalker content/search views.
 5. Placeholder text and search handling vary by provider and section.
 6. Input changes are debounced before route/store updates are applied.

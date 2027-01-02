@@ -2068,6 +2068,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "無法搜尋 {{playlist}}。",
             "GLOBAL_SEARCH_MORE_VOD": "查看 {{playlist}} 的更多結果",
             "GLOBAL_SEARCH_MORE_SERIES": "查看 {{playlist}} 的更多影集",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "搜尋其餘來源（{{count}}）",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "將先下載其目錄。",
+            "ALL_TYPES": "所有類型",
+            "TYPES": "內容類型",
+            "OPTIONS": "搜尋選項",
             "GLOBAL_INITIAL_DESCRIPTION": "輸入標題或頻道名稱以搜尋您的來源。",
             "STALKER_INITIAL_DESCRIPTION": "輸入電影或影集名稱以搜尋此入口網站。",
             "LOADING_MORE_RESULTS": "正在載入更多結果…"
