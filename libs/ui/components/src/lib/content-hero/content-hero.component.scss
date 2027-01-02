@@ -461,6 +461,8 @@
     }
 
     .action-buttons {
+        // The row spans the column so the primary can take the spare width.
+        align-self: stretch;
         // Leave room for the primary label when a classic scrollbar takes space.
         gap: 6px 4px;
     }
@@ -475,9 +477,9 @@
     // of hiding behind the whole text column: the artwork keeps its shape
     // at the top and dissolves into the page where the title starts.
     .hero:not(.hero--compact) {
-        --hero-art-height: calc(56.25cqw + 88px);
+        --hero-art-height: calc(75cqw + 88px);
         // The title starts over the lower, already fading part of the art.
-        --hero-art-clear: calc(56.25cqw - 44px);
+        --hero-art-clear: calc(75cqw - 44px);
 
         .hero__backdrop,
         .hero__trailer,

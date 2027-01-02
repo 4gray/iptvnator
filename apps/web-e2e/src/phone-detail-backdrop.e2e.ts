@@ -54,6 +54,10 @@ test('@mobile @xtream a phone shows the backdrop above the movie title', async (
     const actions = await top('.action-buttons');
     expect(backdrop.bottom).toBeLessThan(actions.top);
 
+    // The primary action takes the width the icon actions leave.
+    const play = await top('app-detail-action-button');
+    expect(play.width).toBeGreaterThan(180);
+
     // The title, the chips and the primary action fit the first screen.
     expect(actions.bottom).toBeLessThan(844 - 56);
 });
