@@ -31,6 +31,7 @@ class StubWebPlayerViewComponent {
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
+    readonly revealSourceList = input<() => void>();
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();
@@ -126,6 +127,20 @@ describe('PortalInlinePlayerComponent sources picker', () => {
         return fixture.debugElement.query(By.directive(VodSourcesChipComponent))
             .componentInstance;
     }
+
+    it('only offers a way to the list when the detail page renders it', () => {
+        fixture.detectChanges();
+        const player: StubWebPlayerViewComponent = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance;
+        expect(player.revealSourceList()).toEqual(expect.any(Function));
+
+        fixture.componentRef.setInput('allSources', [
+            descriptor('playlist-1', true),
+        ]);
+        fixture.detectChanges();
+        expect(player.revealSourceList()).toBeUndefined();
+    });
 
     it('shows auto-failover as it actually is, not as off by default', () => {
         fixture.componentRef.setInput('sourcesAutoFailoverEnabled', true);

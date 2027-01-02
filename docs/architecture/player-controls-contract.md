@@ -143,6 +143,9 @@ the HTTP status for the same playlist URL before the first manifest loads.
 The renderer ignores the loader's message and response body.
 Embedded MPV uses the same explanations for bounded opening errors from
 libmpv. Retry and reconnect continue to own their respective actions.
+When a movie has other copies, a terminal embedded MPV error also offers
+**Try another source** beside Retry. It leads to the movie's
+[Where to watch section](./vod-multi-source.md#the-chip-in-the-player).
 
 `SourcePlaybackStatusService` holds only a playlist ID and the result of
 the current inline playback attempt for the Xtream switcher. Playback

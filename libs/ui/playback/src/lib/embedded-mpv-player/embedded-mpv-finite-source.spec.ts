@@ -1,5 +1,8 @@
 import type { EmbeddedMpvSession } from '@iptvnator/shared/interfaces';
-import { isFiniteEmbeddedMpvSource } from './embedded-mpv-finite-source';
+import {
+    embeddedMpvTimeUpdate,
+    isFiniteEmbeddedMpvSource,
+} from './embedded-mpv-finite-source';
 
 function session(
     durationSeconds: number | null,
@@ -14,6 +17,19 @@ function session(
         stats: { bufferedAheadSeconds },
     } as EmbeddedMpvSession;
 }
+
+describe('embeddedMpvTimeUpdate', () => {
+    it('distinguishes a failure from a pause at the same position', () => {
+        const position = { currentTime: 12, duration: 90, playing: false };
+        expect(embeddedMpvTimeUpdate(session(90, 12, 0, 'paused'))).toEqual(
+            position
+        );
+        expect(embeddedMpvTimeUpdate(session(90, 12, 0, 'error'))).toEqual({
+            ...position,
+            playbackFailed: true,
+        });
+    });
+});
 
 describe('isFiniteEmbeddedMpvSource', () => {
     it('recognizes a film right after it opened', () => {

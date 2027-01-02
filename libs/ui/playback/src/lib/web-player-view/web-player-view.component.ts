@@ -120,8 +120,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      * the stage the fullscreen channel panel tracks, so the panel sits inside
      * the fullscreen element and survives the same remounts.
      */
-    readonly fullscreenSurface: HTMLElement = inject(ElementRef<HTMLElement>)
-        .nativeElement;
+    readonly fullscreenSurface = inject(ElementRef<HTMLElement>).nativeElement;
     private readonly embeddedMpvPlayer =
         viewChild<EmbeddedMpvPlayerComponent>('embeddedMpvPlayer');
     readonly channelPanelAvailable = createChannelPanelAvailability(
@@ -175,6 +174,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         null
     );
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
+    readonly revealSourceList = input<() => void>();
     /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
 
