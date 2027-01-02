@@ -214,7 +214,7 @@ export class WorkspaceShellRailComponent {
         if (!rail || !footer || !link || this.phoneViewport()) {
             return 0;
         }
-        const gap = parseFloat(getComputedStyle(rail).rowGap) || 0;
+        const gap = px(getComputedStyle(rail).rowGap);
         // The menu's own host element follows its trigger and has no box.
         const before =
             rail.querySelector('.rail-overflow') ??
@@ -228,9 +228,9 @@ export class WorkspaceShellRailComponent {
             const region = divider.parentElement;
             this.toolsGroupChrome =
                 divider.offsetHeight +
-                parseFloat(style.marginTop) +
-                parseFloat(style.marginBottom) +
-                2 * (region ? parseFloat(getComputedStyle(region).rowGap) : 0);
+                px(style.marginTop) +
+                px(style.marginBottom) +
+                2 * (region ? px(getComputedStyle(region).rowGap) : 0);
         }
         return resolveRailOverflowCount({
             chrome: tools > 0 && !divider ? this.toolsGroupChrome : 0,
@@ -244,6 +244,11 @@ export class WorkspaceShellRailComponent {
                 : 0,
         });
     }
+}
+
+/** A computed length in pixels; 0 for `normal`, `auto` or nothing. */
+function px(value: string): number {
+    return parseFloat(value) || 0;
 }
 
 const SERVER_ICONS: Record<ServerConnectionState, string> = {
