@@ -114,6 +114,35 @@ function getIpcMainHandler(channel: string): (...args: unknown[]) => unknown {
     return match[1];
 }
 
+it('rejects navigation IPC for an unknown session or launch', () => {
+    expect(
+        getIpcMainHandler('REQUEST_EXTERNAL_PLAYER_NEXT')(
+            {},
+            'unknown-session',
+            'unknown-launch'
+        )
+    ).toBe(false);
+    expect(
+        getIpcMainHandler('REQUEST_EXTERNAL_PLAYER_PREVIOUS')(
+            {},
+            'unknown-session',
+            'unknown-launch'
+        )
+    ).toBe(false);
+    expect(
+        getIpcMainHandler('SET_EXTERNAL_PLAYER_NAVIGATION_STATE')(
+            {},
+            'unknown-session',
+            'unknown-launch',
+            {
+                canPrevious: true,
+                canNext: true,
+                autoplay: true,
+            }
+        )
+    ).toBe(false);
+});
+
 describe('player.events Flatpak launch helpers', () => {
     it('detects Flatpak only on Linux when /.flatpak-info exists', () => {
         expect(

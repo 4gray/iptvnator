@@ -8,6 +8,7 @@ import type { MiniPlayerSession } from './mini-player.service';
 import { of } from 'rxjs';
 import {
     episodeAfter,
+    episodeBefore,
     MiniPlayerNextEpisodeService,
 } from './mini-player-next-episode.service';
 import {
@@ -17,7 +18,12 @@ import {
 
 function row(id: number, season: number, number: number): SecondStreamEpisode {
     return {
-        episode: { id: String(id), episode_num: number, season },
+        episode: {
+            id: String(id),
+            episode_num: number,
+            season,
+            title: `Episode ${number}`,
+        },
         season,
         position: null,
     } as unknown as SecondStreamEpisode;
@@ -54,6 +60,22 @@ function session(patch: Partial<MiniPlayerSession> = {}): MiniPlayerSession {
 }
 
 describe('episodeAfter', () => {
+    it('finds the previous episode across seasons and refuses the first/unknown episode', () => {
+        expect(
+            episodeBefore(
+                rows,
+                info({ contentXtreamId: 21, seasonNumber: 2, episodeNumber: 1 })
+            )
+        ).toBe(rows[1]);
+        expect(episodeBefore(rows, info())).toBeNull();
+        expect(
+            episodeBefore(
+                rows,
+                info({ contentXtreamId: 99, episodeNumber: undefined })
+            )
+        ).toBeNull();
+    });
+
     it('follows the list order across seasons', () => {
         expect(episodeAfter(rows, info())).toBe(rows[1]);
         expect(episodeAfter(rows, info({ contentXtreamId: 12 }))).toBe(rows[2]);
@@ -106,6 +128,38 @@ describe('MiniPlayerNextEpisodeService', () => {
     }
     const signal = new AbortController().signal;
 
+    it('reads availability and next title without resolving or opening any stream', async () => {
+        const { service, vod } = setup();
+        const playing = session({
+            playback: {
+                ...session().playback,
+                contentInfo: info({ contentXtreamId: 12, episodeNumber: 2 }),
+            },
+        });
+        await expect(service.availability(playing, signal)).resolves.toEqual({
+            canPrevious: true,
+            canNext: true,
+            nextTitle: 'Episode 1',
+        });
+        expect(vod.episodes).toHaveBeenCalledTimes(1);
+        expect(vod.resolveEpisode).not.toHaveBeenCalled();
+    });
+
+    it('reports no next at the series boundary without guessing', async () => {
+        const { service, vod } = setup();
+        const playing = session({
+            playback: {
+                ...session().playback,
+                contentInfo: info({ contentXtreamId: 21, seasonNumber: 2 }),
+            },
+        });
+        await expect(service.availability(playing, signal)).resolves.toEqual({
+            canPrevious: true,
+            canNext: false,
+        });
+        expect(vod.resolveEpisode).not.toHaveBeenCalled();
+    });
+
     it('resolves the episode after the playing one of an Xtream series', async () => {
         const { service, vod, next } = setup();
 
@@ -125,6 +179,28 @@ describe('MiniPlayerNextEpisodeService', () => {
             expect.anything(),
             rows[1]
         );
+    });
+
+    it('resolves the previous episode across seasons through the same app source resolver', async () => {
+        const { service, vod, next } = setup();
+        const playing = session({
+            playback: {
+                ...session().playback,
+                contentInfo: info({
+                    contentXtreamId: 21,
+                    seasonNumber: 2,
+                    episodeNumber: 1,
+                }),
+            },
+        });
+        await expect(service.next(playing, signal, -1)).resolves.toBe(next);
+        expect(vod.resolveEpisode).toHaveBeenCalledWith(
+            expect.anything(),
+            rows[1]
+        );
+        vod.resolveEpisode.mockClear();
+        await expect(service.next(session(), signal, -1)).resolves.toBeNull();
+        expect(vod.resolveEpisode).not.toHaveBeenCalled();
     });
 
     it('reads a Stalker series from the row its page showed', async () => {

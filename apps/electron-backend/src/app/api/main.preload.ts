@@ -73,6 +73,8 @@ import type {
     ElectronBridgeRemoteControlStatus,
     ElectronBridgeTrustOptions,
     ElectronBridgeWindowState,
+    ExternalPlayerNavigationEvent,
+    ExternalPlayerNavigationState,
     ExternalPlayerSession,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
@@ -97,6 +99,7 @@ import {
 
 const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
 const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
+const EXTERNAL_PLAYER_NAVIGATION = 'EXTERNAL_PLAYER_NAVIGATION';
 const EMBEDDED_MPV_SESSION_UPDATE = 'EMBEDDED_MPV_SESSION_UPDATE';
 const DB_OPERATION_EVENT = 'DB_OPERATION_EVENT';
 const PLAYLIST_REFRESH_EVENT = 'PLAYLIST:REFRESH_EVENT';
@@ -361,6 +364,16 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on('playback-position-update', handler);
         return () => ipcRenderer.off('playback-position-update', handler);
     },
+    onExternalPlayerNavigation: (
+        callback: (data: ExternalPlayerNavigationEvent) => void
+    ) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            data: ExternalPlayerNavigationEvent
+        ) => callback(data);
+        ipcRenderer.on(EXTERNAL_PLAYER_NAVIGATION, handler);
+        return () => ipcRenderer.off(EXTERNAL_PLAYER_NAVIGATION, handler);
+    },
     onExternalPlayerSessionUpdate: (
         callback: (data: ExternalPlayerSession) => void
     ) => {
@@ -582,6 +595,25 @@ const electronApi: ElectronBridgeApi = {
             headers,
             launchId,
             requestId
+        ),
+    requestExternalPlayerNext: (sessionId: string, launchId: string) =>
+        ipcRenderer.invoke('REQUEST_EXTERNAL_PLAYER_NEXT', sessionId, launchId),
+    requestExternalPlayerPrevious: (sessionId: string, launchId: string) =>
+        ipcRenderer.invoke(
+            'REQUEST_EXTERNAL_PLAYER_PREVIOUS',
+            sessionId,
+            launchId
+        ),
+    setExternalPlayerNavigationState: (
+        sessionId: string,
+        launchId: string,
+        state: ExternalPlayerNavigationState
+    ) =>
+        ipcRenderer.invoke(
+            'SET_EXTERNAL_PLAYER_NAVIGATION_STATE',
+            sessionId,
+            launchId,
+            state
         ),
     closeExternalPlayerSession: (sessionId: string, exact?: boolean) =>
         ipcRenderer.invoke(

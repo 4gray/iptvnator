@@ -8,20 +8,31 @@ jest.mock('./external-player-runtime', () => {
     );
     return {
         traceExternalPlayer: jest.fn(),
+        sendExternalPlayerNavigation: jest.fn(),
         externalPlayerSessions: new ExternalPlayerSessionRegistry(jest.fn()),
     };
 });
 
 import { EventEmitter } from 'events';
 import { createConnection } from 'net';
-import { externalPlayerSessions } from './external-player-runtime';
+import {
+    externalPlayerSessions,
+    sendExternalPlayerNavigation,
+} from './external-player-runtime';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import {
     MPV_IPC_COMMAND_TIMEOUT_MS,
     MpvIpcCommandError,
     sendMpvCommand,
 } from './mpv-ipc-command';
-import { loadFreshMpvMedia, markMpvOpened } from './mpv-ipc-playback';
+import {
+    loadFreshMpvMedia,
+    markMpvOpened,
+    requestExternalPlayerNext,
+    requestExternalPlayerPrevious,
+    setExternalPlayerNavigationState,
+    mpvMediaObservation,
+} from './mpv-ipc-playback';
 
 type SocketMock = EventEmitter & {
     write: jest.Mock;
@@ -76,6 +87,268 @@ describe('sendMpvCommand', () => {
 
     afterEach(() => {
         jest.useRealTimers();
+    });
+
+    it.each(['eof', 'manual', 'foreign', 'stop', 'disconnect', 'stale'])(
+        'fences owned navigation: %s',
+        async (scenario) => {
+            const socket = nextSocket();
+            const controller = new AbortController();
+            const onNavigation = jest.fn();
+            const onOutcome = jest.fn();
+            let requestNext: (() => boolean) | undefined;
+            const pending = sendMpvCommand(
+                socketPath,
+                'loadfile',
+                [streamUrl, 'replace'],
+                {
+                    media: {
+                        signal: controller.signal,
+                        onOutcome,
+                        onNavigation,
+                        bindNavigation: (request) => {
+                            requestNext = request;
+                            return () => {
+                                requestNext = undefined;
+                            };
+                        },
+                    },
+                }
+            );
+            socket.emit('connect');
+            reply(socket, {
+                request_id: writtenRequest(socket).request_id,
+                error: 'success',
+                data: { playlist_entry_id: 42 },
+            });
+            await pending;
+            const subscription = JSON.parse(
+                String(socket.write.mock.calls[1][0])
+            );
+            const id = subscription.request_id;
+            expect(subscription.command).toEqual([
+                'observe_property',
+                id,
+                'playlist',
+            ]);
+            expect(requestNext?.()).toBe(false);
+            reply(
+                socket,
+                { request_id: id, error: 'success' },
+                {
+                    event: 'property-change',
+                    id,
+                    name: 'playlist',
+                    data: [{ id: 42 }],
+                },
+                { event: 'start-file', playlist_entry_id: 42 },
+                { event: 'file-loaded' }
+            );
+            if (scenario === 'manual') {
+                reply(socket, {
+                    event: 'client-message',
+                    args: ['iptvnator-next', 'extra'],
+                });
+                expect(onNavigation).not.toHaveBeenCalled();
+                expect(requestNext?.()).toBe(true);
+                expect(onNavigation).toHaveBeenLastCalledWith(
+                    42,
+                    'next-requested'
+                );
+                reply(socket, {
+                    event: 'client-message',
+                    args: ['iptvnator-next', '42'],
+                });
+                reply(socket, {
+                    event: 'client-message',
+                    args: ['iptvnator-previous', '43'],
+                });
+                expect(onNavigation).toHaveBeenCalledTimes(2);
+                reply(socket, {
+                    event: 'client-message',
+                    args: ['iptvnator-previous', '42'],
+                });
+                expect(onNavigation).toHaveBeenLastCalledWith(
+                    42,
+                    'previous-requested'
+                );
+                expect(onNavigation).toHaveBeenCalledTimes(3);
+                expect(
+                    socket.write.mock.calls.map(
+                        ([line]) => JSON.parse(String(line)).command
+                    )
+                ).toContainEqual([
+                    'script-message-to',
+                    'iptvnator_navigation',
+                    'set-entry',
+                    '42',
+                ]);
+                onNavigation.mockClear();
+            }
+            if (scenario === 'foreign') {
+                reply(socket, {
+                    event: 'property-change',
+                    id,
+                    name: 'playlist',
+                    data: [{ id: 42 }, { id: 43 }],
+                });
+                expect(requestNext?.()).toBe(false);
+            }
+            if (scenario === 'stop')
+                reply(socket, {
+                    event: 'end-file',
+                    playlist_entry_id: 42,
+                    reason: 'stop',
+                });
+            if (scenario === 'disconnect') socket.emit('close');
+            if (scenario === 'stale')
+                reply(socket, { event: 'start-file', playlist_entry_id: 43 });
+            reply(
+                socket,
+                { event: 'end-file', playlist_entry_id: 42, reason: 'eof' },
+                { event: 'end-file', playlist_entry_id: 42, reason: 'eof' }
+            );
+            if (scenario === 'eof' || scenario === 'manual') {
+                expect(onNavigation).toHaveBeenCalledTimes(1);
+                expect(onNavigation).toHaveBeenCalledWith(42, 'ended');
+            } else expect(onNavigation).not.toHaveBeenCalled();
+            controller.abort();
+            expect(requestNext).toBeUndefined();
+        }
+    );
+
+    it('reuses only the exact active session and launch for a native Next request', async () => {
+        const session = externalPlayerSessions.beginSession({
+            player: 'mpv',
+            launchId: 'synthetic-episode',
+            title: 'Synthetic',
+            streamUrl,
+            contentInfo: {
+                playlistId: 'synthetic-playlist',
+                contentXtreamId: 1,
+                contentType: 'episode',
+            },
+        });
+        const socket = nextSocket();
+        const controller = new AbortController();
+        const pending = sendMpvCommand(
+            socketPath,
+            'loadfile',
+            [streamUrl, 'replace'],
+            {
+                media: mpvMediaObservation(
+                    session.id,
+                    controller.signal,
+                    () => true
+                ),
+            }
+        );
+        socket.emit('connect');
+        reply(socket, {
+            request_id: writtenRequest(socket).request_id,
+            error: 'success',
+            data: { playlist_entry_id: 42 },
+        });
+        await pending;
+        const id = JSON.parse(String(socket.write.mock.calls[1][0])).request_id;
+        reply(
+            socket,
+            { request_id: id, error: 'success' },
+            {
+                event: 'property-change',
+                id,
+                name: 'playlist',
+                data: [{ id: 42 }],
+            },
+            { event: 'start-file', playlist_entry_id: 42 },
+            { event: 'file-loaded' }
+        );
+        const hints = {
+            canPrevious: true,
+            canNext: true,
+            nextTitle: 'Example\n title',
+            autoplay: true,
+        };
+        expect(
+            setExternalPlayerNavigationState(session.id, 'old-launch', hints)
+        ).toBe(false);
+        expect(
+            setExternalPlayerNavigationState(session.id, 'synthetic-episode', {
+                ...hints,
+                canNext: 'yes',
+            })
+        ).toBe(false);
+        expect(
+            setExternalPlayerNavigationState(
+                session.id,
+                'synthetic-episode',
+                hints
+            )
+        ).toBe(true);
+        expect(
+            socket.write.mock.calls.map(
+                ([line]) => JSON.parse(String(line)).command
+            )
+        ).toContainEqual([
+            'script-message-to',
+            'iptvnator_navigation',
+            'set-state',
+            '42',
+            'true',
+            'true',
+            'Example  title',
+            'true',
+        ]);
+        expect(requestExternalPlayerNext(session.id, 'old-launch')).toBe(false);
+        expect(
+            requestExternalPlayerNext('wrong-session', 'synthetic-episode')
+        ).toBe(false);
+        expect(requestExternalPlayerNext(session.id, 'synthetic-episode')).toBe(
+            true
+        );
+        expect(sendExternalPlayerNavigation).toHaveBeenCalledWith({
+            sessionId: session.id,
+            launchId: 'synthetic-episode',
+            playlistEntryId: 42,
+            type: 'next-requested',
+        });
+        expect(requestExternalPlayerPrevious(session.id, 'old-launch')).toBe(
+            false
+        );
+        expect(
+            requestExternalPlayerPrevious(session.id, 'synthetic-episode')
+        ).toBe(true);
+        expect(sendExternalPlayerNavigation).toHaveBeenLastCalledWith({
+            sessionId: session.id,
+            launchId: 'synthetic-episode',
+            playlistEntryId: 42,
+            type: 'previous-requested',
+        });
+        reply(socket, {
+            event: 'property-change',
+            id,
+            name: 'playlist',
+            data: [{ id: 42 }, { id: 43 }],
+        });
+        expect(requestExternalPlayerNext(session.id, 'synthetic-episode')).toBe(
+            false
+        );
+        expect(
+            requestExternalPlayerPrevious(session.id, 'synthetic-episode')
+        ).toBe(false);
+        expect(
+            socket.write.mock.calls.map(
+                ([line]) => JSON.parse(String(line)).command
+            )
+        ).toContainEqual([
+            'script-message-to',
+            'iptvnator_navigation',
+            'clear-entry',
+            '42',
+        ]);
+        expect(sendExternalPlayerNavigation).toHaveBeenCalledTimes(2);
+        controller.abort();
+        externalPlayerSessions.markClosed(session.id);
     });
 
     it('opens a socketless guide launch without confirming media', () => {

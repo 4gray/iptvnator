@@ -10,7 +10,8 @@ import {
     playbackForReturn,
     type MiniPlayerPlayback,
     type MiniPlayerNextEpisode,
-    type MiniPlayerSession,
+    type SeriesNavigationContext,
+    type SeriesNeighborAvailability,
 } from './mini-player-session';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -29,17 +30,50 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
     private readonly vod = inject(SecondStreamVodService);
     private readonly playlists = inject(PlaylistsService);
 
-    async next(
-        session: MiniPlayerSession,
+    async availability(
+        session: SeriesNavigationContext,
         signal: AbortSignal
-    ): Promise<MiniPlayerPlayback | null> {
+    ): Promise<SeriesNeighborAvailability> {
+        const loaded = await this.loadEpisodes(session, signal);
+        if (!loaded) return { canPrevious: false, canNext: false };
+        const { episodes, info } = loaded;
+        const next = episodeAfter(episodes, info);
+        const previous = episodeBefore(episodes, info);
+        return {
+            canPrevious: !!previous,
+            canNext: !!next,
+            ...(next?.episode.title
+                ? { nextTitle: next.episode.title.slice(0, 200) }
+                : {}),
+        };
+    }
+
+    private async loadEpisodes(
+        session: SeriesNavigationContext,
+        signal: AbortSignal
+    ) {
         const info = playbackForReturn(session)?.contentInfo;
         if (info?.contentType !== 'episode') return null;
         const series = await this.series(session, info);
         signal.throwIfAborted();
         if (!series) return null;
         const episodes = await this.vod.episodes(series, signal);
-        const following = episodeAfter(episodes, info);
+        signal.throwIfAborted();
+        return { info, series, episodes };
+    }
+
+    async next(
+        session: SeriesNavigationContext,
+        signal: AbortSignal,
+        direction: 1 | -1 = 1
+    ): Promise<MiniPlayerPlayback | null> {
+        const loaded = await this.loadEpisodes(session, signal);
+        if (!loaded) return null;
+        const { info, series, episodes } = loaded;
+        const following =
+            direction === 1
+                ? episodeAfter(episodes, info)
+                : episodeBefore(episodes, info);
         if (!following) return null;
         const { playback } = await this.vod.resolveEpisode(series, following);
         signal.throwIfAborted();
@@ -70,7 +104,7 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
 
     /** The series of the playing episode, as the page-free services take it. */
     private async series(
-        session: MiniPlayerSession,
+        session: SeriesNavigationContext,
         info: PlayerContentInfo
     ): Promise<UnifiedCollectionItem | null> {
         // Favorites and Recently viewed keep the very item in their entry. A
@@ -149,6 +183,21 @@ export function episodeAfter(
     episodes: readonly SecondStreamEpisode[],
     info: PlayerContentInfo
 ): SecondStreamEpisode | null {
+    return episodeNeighbor(episodes, info, 1);
+}
+
+export function episodeBefore(
+    episodes: readonly SecondStreamEpisode[],
+    info: PlayerContentInfo
+): SecondStreamEpisode | null {
+    return episodeNeighbor(episodes, info, -1);
+}
+
+function episodeNeighbor(
+    episodes: readonly SecondStreamEpisode[],
+    info: PlayerContentInfo,
+    direction: 1 | -1
+): SecondStreamEpisode | null {
     const playing = info.activityIdentity;
     if (playing?.provider === 'stalker' && playing.kind === 'episode') {
         const index = episodes.findIndex(
@@ -161,7 +210,7 @@ export function episodeAfter(
                 row.id === playing.id &&
                 row.episodeNumber === playing.episodeNumber
         );
-        return index < 0 ? null : (episodes[index + 1] ?? null);
+        return index < 0 ? null : (episodes[index + direction] ?? null);
     }
     let index = episodes.findIndex(
         (row) => Number(row.episode.id) === info.contentXtreamId
@@ -173,5 +222,5 @@ export function episodeAfter(
                 Number(row.episode.episode_num) === info.episodeNumber
         );
     }
-    return index < 0 ? null : (episodes[index + 1] ?? null);
+    return index < 0 ? null : (episodes[index + direction] ?? null);
 }

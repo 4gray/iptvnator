@@ -2,6 +2,9 @@ import { ipcMain } from 'electron';
 import {
     CLOSE_EXTERNAL_PLAYER_SESSION,
     LIST_EXTERNAL_PLAYER_SESSIONS,
+    REQUEST_EXTERNAL_PLAYER_NEXT,
+    REQUEST_EXTERNAL_PLAYER_PREVIOUS,
+    SET_EXTERNAL_PLAYER_NAVIGATION_STATE,
     type ExternalPlayerName,
     PLAYBACK_SET_KEEP_AWAKE,
     PlayerContentInfo,
@@ -23,6 +26,11 @@ import {
     externalPlayerSessions,
     traceExternalPlayer,
 } from './external-player-runtime';
+import {
+    requestExternalPlayerNext,
+    requestExternalPlayerPrevious,
+    setExternalPlayerNavigationState,
+} from './mpv-ipc-playback';
 import { openMpvPlayer, setMpvReuseInstance } from './mpv-session.service';
 import { openVlcPlayer, setVlcReuseInstance } from './vlc-session.service';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
@@ -204,6 +212,24 @@ ipcMain.handle(
     async (_event, sessionId: string, exact?: boolean) => {
         return externalPlayerSessions.closeSession(sessionId, exact === true);
     }
+);
+
+ipcMain.handle(
+    REQUEST_EXTERNAL_PLAYER_NEXT,
+    (_event, sessionId: string, launchId: string) =>
+        requestExternalPlayerNext(sessionId, launchId)
+);
+
+ipcMain.handle(
+    REQUEST_EXTERNAL_PLAYER_PREVIOUS,
+    (_event, sessionId: string, launchId: string) =>
+        requestExternalPlayerPrevious(sessionId, launchId)
+);
+
+ipcMain.handle(
+    SET_EXTERNAL_PLAYER_NAVIGATION_STATE,
+    (_event, sessionId: string, launchId: string, state: unknown) =>
+        setExternalPlayerNavigationState(sessionId, launchId, state)
 );
 
 ipcMain.handle(LIST_EXTERNAL_PLAYER_SESSIONS, () =>

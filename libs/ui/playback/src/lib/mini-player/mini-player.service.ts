@@ -29,6 +29,7 @@ import {
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
+    canReturnToMiniPlayerPage,
     miniPlayerReturnTarget,
     pagePath,
     type MiniPlayerReturnTarget,
@@ -41,16 +42,18 @@ import {
     playbackForReturn,
     prepareMiniPlayerSession,
 } from './mini-player-session';
+import { loadSeriesNextEpisode } from './mini-player-series-loader';
+export { loadSeriesNextEpisode, canReturnToMiniPlayerPage };
+
 export {
     MINI_PLAYER_ACTION,
     type MiniPlayerAction,
 } from './mini-player-action';
 export type { MiniPlayerOffer, MiniPlayerSession, MiniPlayerNextEpisode };
-
-/** A Stalker search detail has no route or saved item to reopen. */
-export function canReturnToMiniPlayerPage(url: string): boolean {
-    return !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(url);
-}
+export type {
+    SeriesNavigationContext,
+    SeriesNeighborAvailability,
+} from './mini-player-session';
 
 /** The page being left, between NavigationStart and its outcome. */
 interface Leaving {
@@ -88,11 +91,8 @@ export class MiniPlayerService {
      * Stalker data layers. Load them on the first request to avoid
      * importing both with the shell.
      */
-    loadNextEpisode: () => Promise<MiniPlayerNextEpisode> = async () =>
-        this.injector.get(
-            (await import('./mini-player-next-episode.service'))
-                .MiniPlayerNextEpisodeService
-        );
+    loadNextEpisode: () => Promise<MiniPlayerNextEpisode> = () =>
+        loadSeriesNextEpisode(this.injector);
 
     readonly enabled = computed(
         () => this.settings.miniPlayerEnabled?.() !== false

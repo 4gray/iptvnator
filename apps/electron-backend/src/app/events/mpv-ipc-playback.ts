@@ -1,5 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
-import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
+import type {
+    ExternalPlayerNavigationEvent,
+    ExternalPlayerSession,
+} from '@iptvnator/shared/interfaces';
 import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import { externalPlayerSessions } from './external-player-runtime';
@@ -12,8 +15,23 @@ import {
     MPV_IPC_COMMAND_TIMEOUT_MS,
     MpvIpcCommandError,
     type MpvMediaOutcome,
+    type MpvIpcCommandOptions,
     sendMpvCommand,
 } from './mpv-ipc-command';
+
+import {
+    bindMpvNavigation,
+    isMpvNavigationSession,
+    publishMpvNavigation,
+    type NavigationRequest,
+    type NavigationStateUpdate,
+} from './mpv-navigation-session';
+export {
+    requestExternalPlayerNext,
+    requestExternalPlayerPrevious,
+    setExternalPlayerNavigationState,
+    shouldObserveMpvMedia,
+} from './mpv-navigation-session';
 
 export function freshMpvChildTermination() {
     let pending: Promise<void> | undefined;
@@ -100,7 +118,36 @@ export function prepareFreshMpvPlayback(
     };
 }
 
-export function publishMpvMediaOutcome(
+export function mpvMediaObservation(
+    sessionId: string,
+    signal: AbortSignal,
+    hasOwner: () => boolean,
+    navigationOwner = hasOwner
+): NonNullable<MpvIpcCommandOptions['media']> {
+    return {
+        signal,
+        onOutcome: (loaded) => {
+            if (hasOwner()) publishMpvMediaOutcome(sessionId, loaded);
+        },
+        ...(isMpvNavigationSession(
+            externalPlayerSessions.getSession(sessionId)
+        ) && {
+            bindNavigation: (
+                request: NavigationRequest,
+                setState: NavigationStateUpdate
+            ) => bindMpvNavigation(sessionId, request, setState),
+            onNavigation: (
+                entryId: number,
+                type: ExternalPlayerNavigationEvent['type']
+            ) => {
+                if (navigationOwner())
+                    publishMpvNavigation(sessionId, entryId, type);
+            },
+        }),
+    };
+}
+
+function publishMpvMediaOutcome(
     sessionId: string,
     loaded: MpvMediaOutcome
 ): void {
@@ -258,13 +305,7 @@ export async function loadFreshMpvMedia(
                     shouldDispatch: allowDispatch,
                     onDispatched,
                     media: observeMedia
-                        ? {
-                              signal,
-                              onOutcome: (loaded) => {
-                                  if (shouldDispatch())
-                                      publishMpvMediaOutcome(sessionId, loaded);
-                              },
-                          }
+                        ? mpvMediaObservation(sessionId, signal, shouldDispatch)
                         : undefined,
                 }
             );

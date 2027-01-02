@@ -58,6 +58,8 @@ import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import {
     ExternalPlayerErrorCode,
+    ExternalPlayerNavigationEvent,
+    ExternalPlayerNavigationState,
     ExternalPlayerSession,
 } from './external-player-session.interface';
 import {
@@ -1664,6 +1666,22 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeResult>;
     onPlaybackPositionUpdate: (
         callback: (data: PlaybackPositionData) => void
+    ) => () => void;
+    requestExternalPlayerNext?: (
+        sessionId: string,
+        launchId: string
+    ) => Promise<boolean>;
+    requestExternalPlayerPrevious?: (
+        sessionId: string,
+        launchId: string
+    ) => Promise<boolean>;
+    setExternalPlayerNavigationState?: (
+        sessionId: string,
+        launchId: string,
+        state: ExternalPlayerNavigationState
+    ) => Promise<boolean>;
+    onExternalPlayerNavigation?: (
+        callback: (data: ExternalPlayerNavigationEvent) => void
     ) => () => void;
     onExternalPlayerSessionUpdate?: (
         callback: (data: ExternalPlayerSession) => void

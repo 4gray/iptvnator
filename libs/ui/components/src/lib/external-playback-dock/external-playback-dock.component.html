@@ -62,36 +62,70 @@
         </div>
     </div>
 
-    @if (showCloseAction()) {
-        <button
-            type="button"
-            mat-flat-button
-            class="external-playback-dock__button external-playback-dock__close"
-            [attr.aria-label]="
-                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
-            "
-            (click)="onCloseClick()"
-        >
-            <mat-icon aria-hidden="true">stop_circle</mat-icon>
-            <span>{{
-                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
-            }}</span>
-        </button>
-    }
-    @if (showDismissAction()) {
-        <button
-            type="button"
-            mat-button
-            class="external-playback-dock__button external-playback-dock__dismiss"
-            [attr.aria-label]="
-                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
-            "
-            (click)="onDismissClick()"
-        >
-            <mat-icon aria-hidden="true">close</mat-icon>
-            <span>{{
-                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
-            }}</span>
-        </button>
-    }
+    <div class="external-playback-dock__actions">
+        @if (showPreviousAction()) {
+            <button
+                type="button"
+                mat-button
+                class="external-playback-dock__button"
+                [attr.aria-label]="
+                    'EMBEDDED_MPV.PLAYER.PREVIOUS_EPISODE' | translate
+                "
+                (click)="previousClicked.emit()"
+            >
+                <mat-icon aria-hidden="true">skip_previous</mat-icon>
+                <span>{{
+                    'EMBEDDED_MPV.PLAYER.PREVIOUS_EPISODE' | translate
+                }}</span>
+            </button>
+        }
+        @if (showNextAction()) {
+            <button
+                type="button"
+                mat-button
+                class="external-playback-dock__button"
+                [attr.aria-label]="
+                    'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
+                "
+                (click)="nextClicked.emit()"
+            >
+                <mat-icon aria-hidden="true">skip_next</mat-icon>
+                <span>{{
+                    'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
+                }}</span>
+            </button>
+        }
+        @if (showCloseAction()) {
+            <button
+                type="button"
+                mat-flat-button
+                class="external-playback-dock__button external-playback-dock__close"
+                [attr.aria-label]="
+                    'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
+                "
+                (click)="onCloseClick()"
+            >
+                <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                <span>{{
+                    'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
+                }}</span>
+            </button>
+        }
+        @if (showDismissAction()) {
+            <button
+                type="button"
+                mat-button
+                class="external-playback-dock__button external-playback-dock__dismiss"
+                [attr.aria-label]="
+                    'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
+                "
+                (click)="onDismissClick()"
+            >
+                <mat-icon aria-hidden="true">close</mat-icon>
+                <span>{{
+                    'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
+                }}</span>
+            </button>
+        }
+    </div>
 </section>

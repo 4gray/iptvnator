@@ -85,6 +85,27 @@ export function readExternalPlayerErrorCode(
         : null;
 }
 
+/** Only emitted by the native observer of an app-owned episode load. */
+export interface ExternalPlayerNavigationEvent {
+    sessionId: string;
+    launchId: string;
+    playlistEntryId: number;
+    type:
+        | 'next-requested'
+        | 'previous-requested'
+        | 'autoplay-requested'
+        | 'cancel-autoplay'
+        | 'ended';
+}
+
+/** Metadata-only navigation hints for the exact owned player episode. */
+export interface ExternalPlayerNavigationState {
+    canPrevious: boolean;
+    canNext: boolean;
+    nextTitle?: string;
+    autoplay: boolean;
+}
+
 export interface ExternalPlayerSession {
     id: string;
     /** Correlates native lifecycle events with the requesting renderer launch. */
