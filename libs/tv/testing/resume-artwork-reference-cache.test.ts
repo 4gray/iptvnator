@@ -21,7 +21,9 @@ const source: Source = {
     password: 'private-password',
 };
 const id = identity(source, 'series', '123');
-const url = 'https://poster.test/cover.png';
+const origin = 'https://poster.test';
+const path = '/t/p/w500/synthetic.jpg';
+const url = origin + path;
 const page: ResumePreviewPage = {
     etag: '"tag"',
     incarnation: 'incarnation',
@@ -73,7 +75,7 @@ function fixture() {
 test('cold artwork reference cache reuses only authorized current page without provider/catalogue lookup', async () => {
     const { store, values, reads } = fixture();
     const first = new ResumeArtworkMemory(
-        new ResumeArtworkReferenceCache(store)
+        new ResumeArtworkReferenceCache(store, undefined, origin)
     );
     first.rememberReferences(
         binding,
@@ -90,7 +92,7 @@ test('cold artwork reference cache reuses only authorized current page without p
     );
     // A newly constructed memory instance, no surviving in-memory entries.
     const cold = new ResumeArtworkMemory(
-        new ResumeArtworkReferenceCache(store)
+        new ResumeArtworkReferenceCache(store, undefined, origin)
     );
     assert.deepEqual(
         cold.readReferences(binding, page, source, () => true),
@@ -145,15 +147,16 @@ test('cold artwork reference cache reuses only authorized current page without p
         'private-source',
         'positionSeconds',
         'not-current',
+        origin,
     ])
         assert.ok(!persisted.includes(raw));
-    new ResumeArtworkReferenceCache(store).clear();
+    new ResumeArtworkReferenceCache(store, undefined, origin).clear();
     assert.equal(values.size, 0);
 });
 
 test('compact reference record validates URL, malformed and oversized storage', (t) => {
     const { store, values } = fixture();
-    const cache = new ResumeArtworkReferenceCache(store);
+    const cache = new ResumeArtworkReferenceCache(store, undefined, origin);
     const ids = Array.from({ length: 12 }, (_, n) => 'canonical-' + n);
     const posters = new Map(ids.map((id) => [id, url]));
     cache.remember(binding, ids, source, posters, () => true);
@@ -168,7 +171,7 @@ test('compact reference record validates URL, malformed and oversized storage', 
     const plain = JSON.stringify({
         version: 1,
         binding: unpacked[1],
-        refs: unpacked[2].map(([id, url]) => ({ id, url })),
+        refs: unpacked[2].map(([id, ref]) => ({ id, url: origin + ref })),
     });
     t.diagnostic(
         `12 ref UTF16 plain ${plain.length * 2}, compact ${compact.length * 2}`
@@ -182,9 +185,12 @@ test('compact reference record validates URL, malformed and oversized storage', 
             unpacked[1],
             [[unpacked[2][0][0], 'https://poster.test/?token=secret']],
         ]),
-        compact.replace(url, url + '?signature=temporary'),
-        compact.replace(url, url + '#temporary'),
-        compact.replace(url, 'https://poster.test/private%2Dpassword.jpg'),
+        compact.replace(path, path + '?signature=temporary'),
+        compact.replace(path, path + '#temporary'),
+        compact.replace(path, '/t/p/w500/private%2Dpassword.jpg'),
+        compact.replace(path, '/t/p/w500/private-password.jpg'),
+        compact.replace(path, '/signature/synthetic/cover.jpg'),
+        compact.replace(path, 'https://other.test' + path),
     ]) {
         values.set(slot, invalid);
         assert.equal(cache.read(binding, ids, source, () => true).size, 0);
@@ -193,7 +199,7 @@ test('compact reference record validates URL, malformed and oversized storage', 
 
 test('signed links and embedded credentials never enter the persistent cache', () => {
     const { store, values } = fixture();
-    const cache = new ResumeArtworkReferenceCache(store);
+    const cache = new ResumeArtworkReferenceCache(store, undefined, origin);
     for (const unsafe of [
         url + '?signature=temporary',
         url + '#temporary',
@@ -202,6 +208,12 @@ test('signed links and embedded credentials never enter the persistent cache', (
         'https://poster.test/private%2Dpassword.jpg',
         'https://poster.test/private-user/cover.jpg',
         'https://poster.test/synthetic-token/cover.jpg',
+        'https://poster.test/exp=1893456000~hmac=synthetic/cover.jpg',
+        'https://poster.test/signature/synthetic/cover.jpg',
+        'https://poster.test/t/p/w500/synthetic-token.jpg',
+        'https://poster.test.invalid/t/p/w500/cover.jpg',
+        'https://other.test/t/p/w500/cover.jpg',
+        'https://poster.test/t/p/w500/../signed/cover.jpg',
     ]) {
         cache.remember(
             binding,
@@ -222,7 +234,7 @@ test('cold cache survives the first grant and is purged on withdrawal or replace
         value: store,
     });
     store.setItem('unrelated', 'preserved');
-    const cache = new ResumeArtworkReferenceCache(store);
+    const cache = new ResumeArtworkReferenceCache(store, undefined, origin);
     for (const next of [undefined, 'replacement']) {
         cache.remember(binding, [id], source, new Map([[id, url]]), () => true);
         const pool = new ProfileResumePrefetch();
@@ -246,7 +258,7 @@ test('artwork switch and local browsing block both memory and persistent reuse',
         value: store,
     });
     const memory = new ResumeArtworkMemory(
-        new ResumeArtworkReferenceCache(store)
+        new ResumeArtworkReferenceCache(store, undefined, origin)
     );
     const posters = new Map([[id, url]]);
     memory.rememberReferences(binding, page, source, posters, () => true);
@@ -278,7 +290,7 @@ test('artwork switch and local browsing block both memory and persistent reuse',
 
 test('legacy fallback bounded LRU and modern quota probe once, without affecting noncache keys', async () => {
     const { store, values } = fixture();
-    const legacy = new ResumeArtworkReferenceCache(store, undefined);
+    const legacy = new ResumeArtworkReferenceCache(store, undefined, origin);
     for (let n = 0; n < 50; n++)
         legacy.remember(
             'binding-' + n,
@@ -297,10 +309,14 @@ test('legacy fallback bounded LRU and modern quota probe once, without affecting
             512 * 1024
     );
     let probes = 0;
-    const modern = new ResumeArtworkReferenceCache(store, async () => {
-        probes++;
-        return { quota: 60 * 1024, usage: 20 * 1024 };
-    });
+    const modern = new ResumeArtworkReferenceCache(
+        store,
+        async () => {
+            probes++;
+            return { quota: 60 * 1024, usage: 20 * 1024 };
+        },
+        origin
+    );
     modern.read('missing', [id], source, () => true);
     await Promise.resolve();
     modern.remember('new', [id], source, new Map([[id, url]]), () => true);

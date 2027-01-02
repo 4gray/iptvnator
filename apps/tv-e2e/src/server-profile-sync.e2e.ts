@@ -130,13 +130,28 @@ test('only the server client offers explicit, revocable profile synchronization'
     expect(rechecked.ok()).toBeTruthy();
     await expect(progress).toContainText('Share with server');
     await expect(early).toHaveAttribute('aria-pressed', 'true');
+    const coverKey =
+        (process.env['TV_NIGHTLY_SERVER_CLIENT'] === '1'
+            ? 'iptvnator-nightly-serverclient:'
+            : '') + 'iptvnator:resume-art-ref:v1:0';
+    const seedCover = () =>
+        page.evaluate(
+            (key) => localStorage.setItem(key, 'synthetic'),
+            coverKey
+        );
+    const readCover = () =>
+        page.evaluate((key) => localStorage.getItem(key), coverKey);
+    await seedCover();
     await early.click();
     await expect(early).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(readCover).toBeNull();
     await early.click();
     await expect(early).toHaveAttribute('aria-pressed', 'true');
 
     // A profile may opt out of one domain even with a verified device grant.
+    await seedCover();
     await chooseTv(page, 'Viewing progress', 'local');
+    await expect.poll(readCover).toBeNull();
     await expect
         .poll(() => savedConsent(page))
         .toMatchObject({

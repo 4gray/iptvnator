@@ -43,10 +43,11 @@ export function ResumePrefetchSettings({ tv }: { tv: TvModel }) {
         <section aria-label="Home startup prefetch">
             <h3>Prepare Continue Watching before profile selection</h3>
             <p class="muted">
-                On this TV only, prepare the first visible page for eligible
-                adult profiles without a PIN. Personal viewing progress is not
-                shown until that profile is selected. Profiles with a PIN, kids
-                profiles and profiles using local progress are never prefetched.
+                On this TV only, preload the first page for adult profiles that
+                sync progress and have no PIN. Kids profiles and local-only
+                progress are excluded. Progress appears after profile selection.
+                This TV keeps cover links between launches and deletes them when
+                you turn off prefetch.
             </p>
             <button
                 type="button"

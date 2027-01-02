@@ -14,7 +14,17 @@ import {
 } from '@iptvnator/tv/util';
 import type { ActivityResumePreviewResponse } from '@iptvnator/shared/interfaces/activity-sync';
 
-import { source, base, grant, library, context, etag, reply, selection, client } from './resume-prefetch-transport-fixture';
+import {
+    source,
+    base,
+    grant,
+    library,
+    context,
+    etag,
+    reply,
+    selection,
+    client,
+} from './resume-prefetch-transport-fixture';
 
 test('prefetch page is one-use and only normally selected matching owner can claim', async () => {
     const selected = selection();

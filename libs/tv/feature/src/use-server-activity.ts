@@ -375,6 +375,8 @@ function useActivityConsent(
                       }
                     : data
             );
+            if (!enabled && !current().activityReadConsent)
+                user.resumePrefetch?.revokeProgress();
         } catch {
             if (owns())
                 setError(

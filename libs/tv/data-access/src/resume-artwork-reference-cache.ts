@@ -102,26 +102,22 @@ function write(
         touch(store, rows, i, binding);
     }
 }
-function validUrl(url: unknown, source: Source) {
+// Only static posters on the public image service have a predictable,
+// non-personal path. Other origins can embed account tokens in the path.
+function posterPath(url: string, source: Source, origin: string) {
+    const path = url.slice(origin.length);
     if (
-        typeof url !== 'string' ||
-        url.length > 1024 ||
-        safeCataloguePoster(url, source) !== url
+        !url.startsWith(origin) ||
+        !/^\/t\/p\/(?:w[1-9][0-9]{1,3}|original)\/[a-zA-Z0-9_-]{1,80}\.(?:jpg|jpeg|png|webp)$/.test(
+            path
+        ) ||
+        safeCataloguePoster(url, source) !== url ||
+        [source.username, source.password, source.token].some(
+            (value) => !!value && path.includes(value)
+        )
     )
-        return false;
-    // Signed queries, fragments and embedded credentials must never be
-    // persisted, even when the image is safe for the current display.
-    try {
-        const decoded = decodeURIComponent(url);
-        return (
-            !/[?#]/.test(decoded) &&
-            ![source.username, source.password, source.token].some(
-                (value) => !!value && decoded.includes(value)
-            )
-        );
-    } catch {
-        return false;
-    }
+        return undefined;
+    return path;
 }
 function canCache(source: Source) {
     return (
@@ -134,7 +130,8 @@ function canCache(source: Source) {
 function decode(
     raw: string | null,
     binding: string,
-    source: Source
+    source: Source,
+    origin: string
 ): Map<string, string> {
     if (!raw || raw.length * 2 > RECORD_BYTES) return new Map();
     const row = JSON.parse(raw) as Record;
@@ -151,7 +148,8 @@ function decode(
                 ref.length === 2 &&
                 typeof ref[0] === 'string' &&
                 hex.test(ref[0]) &&
-                validUrl(ref[1], source)
+                typeof ref[1] === 'string' &&
+                posterPath(origin + ref[1], source, origin) === ref[1]
         ) ||
         new Set(row[2].map((ref) => ref[0])).size !== row[2].length
     )
@@ -178,7 +176,8 @@ export class ResumeArtworkReferenceCache {
         private readonly store?: Store,
         private readonly estimate = typeof navigator === 'undefined'
             ? undefined
-            : navigator.storage?.estimate?.bind(navigator.storage)
+            : navigator.storage?.estimate?.bind(navigator.storage),
+        private readonly origin = 'https://image.tmdb.org'
     ) {}
     private probe() {
         if (this.probed) return;
@@ -240,11 +239,16 @@ export class ResumeArtworkReferenceCache {
                 rows = index(store),
                 i = slot(rows, binding, false);
             if (i < 0 || !owns()) return result;
-            const refs = decode(store.getItem(key(i)), binding, source);
+            const refs = decode(
+                store.getItem(key(i)),
+                binding,
+                source,
+                this.origin
+            );
             if (!owns()) return result;
             for (const [id, digest] of canonicalHashes(canonical)) {
-                const url = refs.get(digest);
-                if (url) result.set(id, url);
+                const path = refs.get(digest);
+                if (path) result.set(id, this.origin + path);
             }
             if (result.size) touch(store, rows, i, binding);
         } catch {
@@ -277,8 +281,9 @@ export class ResumeArtworkReferenceCache {
             const refs: Ref[] = [];
             for (const [id, digest] of canonicalHashes(canonical)) {
                 const url = posters.get(id);
-                if (!url || !validUrl(url, source)) continue;
-                const next: Ref = [digest, url];
+                const path = url && posterPath(url, source, this.origin);
+                if (!path) continue;
+                const next: Ref = [digest, path];
                 if (
                     JSON.stringify([1, binding, [...refs, next]]).length * 2 <=
                     RECORD_BYTES

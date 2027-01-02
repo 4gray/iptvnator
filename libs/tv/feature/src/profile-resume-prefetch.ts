@@ -130,6 +130,10 @@ export class ProfileResumePrefetch {
             this.artworkMemory.clear();
         this.artworkGrant = generation;
     }
+    revokeProgress() {
+        this.discard();
+        this.artworkMemory.clear();
+    }
     private matches(
         entry: ResumePrefetchEligibility,
         selected: VerifiedResumeSelection
