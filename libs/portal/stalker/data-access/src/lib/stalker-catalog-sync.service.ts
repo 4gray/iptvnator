@@ -366,7 +366,7 @@ export class StalkerCatalogSyncService {
                     loaded: progress.loaded,
                     total: progress.total ?? state.total,
                 });
-                return fast.afterPage(rows.length, known, progress);
+                return fast.afterPage(rows, known, progress);
             },
         });
         if (signal.aborted) {
