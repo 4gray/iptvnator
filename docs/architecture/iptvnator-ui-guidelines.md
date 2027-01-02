@@ -1064,7 +1064,8 @@ and operates a timeline programme from the keyboard.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
-  900px window minimum still leaves the player about half the width.
+  band, down to the 720px window minimum, still leaves the player about half
+  the width.
   `LiveLayoutSidebarStateService.areCategoriesHiddenFor('portal')` derives
   this; nothing is persisted, and widening the window brings the stored level
   back. The popover's "show categories panel" unfolds the rail inside the band
@@ -2712,7 +2713,7 @@ for `matchMedia`, and its spec fails when the two files disagree.
 | `phone` | 640px | the phone layout (see Phone Layout) |
 | `compact` | 720px | narrow windows and tablets: rails and toolbars tighten |
 | `tablet` | 800px | detail pages and catalog panes drop to one column |
-| `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
+| `laptop` | 960px | the header yields room to the search field (window minimum 720×500) |
 | `desktop` | 1100px | the compact band above `phone` collapses the live TV categories rail and stacks the Favorites filter groups |
 
 | Step | Height | Where the layout changes |

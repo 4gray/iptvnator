@@ -24,15 +24,15 @@ import {
 } from './portal-mock-fixtures';
 
 /**
- * UI-67: at the desktop window's minimum width (900 px, `minWidth` in
- * `apps/electron-backend/src/app/app.ts`) the live view used to give the
+ * UI-67: at 900 px, the desktop window's minimum width when this was
+ * written (720 px since, see `window-minimum-size.e2e.ts`), the live view used to give the
  * player about 117 px — the 300 px categories rail and the 400 px channel
  * list took the rest, and the controls dock ran past the right edge. Below
  * the compact breakpoint the categories rail folds into the channel header's
  * dropdown and the channel list narrows, so the player keeps a usable share.
  *
- * Measured at 900 px on purpose: below that the window cannot go, and an
- * emulated narrower viewport measures a layout no desktop user sees.
+ * Measured in the real window, not in an emulated viewport: the frameless
+ * header and the window controls are part of what has to fit.
  */
 
 const WIDTH = 900;
