@@ -25,7 +25,10 @@ import {
     initialSelectionState,
     matchesCurrentSelection,
 } from './with-selection.models';
-import { findSelectedCategory } from './with-selection-category.util';
+import {
+    categoryNameMap,
+    findSelectedCategory,
+} from './with-selection-category.util';
 import {
     createCatalogGenreState,
     withCatalogGenreFilter,
@@ -189,13 +192,13 @@ export function withSelection() {
                 refinedContent,
                 store.groupVersions,
                 store.selectedContentType,
-                () =>
-                    (store as ParentSelectionStoreLike).vodCategories?.() || []
+                () => (store as ParentSelectionStoreLike).vodCategories?.() || []
             );
             const genre = createCatalogGenreState(
                 versions.cards,
                 store.genreFilter,
-                store.selectedContentType
+                store.selectedContentType,
+                categoryNameMap(store as ParentSelectionStoreLike)
             );
             const watchFilteredContent = createWatchFilteredContent(
                 store,

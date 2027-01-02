@@ -190,6 +190,24 @@ function catalogItemGenreMask(item: unknown): number {
 }
 
 /**
+ * The genre text to use for a catalog card in the genre bar: the card's own
+ * provider genre, or its category name when it names none. Xtream movie lists
+ * carry no per-item genre, so without this fallback the bar stays hidden for
+ * movies. Returning an unmapped category name is harmless because
+ * catalogGenreMask yields no bits for it. This is display-time only and never
+ * changes stored data.
+ */
+export function catalogCardGenreText(
+    ownGenre: unknown,
+    categoryName: string | null | undefined
+): string | null {
+    if (typeof ownGenre === 'string' && ownGenre !== '') return ownGenre;
+    return typeof categoryName === 'string' && categoryName !== ''
+        ? categoryName
+        : null;
+}
+
+/**
  * The genres one provider entry names, in canonical order, without
  * duplicates. Empty for missing, non-text or unknown input.
  */

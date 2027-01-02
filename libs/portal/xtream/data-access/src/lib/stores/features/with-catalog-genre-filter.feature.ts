@@ -7,6 +7,7 @@ import {
 import { computed, type Signal } from '@angular/core';
 import {
     buildCatalogGenreFacets,
+    catalogCardGenreText,
     type CatalogGenreKey,
     filterByCatalogGenre,
 } from '@iptvnator/portal/shared/util';
@@ -49,15 +50,34 @@ export function withCatalogGenreFilter() {
 export function createCatalogGenreState(
     refined: Signal<XtreamSelectionItem[]>,
     genreFilter: Signal<CatalogGenreKey | null>,
-    contentType: Signal<ContentType>
+    contentType: Signal<ContentType>,
+    categoryNameById: Signal<ReadonlyMap<number, string>>
 ) {
+    /*
+     * Each card paired with the genre the bar should use for it: its own
+     * provider genre, or its category name when it names none. Xtream movie
+     * lists carry no per-item genre, so without this fallback the bar stays
+     * hidden for movies. The fallback is display-time only; stored data and the
+     * detail page (which reads its own get_vod_info genre) are untouched.
+     */
+    const cards = computed(() =>
+        refined().map((item) => ({
+            item,
+            genre: catalogCardGenreText(
+                item.genre,
+                categoryNameById().get(Number(item.category_id))
+            ),
+        }))
+    );
     const facets = computed(() =>
-        contentType() === 'live' ? [] : buildCatalogGenreFacets(refined())
+        contentType() === 'live' ? [] : buildCatalogGenreFacets(cards())
     );
     const active = computed(() => {
         const genre = genreFilter();
         return facets().some((facet) => facet.key === genre) ? genre : null;
     });
-    const filtered = computed(() => filterByCatalogGenre(refined(), active()));
+    const filtered = computed(() =>
+        filterByCatalogGenre(cards(), active()).map((card) => card.item)
+    );
     return { facets, active, filtered };
 }
