@@ -24,7 +24,7 @@ const ACTIONS = '.web-player-android-actions';
 /** Tooltips follow every focus move on a TV and must not hide the video. */
 const OVERLAY = '.cdk-overlay-pane:not(.mat-mdc-tooltip-panel)';
 
-export function androidInlineMode(
+function androidInlineMode(
     window: AndroidPlaybackWindow | null
 ): AndroidInlineMode | null {
     const mode = window?.iptvnatorAndroidInlinePlayback;
