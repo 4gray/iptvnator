@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { JSDOM } from 'jsdom';
-import { useResumeSourceWarmup } from '../feature/src/use-resume-source-warmup';
+import { useResumeSourceWarmup } from '@iptvnator/tv/feature';
 import {
     createActivityReadConsent,
     ActivityResumeLibrary,

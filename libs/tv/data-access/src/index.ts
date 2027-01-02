@@ -234,3 +234,6 @@ export {
 } from './resume-prefetch-trace';
 
 export { ResumeArtworkReferenceCache } from './resume-artwork-reference-cache';
+export { warmResumePrefetchArtwork } from './resume-prefetch-artwork';
+export { rememberAuthenticatedPrefetchList } from './prefetch-profile-list';
+export { markUserDataOwner } from './profile-runtime-owner';

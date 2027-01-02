@@ -76,7 +76,6 @@ export function createActivityRouter(
             );
         }
         const scope = scopeQuery(storage, req);
-        const context = service.context(req.params.id);
         const sourceEtag = req.get('if-match');
         if (
             !sourceEtag ||
@@ -88,6 +87,8 @@ export function createActivityRouter(
                 'Source changed. Refresh and retry.'
             );
         }
+        // Only a verified source may initialize an activity incarnation.
+        const context = service.context(req.params.id);
         try {
             res.json(
                 service.states.resumePreview(

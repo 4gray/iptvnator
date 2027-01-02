@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { warmResumePrefetchArtwork } from '../data-access/src/resume-prefetch-artwork';
-import type { ResumePreviewPage } from '../data-access/src/activity-resume-preview';
-import type { ActivityEntry } from '../data-access/src/server-activity';
+import { warmResumePrefetchArtwork } from '@iptvnator/tv/data-access';
+import type { ResumePreviewPage } from '@iptvnator/tv/data-access';
+import type { ActivityEntry } from '@iptvnator/tv/data-access';
 import { identity } from '@iptvnator/tv/util';
 import { source } from './server-catalog-fixture';
 import type { XtreamCatalogueQuery } from '@iptvnator/shared/interfaces';

@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import {
     ResumePrefetch,
     type ResumePrefetchContext,
-} from '../data-access/src/resume-prefetch-transport';
-import { chooseProfileSync } from '../data-access/src/server-profile-sync';
-import { markUserDataOwner } from '../data-access/src/profile-runtime-owner';
+} from '@iptvnator/tv/data-access';
+import { chooseProfileSync } from '@iptvnator/tv/data-access';
+import { markUserDataOwner } from '@iptvnator/tv/data-access';
 import {
     initialData,
     identity,

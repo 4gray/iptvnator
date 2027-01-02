@@ -710,6 +710,44 @@ test('a server-committed begin reply held during profile switch cannot publish i
     ).toBe(4);
 });
 // Hold only the synthetic full read so the preview's independent first page is observable.
+test('library read rollback waits for full activity without requesting compact pages', async ({
+    page,
+}) => {
+    await page.addInitScript(() =>
+        localStorage.setItem(
+            'iptvnator.tv.disableLibraryReadOptimizations',
+            '1'
+        )
+    );
+    await connect(page);
+    await choose(page, robin);
+    let previews = 0;
+    page.on('request', (request) => {
+        if (new URL(request.url()).pathname.endsWith('/resume-preview'))
+            previews++;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const full = page.waitForRequest('**/v1/activity/sources/*/items?*');
+    await page.route('**/v1/activity/sources/*/items?*', async (route) => {
+        await gate;
+        await route.continue();
+    });
+    const row = page
+        .locator('.resume-card')
+        .filter({ hasText: 'Synthetic remote movie' });
+    try {
+        await enable(page, robin, false);
+        await full;
+        await nav(page, 'Home');
+        await expect(row).toHaveCount(0);
+    } finally {
+        release();
+    }
+    await expect(row).toBeVisible();
+    expect(previews).toBe(0);
+});
+
 test('selected compact resume arrives before full activity and preserves local state', async ({
     page,
 }, testInfo) => {

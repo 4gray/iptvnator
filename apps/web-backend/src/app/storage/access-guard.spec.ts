@@ -14,11 +14,31 @@ function createApp() {
 }
 
 describe('createAccessGuard', () => {
+    it('lets an audio ticket play without the token, but not be issued', async () => {
+        const app = createApp();
+        app.get('/stream/audio/play/:ticket', (_req, res) =>
+            res.sendStatus(204)
+        );
+        app.post('/stream/audio/tickets', (_req, res) => res.sendStatus(204));
+
+        await withServer(app, async (origin) => {
+            const play = await fetch(`${origin}/stream/audio/play/abc`);
+            const issue = await fetch(`${origin}/stream/audio/tickets`, {
+                method: 'POST',
+            });
+            const postToPlay = await fetch(`${origin}/stream/audio/play/abc`, {
+                method: 'POST',
+            });
+
+            expect(play.status).toBe(204);
+            expect(issue.status).toBe(401);
+            expect(postToPlay.status).toBe(401);
+        });
+    });
+
     it('requires pairing for LAN library access and keeps desktop worker access private', async () => {
         const app = express();
-        app.use(
-            createAccessGuard('desktop-code', undefined, undefined, 'lan')
-        );
+        app.use(createAccessGuard('desktop-code', undefined, undefined, 'lan'));
         app.use((_req, res) => res.sendStatus(204));
         const send = createHostedWorkerTransport(app);
         await expect(
@@ -28,11 +48,7 @@ describe('createAccessGuard', () => {
             send({ method: 'POST', path: '/v1/favorites/operations', body: {} })
         ).resolves.toMatchObject({ status: 204 });
 
-        const check = async (
-            method: string,
-            path: string,
-            token?: string
-        ) => {
+        const check = async (method: string, path: string, token?: string) => {
             const guard = createAccessGuard(
                 'desktop-code',
                 (candidate) => candidate === 'paired',
@@ -69,9 +85,7 @@ describe('createAccessGuard', () => {
         expect(await check('GET', '/v1/sources/synthetic')).toBe(401);
         expect(await check('POST', '/v1/favorites/read')).toBe(401);
         expect(await check('POST', '/v1/favorites/operations')).toBe(401);
-        expect(await check('GET', '/v1/sources', 'desktop-code')).toBe(
-            401
-        );
+        expect(await check('GET', '/v1/sources', 'desktop-code')).toBe(401);
         expect(await check('GET', '/v1/sources')).toBe(401);
         expect(await check('GET', '/v1/sources', 'paired')).toBe(204);
     });

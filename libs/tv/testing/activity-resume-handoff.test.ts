@@ -22,10 +22,8 @@ import {
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
-import { useActivitySnapshot } from '../feature/src/use-activity-snapshot';
-import { useHomeFeature } from '../feature/src/use-home-feature';
-import type { useUserData } from '../feature/src/user-data';
-import type { TvModel } from '../feature/src/use-tv';
+import { useActivitySnapshot, type TvModel } from '@iptvnator/tv/feature';
+import { useHomeFeature } from '@iptvnator/tv/feature/use-home-feature';
 
 const source: Source = {
     id: 'local',
@@ -147,7 +145,7 @@ test('Home never revives older unfinished known episode after later remote compl
         'no durable state mutation'
     );
 });
-test('full snapshot handoff retains already verified exact preview episode map and saved resume position', async (t) => {
+test('a later compact page and full snapshot retain an already verified episode and saved position', async (t) => {
     const root = browser(t);
     const repo = { current: { data: selected } };
     let hook!: ReturnType<typeof useActivitySnapshot>;
@@ -156,7 +154,7 @@ test('full snapshot handoff retains already verified exact preview episode map a
         repo,
         ownsView: () => true,
         viewSignal: new AbortController().signal,
-    } as unknown as ReturnType<typeof useUserData>;
+    } as unknown as Parameters<typeof useActivitySnapshot>[0];
     function Harness() {
         hook = useActivitySnapshot(user);
         return null;
@@ -184,6 +182,19 @@ test('full snapshot handoff retains already verified exact preview episode map a
         resumeSeconds(hook.projection(selected).positions[item.id]),
         42
     );
+    // Right at the edge, another page can land between exact episode
+    // resolution and the player reading its starting position.
+    await act(async () =>
+        hook.replacePreview({
+            started: selected,
+            sources: [{ source, entries: [remote, entry('301', false, '13')] }],
+        })
+    );
+    assert.equal(
+        resumeSeconds(hook.projection(selected).positions[item.id]),
+        42,
+        'pagination must preserve an already verified episode'
+    );
     await act(async () =>
         hook.replace({
             started: selected,
@@ -194,6 +205,25 @@ test('full snapshot handoff retains already verified exact preview episode map a
         resumeSeconds(hook.projection(selected).positions[item.id]),
         42
     );
+
+    // A refresh started before the mapping existed. It owns the progress,
+    // while the resolution completed on the current full snapshot stays valid.
+    const refreshed = entry('201');
+    refreshed.state.revision++;
+    refreshed.state.resume!.positionSeconds = 58;
+    await act(async () =>
+        hook.replace({
+            started: selected,
+            sources: [{ source, entries: [refreshed] }],
+        })
+    );
+    assert.equal(
+        resumeSeconds(hook.projection(selected).positions[item.id]),
+        58,
+        'a delayed full refresh must keep the verified episode with the incoming position'
+    );
+    await act(async () => hook.clear());
+    assert.equal(hook.projection(selected).positions[item.id], undefined);
 });
 
 test('unresolved later reset suppresses older same-series candidates but preserves newer local and unrelated scopes', () => {

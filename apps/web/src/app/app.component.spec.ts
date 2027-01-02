@@ -75,6 +75,11 @@ class StartupStatusStub {
     readonly complete = () => true;
 }
 
+@Component({ selector: 'app-update-notification-panel', template: '' })
+class UpdatePanelStub {
+    isVisible = () => false;
+}
+
 const DEFAULT_SETTINGS: Settings = {
     player: VideoPlayer.VideoJs,
     epgUrl: [],
@@ -209,7 +214,7 @@ describe('AppComponent', () => {
         })
             .overrideComponent(AppComponent, {
                 set: {
-                    imports: [StartupStatusStub],
+                    imports: [StartupStatusStub, UpdatePanelStub],
                     schemas: [NO_ERRORS_SCHEMA],
                 },
             })

@@ -247,6 +247,7 @@ describe('SettingsSearchService', () => {
         const entries = service.visibleEntries().map(({ id }) => id);
 
         expect(entries).toContain('labs-webCatchUp');
+        expect(entries).toContain('labs-serverAudio');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {
@@ -268,8 +269,10 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('source-server');
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available, and
-        // the two Explore option rows until that lab is on.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 14);
+        // the two Explore option rows until that lab is on. The labs of the
+        // web version (catch-up, server audio) are not offered here either.
+        expect(entries).not.toContain('labs-serverAudio');
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 15);
     });
 
     it('offers the Explore options page only while that lab is on', () => {

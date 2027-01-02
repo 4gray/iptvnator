@@ -1,0 +1,101 @@
+@use '../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-4);
+    container-type: inline-size;
+}
+
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+h3 {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.versions {
+    @include controls.segmented-track;
+    align-self: flex-start;
+}
+
+.versions__item {
+    @include controls.segment;
+}
+
+.versions__item--selected {
+    @include controls.segment-selected;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--app-space-3);
+}
+
+.card {
+    overflow: hidden;
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-xl);
+    background: var(--app-widget-bg);
+}
+
+.card__art {
+    height: 160px;
+}
+
+.card__text {
+    padding: var(--app-space-3) var(--app-space-3) var(--app-space-3);
+
+    p {
+        margin: var(--app-space-1) 0 0;
+        color: var(--app-body-color);
+        font-size: var(--app-text-sm);
+        line-height: 18px;
+    }
+}
+
+.more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+
+    li {
+        position: relative;
+        margin-top: var(--app-space-1);
+        padding-inline-start: var(--app-space-3);
+        color: var(--app-body-color);
+        font-size: var(--app-text-sm);
+        line-height: 18px;
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset-inline-start: 2px;
+            top: 7px;
+            width: 4px;
+            height: 4px;
+            border-radius: var(--app-radius-full);
+            background: currentColor;
+        }
+    }
+}
+
+.more__notes {
+    @include controls.secondary-button(sm);
+}
+
+@container (max-width: 640px) {
+    .cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

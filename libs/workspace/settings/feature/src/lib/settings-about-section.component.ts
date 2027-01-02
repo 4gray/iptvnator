@@ -24,6 +24,10 @@ import { UpdateChannelOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
+import {
+    listWhatsNewReleases,
+    WhatsNewSectionComponent,
+} from '@iptvnator/workspace/whats-new/ui';
 import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 import { FieldComponent } from '@iptvnator/ui/components/form-field';
 
@@ -44,6 +48,7 @@ interface SettingsUpdateStatusChip {
         MatSlideToggleModule,
         ReactiveFormsModule,
         TranslateModule,
+        WhatsNewSectionComponent,
     ],
     templateUrl: './settings-about-section.component.html',
     encapsulation: ViewEncapsulation.None,
@@ -80,6 +85,13 @@ export class SettingsAboutSectionComponent {
         // this OnPush section's events.
         markSectionForCheckOnFormEvents(this.form);
     }
+
+    /** The installed version, once it has novelties to show. */
+    protected readonly whatsNewVersion = computed(() => {
+        const version = this.version();
+
+        return listWhatsNewReleases(version).length ? version : undefined;
+    });
 
     readonly updateChannelOptions = input<UpdateChannelOption[]>([]);
 

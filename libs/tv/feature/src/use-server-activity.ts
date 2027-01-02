@@ -1,7 +1,6 @@
 import { libraryCredentialKey } from '@iptvnator/tv/data-access';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import {
-    activitySourceSetKey,
     activityReadEnabled,
     serverActivityMode,
     createActivityReadConsent,
@@ -26,6 +25,7 @@ import { useResumePreview } from './use-resume-preview';
 import { useActivitySnapshot } from './use-activity-snapshot';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { useInitialResumeGate } from './use-initial-resume-gate';
+import { useActivityRefresh } from './use-activity-refresh';
 
 function client(data: UserData) {
     const library = data.library!;
@@ -308,49 +308,6 @@ async function receiveActivity(
         }
     }
     return { results: [...results], failed };
-}
-
-function useActivityRefresh(
-    user: ReturnType<typeof useUserData>,
-    enabled: boolean,
-    playing: boolean,
-    lane: LatestRequest,
-    setBusy: (busy: boolean) => void,
-    refresh: (automatic?: boolean) => Promise<void>
-) {
-    const latest = useRef(refresh);
-    latest.current = refresh;
-    useEffect(() => {
-        if (!user.storageReady || !enabled || playing) return;
-        void latest.current(true);
-        const visible = () => {
-            if (document.visibilityState !== 'hidden')
-                void latest.current(true);
-        };
-        const timer = setInterval(visible, 60000);
-        document.addEventListener('visibilitychange', visible);
-        const retire = () => {
-            lane.cancel();
-            setBusy(false);
-        };
-        user.viewSignal.addEventListener('abort', retire);
-        return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', visible);
-            user.viewSignal.removeEventListener('abort', retire);
-            lane.cancel();
-            setBusy(false);
-        };
-    }, [
-        user.storageReady,
-        enabled,
-        user.data.activityReadConsent?.generation,
-        user.data.library?.url,
-        user.data.library?.instanceId,
-        libraryCredentialKey(user.data.library),
-        activitySourceSetKey(user.data.sources),
-        playing,
-    ]);
 }
 
 function useActivityConsent(
