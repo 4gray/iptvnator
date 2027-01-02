@@ -624,6 +624,25 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         expect(action()).toBeNull();
     });
 
+    it('uses the same styled Retry action without source selection when loading stalls', () => {
+        fixture.componentInstance.revealSourceList.set(vi.fn());
+        configureReadyController({ status: 'loading' });
+        controller.stalled.set(true);
+        fixture.detectChanges();
+
+        const alert: HTMLElement =
+            fixture.nativeElement.querySelector('[role="alert"]');
+        expect(alert.textContent).toContain('EMBEDDED_MPV.PLAYER.STALLED');
+        expect(alert.querySelectorAll('button')).toHaveLength(1);
+        const button = alert.querySelector<HTMLButtonElement>(
+            'app-embedded-mpv-recovery-actions .embedded-mpv-player__retry'
+        );
+        expect(button).not.toBeNull();
+        const retry = vi.spyOn(controller, 'retry');
+        button?.click();
+        expect(retry).toHaveBeenCalledOnce();
+    });
+
     it('explains the HTTP error for the current attempt and clears it on retry', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
