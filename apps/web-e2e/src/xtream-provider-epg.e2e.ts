@@ -30,9 +30,12 @@ for (const viewport of [
         await page.route('**/live/**', (route) => route.abort());
         await addXtreamPortal(page, EPG_PORTAL);
         await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+        // The overview picks grid or list once, when it opens; wait for it so
+        // a phone width set too early does not turn it into the list.
+        const layout = page.locator('app-live-stream-layout');
+        await expect(layout.locator('app-grid-list')).toBeVisible();
         await page.setViewportSize(viewport);
 
-        const layout = page.locator('app-live-stream-layout');
         const shortcut = page.locator('[data-test-id="xtream-epg-guide"]');
         const guide = page.locator('app-epg-guide');
         const strip = page.locator('app-epg-guide-now-playing');

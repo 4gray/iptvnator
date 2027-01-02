@@ -703,7 +703,13 @@ the Nightly Server Client prefixes browser database names and local keys,
 including language and LG subtitle preferences, with
 `iptvnator-nightly-serverclient:`. Existing clients keep their original keys.
 The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
-leaves downloaded catalogs intact. Neither Server Client build targets Tizen.
+leaves downloaded catalogs intact. A separate private 256 KiB DB8 record
+holds pending personal operations and revision checkpoints. Verified remote
+results stay in memory. Newly queued history touches stop adding duplicate
+archive copies at 16 KiB per scope. The original local history, imported
+archive, rejected operations and pending deliveries remain intact. A quota
+failure leaves pending changes available for retry and allows verified
+read-only results to appear. Neither Server Client build targets Tizen.
 
 In both Server Client builds, **Library & sync → Cloudflare sign-in (QR code)**
 starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
@@ -938,8 +944,11 @@ also commits its shared intent before the profile checkpoint barrier allows
 retirement. Network delivery is secondary to both durable saves. A previously
 verified exact Xtream source incarnation remains usable for offline enqueue;
 without one, playback stays local and the TV reports that limitation. The
-global activity device identity is independent of favorites. Each outbox uses
-a separate IndexedDB namespace bound to canonical URL, server instance, exact
+global activity device identity is independent of favorites. On native Server
+Client, a cold start requires a fresh verified snapshot before new shared
+activity or history writes. Playback stays local meanwhile. A later checkpoint
+in the same session can enqueue its first history touch after verification.
+Other builds use a separate IndexedDB namespace bound to canonical URL, server instance, exact
 personal scope and write-consent generation; previous opt-out queues cannot
 become active under new consent. Obsolete namespaces are retained pending a
 safe storage cleanup policy, not erased silently; they do not replay and can

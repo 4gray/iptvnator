@@ -30,6 +30,8 @@ function sharedSource(start: UserData, item: Media) {
 
 interface ToggleOptions {
     user: ReturnType<typeof useUserData>;
+    projectionData: UserData;
+    sendWhilePlaying: boolean;
     latest: {
         current: {
             playing: boolean;
@@ -49,6 +51,8 @@ interface ToggleOptions {
 
 export function useFavoriteToggle({
     user,
+    projectionData: data,
+    sendWhilePlaying,
     latest,
     current,
     owns,
@@ -56,7 +60,6 @@ export function useFavoriteToggle({
     setError,
     sync,
 }: ToggleOptions) {
-    const { data } = user;
     const pending = useRef(
         new Map<
             string,
@@ -117,7 +120,7 @@ export function useFavoriteToggle({
             );
             if (owns(start, abort.signal, source))
                 user.favoriteNotice?.clearError('Retry saving favorite');
-            if (!latest.current.playing) void sync();
+            if (!latest.current.playing || sendWhilePlaying) void sync();
         } catch {
             if (owns(start, abort.signal, source)) {
                 setError('The shared favorite could not be changed.');

@@ -16,6 +16,12 @@ export interface AndroidPlaybackActions {
     readonly controlsVisible: WritableSignal<boolean>;
     readonly menuOpen: WritableSignal<boolean>;
     readonly engaged: WritableSignal<boolean>;
+    /**
+     * Bumped by a no-hover remote's activity on the menu button to reveal
+     * the controls and re-arm the idle hide, without pinning them open via
+     * `engaged` (focus rests on that button for the whole session on a TV).
+     */
+    readonly revealPulse: WritableSignal<number>;
     openBuiltIn(): void;
     openSettings(): void;
     openExternal(): void;
@@ -40,5 +46,18 @@ export function bindAndroidPlaybackChrome(
     effect(() => {
         const engaged = actions.engaged() || actions.menuOpen();
         untracked(() => (engaged ? reveal() : scheduleHide()));
+    });
+    // A pulse from the menu button (no-hover remote) reveals the controls
+    // and re-arms the idle hide, the same reveal-and-rearm the control bar
+    // gives remote input, without the `engaged` pin that would never release.
+    let seenPulse = untracked(() => actions.revealPulse());
+    effect(() => {
+        const pulse = actions.revealPulse();
+        if (pulse === seenPulse) return;
+        seenPulse = pulse;
+        untracked(() => {
+            reveal();
+            scheduleHide();
+        });
     });
 }

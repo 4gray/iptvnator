@@ -460,7 +460,11 @@ kind label ("Movie · playlist") → title → chips → description (three line
 "More") → resume bar → action row → credits, with the poster bottom-aligned
 on the left and the backdrop filling the hero behind a two-layer scrim built
 from `--app-content-bg`. The hero keeps `min(520px, 60vh)` of stage for a
-16:9 backdrop. The shell gives it a 140px `--hero-tail` and pulls the first
+16:9 backdrop. Below the phone width a title with a real backdrop shows it
+as a 4:3 band of its own above the title (`--hero-art-height`, the title starts
+over its fading lower part) and the kind label is hidden, so the title,
+chips, description and the action row stay on the first screen. The primary
+action takes the width the icon actions leave in that row. The shell gives it a 140px `--hero-tail` and pulls the first
 section up over it, so the artwork continues under that section's heading and
 the vertical scrim ends on the exact page surface there, never as a band at
 the hero's edge. Without one, or when the provider sends the poster as the
@@ -2515,7 +2519,10 @@ already stacked but the component has not.
   button: touch screen-reader users have no hardware Escape and cannot
   reach the inert header toggle or the aria-hidden backdrop, so the
   trapped surface itself must offer dismissal even when its list is
-  loading or empty.
+  loading or empty. The button takes no row of its own: it is visually
+  hidden until it has keyboard focus, then shows over the drawer's top
+  corner. Sighted touch users tap beside the drawer, and the panel
+  title starts at the top.
   The toggle's label is variant-aware — categories, filters, or settings
   sections — because a fixed label would misdescribe two of the three.
 - Other side rails stack with the content instead of beside it, and the

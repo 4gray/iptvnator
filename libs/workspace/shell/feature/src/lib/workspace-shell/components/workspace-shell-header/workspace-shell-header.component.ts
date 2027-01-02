@@ -194,6 +194,15 @@ export class WorkspaceShellHeaderComponent {
     );
 
     private readonly phoneViewport = signal(matchesPhoneViewport());
+    /**
+     * A phone's field has room for about a word: the scoped sentence
+     * ("Search in this section...") would be cut after the first one.
+     */
+    readonly shownSearchPlaceholder = computed(() =>
+        this.phoneViewport() && this.searchPlaceholder()
+            ? 'WORKSPACE.SHELL.SEARCH_LABEL'
+            : this.searchPlaceholder()
+    );
     /** How many actions the last measurement moved into the menu. */
     protected readonly overflowCount = signal(0);
     /**

@@ -47,6 +47,7 @@ function stored(
         tvArchiveDuration: source.tvArchiveDuration ?? null,
         directSource: source.directSource ?? null,
         genre: source.genre ?? null,
+        rawCategoryId: source.rawCategoryId ?? null,
         providerOrder,
     };
 }
@@ -62,7 +63,7 @@ describe('planContentMerge', () => {
             updates: [],
             inserts: [],
             positions: [],
-            genres: [],
+            details: [],
             count: 3,
         });
     });
@@ -115,13 +116,39 @@ describe('planContentMerge', () => {
             renamed,
         ]);
 
-        expect(plan.genres).toEqual([
-            [10, 'Drama, Crime'],
-            [12, null],
+        expect(plan.details).toEqual([
+            [10, 'Drama, Crime', null],
+            [12, null, null],
         ]);
         // A row that changes anyway carries its genre along.
         expect(plan.updates).toEqual([
             { id: 13, value: renamed, titleChanged: true },
+        ]);
+    });
+
+    it('sets a raw category ID apart from the other changes', () => {
+        const rows = [
+            stored(10, 1, null, { genre: 'Drama' }),
+            stored(11, 2, null, { rawCategoryId: '007' }),
+            stored(12, 3, null, { rawCategoryId: '007' }),
+            stored(13, 4),
+        ];
+        const rated = value(4, { rating: '9.0', rawCategoryId: '007' });
+
+        const plan = planContentMerge(rows, [
+            value(1, { genre: 'Drama', rawCategoryId: '007' }),
+            value(2, { rawCategoryId: '007' }),
+            value(3),
+            rated,
+        ]);
+
+        // The genre that stays is written back with the ID.
+        expect(plan.details).toEqual([
+            [10, 'Drama', '007'],
+            [12, null, null],
+        ]);
+        expect(plan.updates).toEqual([
+            { id: 13, value: rated, titleChanged: false },
         ]);
     });
 

@@ -9,6 +9,7 @@
     (menuOpened)="actions.menuOpen.set(true)"
     (menuClosed)="onMenuClosed()"
     (cdkFocusChange)="onFocusChange($event)"
+    (keydown)="onKeyDown($event)"
     (pointerdown)="actions.engaged.set(false)"
 >
     <mat-icon>open_in_new</mat-icon>
