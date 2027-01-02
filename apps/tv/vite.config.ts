@@ -3,6 +3,7 @@ import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
+import { legacySha2Constants } from './legacy-sha2';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { transformSync: babelTransform } = require('@babel/core') as {
@@ -106,6 +107,12 @@ export default defineConfig({
                     resolve(output, 'HLS-LICENSE.txt')
                 );
             },
+        },
+        {
+            name: 'tv-legacy-sha2-constants',
+            apply: 'build',
+            enforce: 'pre',
+            transform: legacySha2Constants,
         },
         {
             name: 'tv-legacy-unicode-regex',

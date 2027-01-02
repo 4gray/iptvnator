@@ -27,6 +27,12 @@ does not add a new server API or certify codecs, device authorization, or
 the native provider service on older webOS; older service runtimes may need
 a separate home-server setup.
 
+Chromium 53 has no `BigInt`. The TV build replaces only the pinned
+`@noble/hashes/sha2.js` initialization block with its precomputed 32-bit
+words. If an upgrade changes that block, review it before updating the pin.
+The TV tests compare all six SHA-2 variants with Node, and the legacy
+browser test starts the built app with `BigInt` unavailable.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
@@ -1077,6 +1083,19 @@ For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
+
+Concurrent native reads can also share outstanding (never completed) public
+instance and exact linked-source preflights when callers opt in. The in-flight
+key includes the typed backend, instance, credentials and timeout. Each waiter
+retains its own cancellation; no result is reused after completion, and
+authenticated personal reads, writes or postconditions never join this lane.
+Personal activity/history source proofs are explicitly fresh after reading the
+context: a pending catalogue document from the old account cannot authorize a
+replacement account incarnation.
+Native profile selection relies on the native service's existing fresh identity
+and profile-capability check rather than a duplicate public GET. Browser and
+rollback paths retain their original explicit verification. Every protected
+operation retains the same owner/source/scope fences.
 
 The compact Continue Watching lane is an optional display-only selected-profile
 read. It verifies the identity/capability, exact scope, linked source and strong

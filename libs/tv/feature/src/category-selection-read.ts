@@ -25,7 +25,7 @@ export async function readSelections(
         known && Object.values(known)[0]?.address.sourceIncarnation;
     const before = previouslyVerified
         ? undefined
-        : await server.verifySource(source, signal);
+        : await server.verifySource(source, signal, true);
     const snapshots: Snapshots = {};
     // At most three independent section requests. Check all settled witnesses
     // even if a transient failure races a changed or refused sibling.
