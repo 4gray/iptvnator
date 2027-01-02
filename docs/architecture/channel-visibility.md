@@ -111,6 +111,10 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   The editor opens as the board, and as the list at phone width
   (`PHONE_VIEWPORT_QUERY`, read once in `ChannelEditorView`), where the board
   shows one column and the edge of the next. The layout is not stored.
+  At that width the toolbar is one row: the search, a filter button that names
+  the choice and a "More actions" menu with every tool by name
+  (`EditorToolbarMenusComponent`). Its rows keep the test ids of the wide
+  toolbar's controls; a new tool goes into both.
 - The action bar under the channels takes room only while there is a selection,
   a search or a change to undo. `followActiveRow` measures the shorter window
   and keeps the row just picked in view. The shortcuts below are the tooltip of

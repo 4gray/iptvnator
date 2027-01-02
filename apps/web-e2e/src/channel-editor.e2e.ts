@@ -260,7 +260,28 @@ test.describe('on a phone', () => {
         expect(row!.x + row!.width).toBeLessThanOrEqual(390);
         await page.screenshot({ path: testInfo.outputPath('editor.png') });
 
-        // The board is still one tap away.
+        // One row of tools: the search, the filter and a menu.
+        const search = await byTestId(
+            page,
+            'channel-editor-search'
+        ).boundingBox();
+        const more = await byTestId(
+            page,
+            'channel-editor-more-menu'
+        ).boundingBox();
+        expect(Math.abs(search!.y - more!.y)).toBeLessThan(search!.height);
+        expect(more!.x + more!.width).toBeLessThanOrEqual(390);
+        await byTestId(page, 'channel-editor-filter-menu').click();
+        await byTestId(page, 'channel-editor-filter-visible').click();
+        await expect(
+            byTestId(page, 'channel-editor-filter-menu')
+        ).toContainText('Visible');
+
+        // The board is still two taps away, by name.
+        await byTestId(page, 'channel-editor-more-menu').click();
+        await expect(
+            page.getByRole('menuitemradio', { name: 'Columns' })
+        ).toBeVisible();
         await byTestId(page, 'channel-editor-layout-board').click();
         await expect(byTestId(page, 'channel-editor-list')).toHaveCount(0);
     });

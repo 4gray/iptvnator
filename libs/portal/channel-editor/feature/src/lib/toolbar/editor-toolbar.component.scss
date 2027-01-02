@@ -49,9 +49,18 @@
         font-size: var(--app-text-sm);
     }
 
+    // One row with the two menus beside it.
     @include bp.width-below(phone) {
-        flex-basis: 60%;
+        flex: 1 1 0;
+        min-width: 0;
         max-width: none;
+    }
+}
+
+:host {
+    @include bp.width-below(phone) {
+        flex-wrap: nowrap;
+        padding-inline: var(--app-space-3);
     }
 }
 

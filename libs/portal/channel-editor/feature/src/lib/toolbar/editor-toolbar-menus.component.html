@@ -1,0 +1,188 @@
+<button
+    type="button"
+    mat-flat-button
+    class="editor-toolbar-menus__filter"
+    data-test-id="channel-editor-filter-menu"
+    [matMenuTriggerFor]="filterMenu"
+>
+    <span class="cdk-visually-hidden"
+        >{{ 'EPG.FILTER_CHANNELS' | translate }}:</span
+    >
+    {{ activeFilter().labelKey | translate }}
+    <span class="editor-toolbar-menus__count">{{ activeFilter().count }}</span>
+    <mat-icon class="editor-toolbar-menus__chevron" iconPositionEnd>
+        expand_more
+    </mat-icon>
+</button>
+<button
+    type="button"
+    mat-icon-button
+    class="editor-toolbar-menus__more"
+    data-test-id="channel-editor-more-menu"
+    [attr.aria-label]="'WORKSPACE.SHELL.MORE_ACTIONS' | translate"
+    [matMenuTriggerFor]="moreMenu"
+>
+    <mat-icon>more_horiz</mat-icon>
+</button>
+
+<mat-menu #filterMenu="matMenu" xPosition="before"
+    ><ng-template matMenuContent>
+        @for (filter of filters(); track filter.id) {
+            <button
+                mat-menu-item
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="filter.id === view.filter()"
+                [attr.data-test-id]="'channel-editor-filter-' + filter.id"
+                (click)="view.filter.set(filter.id)"
+            >
+                <mat-icon>{{
+                    filter.id === view.filter()
+                        ? 'radio_button_checked'
+                        : 'radio_button_unchecked'
+                }}</mat-icon>
+                <span
+                    >{{ filter.labelKey | translate }}
+                    <span class="editor-toolbar-menus__count">{{
+                        filter.count
+                    }}</span></span
+                >
+            </button>
+        }
+    </ng-template></mat-menu
+>
+
+<mat-menu #moreMenu="matMenu" xPosition="before"
+    ><ng-template matMenuContent>
+        <button
+            mat-menu-item
+            type="button"
+            data-test-id="channel-editor-select-menu"
+            [matMenuTriggerFor]="selectMenu"
+        >
+            <mat-icon>checklist</mat-icon>
+            <span>{{ 'CHANNEL_VISIBILITY.SELECT' | translate }}</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            role="menuitemcheckbox"
+            [attr.aria-checked]="view.cleanNames()"
+            (click)="view.cleanNames.set(!view.cleanNames())"
+        >
+            <mat-icon>{{
+                view.cleanNames() ? 'check_box' : 'check_box_outline_blank'
+            }}</mat-icon>
+            <span>{{ 'CHANNEL_VISIBILITY.CLEAN_NAMES' | translate }}</span>
+        </button>
+        @if (view.layout() === 'board') {
+            <button
+                mat-menu-item
+                type="button"
+                role="menuitemcheckbox"
+                data-test-id="channel-editor-hidden-categories"
+                [attr.aria-checked]="view.showsHiddenCategories()"
+                (click)="
+                    view.showsHiddenCategories.set(
+                        !view.showsHiddenCategories()
+                    )
+                "
+            >
+                <mat-icon>{{
+                    view.showsHiddenCategories()
+                        ? 'check_box'
+                        : 'check_box_outline_blank'
+                }}</mat-icon>
+                <span>{{
+                    'CHANNEL_VISIBILITY.SHOW_HIDDEN_CATEGORIES' | translate
+                }}</span>
+            </button>
+        } @else {
+            <button
+                mat-menu-item
+                type="button"
+                data-test-id="channel-editor-fold-all"
+                [disabled]="view.isNarrowed()"
+                (click)="foldAllToggled.emit()"
+            >
+                <mat-icon>{{
+                    view.allFolded() ? 'unfold_more' : 'unfold_less'
+                }}</mat-icon>
+                <span>{{ foldAllKey() | translate }}</span>
+            </button>
+        }
+        <mat-divider />
+        <button
+            mat-menu-item
+            type="button"
+            role="menuitemradio"
+            data-test-id="channel-editor-layout-list"
+            [attr.aria-checked]="view.layout() === 'list'"
+            (click)="view.layout.set('list')"
+        >
+            <mat-icon>{{
+                view.layout() === 'list'
+                    ? 'radio_button_checked'
+                    : 'radio_button_unchecked'
+            }}</mat-icon>
+            <span>{{ 'PORTALS.LIST_VIEW' | translate }}</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            role="menuitemradio"
+            data-test-id="channel-editor-layout-board"
+            [attr.aria-checked]="view.layout() === 'board'"
+            (click)="view.layout.set('board')"
+        >
+            <mat-icon>{{
+                view.layout() === 'board'
+                    ? 'radio_button_checked'
+                    : 'radio_button_unchecked'
+            }}</mat-icon>
+            <span>{{ 'CHANNEL_VISIBILITY.LAYOUT_BOARD' | translate }}</span>
+        </button>
+        <mat-divider />
+        <button
+            mat-menu-item
+            type="button"
+            role="menuitemcheckbox"
+            data-test-id="channel-editor-categories"
+            [attr.aria-checked]="categoriesOpen()"
+            (click)="categoriesToggled.emit()"
+        >
+            <mat-icon>category</mat-icon>
+            <span>{{ 'WORKSPACE.CONTEXT.CATEGORIES' | translate }}</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            role="menuitemcheckbox"
+            data-test-id="channel-editor-details"
+            [attr.aria-checked]="detailsOpen()"
+            (click)="detailsToggled.emit()"
+        >
+            <mat-icon>info</mat-icon>
+            <span>{{ 'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate }}</span>
+        </button>
+    </ng-template></mat-menu
+>
+
+<mat-menu #selectMenu="matMenu"
+    ><ng-template matMenuContent>
+        @for (entry of quickSelections(); track entry.quick.id) {
+            <button
+                mat-menu-item
+                type="button"
+                [attr.data-test-id]="'channel-editor-select-' + entry.quick.id"
+                (click)="view.select(entry.quick)"
+            >
+                {{ entry.quick.labelKey | translate }}: {{ entry.count }}
+            </button>
+        } @empty {
+            <button mat-menu-item type="button" disabled>
+                {{ 'CHANNEL_VISIBILITY.SELECT_NOTHING' | translate }}
+            </button>
+        }
+    </ng-template></mat-menu
+>
