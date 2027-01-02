@@ -14,7 +14,7 @@ import {
     type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
 import { fakeIndexedDb } from './fake-idb';
-import { rememberAuthenticatedPrefetchList } from '../data-access/src/prefetch-profile-list';
+import { rememberAuthenticatedPrefetchList } from '@iptvnator/tv/data-access';
 
 const base: LibrarySettings = {
     url: 'https://library.test/api',

@@ -11,11 +11,7 @@ import {
     resetProfileSyncConnection,
     validProfileSyncGrant,
 } from '@iptvnator/tv/data-access';
-import {
-    LatestRequest,
-    type UserData,
-    type TvAccessSession,
-} from '@iptvnator/tv/util';
+import { LatestRequest, type UserData, type TvAccessSession } from '@iptvnator/tv/util';
 
 declare const __TV_SERVER_CLIENT_ENABLED__: boolean;
 
@@ -356,10 +352,7 @@ async function connectPairedLibrary(
                 lastSync: retained.library?.lastSync ?? 0,
                 originals: retained.library?.originals ?? {},
             };
-            const sameOwner = sameVerifiedSyncConnection(
-                current.library,
-                settings
-            );
+            const sameOwner = sameVerifiedSyncConnection(current.library, settings);
             const bound =
                 sameOwner && current.library?.profileSync
                     ? {

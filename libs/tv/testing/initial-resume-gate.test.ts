@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { tvStorageKey } from '@iptvnator/tv/util';
-import { useInitialResumeGate } from '../feature/src/use-initial-resume-gate';
+import { useInitialResumeGate } from '@iptvnator/tv/feature';
 import { browser } from './dom';
 
 test('global library-read rollback admits regular activity immediately without a compact page', async (t) => {

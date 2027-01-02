@@ -1,5 +1,12 @@
 {
     "words": {
+        "Home startup prefetch": "Pré-carregamento inicial da tela inicial",
+        "Prepare Continue Watching before profile selection": "Preparar Continuar assistindo antes de selecionar o perfil",
+        "Requires a verified server connection with all-profile synchronization. Return to Default to set up library synchronization.": "Requer conexão verificada ao servidor com sincronização de todos os perfis. Volte ao perfil Padrão para configurar a sincronização da biblioteca.",
+        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Somente nesta TV, prepara a primeira página visível para perfis adultos elegíveis sem PIN. O progresso pessoal só é exibido após a seleção do perfil. Perfis com PIN, infantis e com progresso local nunca são pré-carregados.",
+        "Turn startup prefetch off": "Desativar pré-carregamento inicial",
+        "Allow startup prefetch on this TV": "Permitir pré-carregamento inicial nesta TV",
+        "Sync favorites, viewing progress and history in both directions for each authorized profile when you choose it. Each profile keeps its own data; locked profiles still require their PIN. New all-profile connections also prepare Continue Watching before choosing an eligible adult profile without a PIN. This can be turned off in Library settings. Existing TV-only data is not uploaded unless you explicitly choose to upload it.": "Sincronize favoritos, progresso e histórico nos dois sentidos para cada perfil autorizado ao selecioná-lo. Cada perfil mantém seus próprios dados; perfis bloqueados continuam exigindo o PIN. Novas conexões com sincronização de todos os perfis também preparam Continuar assistindo antes da escolha de um perfil adulto elegível sem PIN. Isso pode ser desativado nas configurações da biblioteca. Dados existentes apenas na TV não são enviados sem sua escolha explícita.",
         "Personal synchronization uses the selected server profile.": "A sincronização pessoal utiliza o perfil selecionado do servidor.",
         "Connect to your server and choose how personal viewing data is shared.": "Conecte seu servidor e escolha como compartilhar os dados pessoais de visualização.",
         "Connect library and sync profiles": "Conectar biblioteca e sincronizar perfis",

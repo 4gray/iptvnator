@@ -3,17 +3,14 @@ import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
 import { LibraryError, libraryErrorForStatus } from './library-error';
 import { readLibrarySources } from './library-read-sources';
-import type {
-    HistoryScope,
-    HistoryOperation,
+import {
+    HISTORY_SYNC_CAPABILITY,
+    type HistoryScope,
+    type HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
-import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { personalSyncCapabilities } from './server-profile-sync-capabilities';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type {
-    Playlist,
-    ServerInstanceInfo,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_CATALOGUE_CAPABILITY, type Playlist, type ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
@@ -23,20 +20,12 @@ import {
     type ServerProfile,
     type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
-import type {
-    Source,
-    LibrarySettings,
-    TvAccessSession,
-} from '@iptvnator/tv/util';
+import type { Source, LibrarySettings, TvAccessSession } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
-import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
 import { validatedProfileList } from './validated-profile-list';
-import {
-    rememberAuthenticatedPrefetchList,
-    rememberPrefetchSelection,
-} from './prefetch-profile-list';
+import { rememberAuthenticatedPrefetchList, rememberPrefetchSelection } from './prefetch-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 
