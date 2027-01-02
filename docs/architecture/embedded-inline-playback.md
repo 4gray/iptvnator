@@ -219,6 +219,30 @@ for a channel that remains available. If Android recreates Media3 during a
 temporary live session, the activity returns to the WebView with its playback
 result so a subsequent handoff can request a new link.
 
+### Inline Media3 stand (experimental)
+
+A debuggable shell build can keep Media3 inside the main window instead of
+opening the player screen. `InlinePlayerLayer` adds a `PlayerView` next to the
+WebView and places it at the rectangle the page reports. The switch is an
+intent extra, `--es inlinePlayback over|under|off` on `MainActivity`, which
+only a debuggable build or one with WebView debugging listens to. The shell
+advertises the mode as `window.iptvnatorAndroidInlinePlayback`.
+
+- `over` draws the video above the WebView. The page reserves the strip of
+  its Android actions and parks the video while a menu or dialog is open,
+  as the desktop native-view engine does.
+- `under` draws the video below a transparent WebView. The page clears the
+  backgrounds between its root and the player, and the shell paints the page
+  color behind it, so web controls can sit on the picture.
+
+The launch stays the `playNative` handoff with an `inline` rectangle added.
+`AndroidInlineSurface` measures the player every animation frame and posts
+`nativeBounds`; `nativeFullscreen` stretches the layer over the window, and
+Back returns it to the rectangle. The result, checkpoint and ownership rules
+of the player screen apply unchanged. Temporary portal links still open the
+player screen, because the layer has no lease handling. The stand has no
+track menus, and leaving fullscreen does not tell the page where to put focus.
+
 ## Two-State Detail Layout (Browse ↔ Watch)
 
 Portal VOD/series detail pages are hosted by the shared

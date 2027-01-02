@@ -232,7 +232,10 @@
         [host]="fullscreenSurface"
     />
 }
-@if (visiblePlaybackDiagnostic(); as issue) {
+@if (
+    !androidPlayback.inline.active() && visiblePlaybackDiagnostic();
+    as issue
+) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
         [recommendations]="recommendations()"
@@ -278,7 +281,10 @@
     />
 }
 
-@if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
+@if (
+    (androidPlayback.inline.active() || !visiblePlaybackDiagnostic()) &&
+    androidMenu.visible()
+) {
     <div
         class="web-player-android-actions"
         [class.web-player-android-actions--hidden]="

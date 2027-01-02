@@ -21,6 +21,8 @@ export type AndroidInlineRect = [
 ];
 
 const ACTIONS = '.web-player-android-actions';
+/** Tooltips follow every focus move on a TV and must not hide the video. */
+const OVERLAY = '.cdk-overlay-pane:not(.mat-mdc-tooltip-panel)';
 
 export function androidInlineMode(
     window: AndroidPlaybackWindow | null
@@ -110,6 +112,20 @@ export class AndroidInlineSurface {
         if (this.active()) this.post(['nativeFullscreen', this.id(), true]);
     }
 
+    /** End the layer and run `done` once its result has settled the position. */
+    finish(done: () => void): boolean {
+        const id = this.id();
+        if (!this.active() || !this.window) return false;
+        this.window.addEventListener(
+            'iptvnator:android-playback-result',
+            // Another stream chosen meanwhile has already stopped this surface.
+            () => this.id() === id && done(),
+            { once: true }
+        );
+        this.post(['finishNative', id]);
+        return true;
+    }
+
     stop(): void {
         if (!this.id()) return;
         this.id.set(null);
@@ -143,7 +159,7 @@ export class AndroidInlineSurface {
             if (actions) {
                 top = Math.max(top, actions.getBoundingClientRect().bottom + 8);
             }
-            if (window.document.querySelector('.cdk-overlay-pane')) width = 0;
+            if (window.document.querySelector(OVERLAY)) width = 0;
         }
         const round = (value: number) => Math.round(value * 100) / 100;
         return [

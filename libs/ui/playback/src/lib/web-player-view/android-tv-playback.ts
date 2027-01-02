@@ -369,6 +369,7 @@ export class AndroidTvPlayback {
 
     returnToWeb(): void {
         const session = this.ownedSession();
+        if (this.inline.finish(() => this.resumeWeb())) return;
         this.resumeWeb(session?.pending ? session.id : undefined);
     }
 

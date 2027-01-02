@@ -78,6 +78,8 @@ describe('AndroidInlineSurface', () => {
         pane.className = 'cdk-overlay-pane';
         document.body.append(pane);
         expect(create().open('a', surface, true)?.[2]).toBe(0);
+        pane.classList.add('mat-mdc-tooltip-panel');
+        expect(create().open('b', surface, true)?.[2]).toBe(320);
         pane.remove();
     });
 

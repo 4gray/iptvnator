@@ -338,6 +338,8 @@ public class MainActivity extends ComponentActivity {
                     nativePlaybackDocumentCurrent = false;
                     pageReady = false;
                 }
+                // A reload never runs the page's own teardown: keep the position, drop the layer.
+                if (inlinePlayer != null) inlinePlayer.finish(true);
             }
 
             @Override

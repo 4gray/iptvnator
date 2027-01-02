@@ -191,6 +191,35 @@ it('cancels the posted native launch when retrying the web player', () => {
     }
 });
 
+it('takes the inline position along when returning to the web player', () => {
+    const {
+        clear,
+        events,
+        open,
+        playback,
+        postMessage,
+        reply,
+        reload,
+        tvWindow,
+    } = setup();
+    Object.assign(tvWindow, { iptvnatorAndroidInlinePlayback: 'over' });
+    try {
+        const id = open();
+        playback.returnToWeb();
+        expect(postMessage).toHaveBeenLastCalledWith(
+            JSON.stringify(['finishNative', id])
+        );
+        expect(reload).not.toHaveBeenCalled();
+        reply(id, false);
+        expect(events).toContain('position');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(playback.suspended()).toBe(false);
+    } finally {
+        Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidInlinePlayback');
+        clear();
+    }
+});
+
 it('keeps named-profile VOD on the web when the shell cannot retain checkpoint scope', () => {
     const { clear, fixture, playback, postMessage, surface } = setup();
     const request = {

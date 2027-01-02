@@ -129,6 +129,7 @@ final class InlinePlayerLayer {
         boundsUpdates = 0;
 
         view = new PlayerView(activity);
+        view.setBackgroundColor(Color.BLACK); // letterbox bars, else the page shows around the picture
         view.setUseController(false);
         view.setShowNextButton(false);
         view.setShowPreviousButton(false);
@@ -266,8 +267,8 @@ final class InlinePlayerLayer {
                 params.height = ViewGroup.LayoutParams.MATCH_PARENT;
                 view.setLayoutParams(params);
             }
-            view.setX(0);
-            view.setY(0);
+            view.setTranslationX(0);
+            view.setTranslationY(0);
             return;
         }
         if (bounds == null) return;
@@ -276,7 +277,7 @@ final class InlinePlayerLayer {
         int width = Math.round(bounds[2] * scale);
         int height = Math.round(bounds[3] * scale);
         if (width <= 0 || height <= 0) {
-            view.setX(-2f * Math.max(1, root.getWidth()));
+            view.setTranslationX(-2f * Math.max(1, root.getWidth()));
             return;
         }
         if (params.width != width || params.height != height) {
@@ -285,8 +286,9 @@ final class InlinePlayerLayer {
             view.setLayoutParams(params);
         }
         // Position changes skip the layout pass, so a scrolling page costs one property write.
-        view.setX(webView.getLeft() + bounds[0] * scale);
-        view.setY(webView.getTop() + bounds[1] * scale);
+        // Both views share the root's padded origin. setX/setY would depend on a layout that has not run yet.
+        view.setTranslationX(bounds[0] * scale);
+        view.setTranslationY(bounds[1] * scale);
     }
 
     void setFullscreen(String playbackId, boolean enabled) {
