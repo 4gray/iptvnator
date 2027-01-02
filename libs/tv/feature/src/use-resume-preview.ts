@@ -3,6 +3,7 @@ import { ACTIVITY_RESUME_PREVIEW_MAX_LIMIT } from '@iptvnator/shared/interfaces/
 import {
     ActivityResumeLibrary,
     tvLibraryReadOptimizations,
+    resumePrefetchTrace,
     readResumePage,
     visibleResumeEntries,
     activityReadEnabled,
@@ -25,7 +26,8 @@ export function useResumePreview(
     playing: boolean,
     complete: boolean,
     writer: TvActivityWriter | undefined,
-    publish: (snapshot?: ActivitySnapshot) => void
+    publish: (snapshot?: ActivitySnapshot) => void,
+    registerArtwork?: (source: Source, page: ResumePreviewPage) => void
 ) {
     const latest = useRef({ user, publish, complete, playing, writer });
     latest.current = { user, publish, complete, playing, writer };
@@ -53,15 +55,13 @@ export function useResumePreview(
         );
         const pages = new Map<string, ResumePreviewPage>();
         const retired = new Set<string>();
+        const visible = new Map<
+            string,
+            Awaited<ReturnType<typeof previewRow>>
+        >();
         let busy = false;
         let lastVisibleCount = 0;
-        const library = data.library!;
-        const client = new ActivityResumeLibrary(
-            library.url,
-            library.token,
-            library.instanceId,
-            library.access
-        );
+        const client = activityResumeClient(data);
         const cancel = () => controller.abort();
         user.viewSignal.addEventListener('abort', cancel);
         async function fetchPage(source: Source, count: number) {
@@ -84,11 +84,25 @@ export function useResumePreview(
                     controller.signal,
                     previous
                 );
-                if (page && owns() && sameActivitySource(current(), source))
+                if (page && owns() && sameActivitySource(current(), source)) {
                     pages.set(source.id, page);
+                    registerArtwork?.(source, page);
+                    visible.set(
+                        source.id,
+                        await previewRow(
+                            source,
+                            page,
+                            current,
+                            owns,
+                            latest.current.writer
+                        )
+                    );
+                    publishVisible();
+                }
             } catch {
                 pages.delete(source.id);
                 retired.add(source.id);
+                visible.delete(source.id);
             }
         }
         const hasMore = () =>
@@ -97,6 +111,20 @@ export function useResumePreview(
                     !retired.has(source.id) &&
                     (!pages.has(source.id) || !!pages.get(source.id)?.cursor)
             );
+        function publishVisible(finished = false) {
+            if (!owns()) return;
+            const rows = [...visible.values()].filter(
+                (row): row is NonNullable<typeof row> =>
+                    !!row && sameActivitySource(current(), row.source)
+            );
+            const count = countResumeEntries(rows);
+            // An empty page cannot settle the row while a different source
+            // or a filtered page can still provide the first visible entry.
+            if (!count && !finished) return 0;
+            tracePreviewRows(rows);
+            latest.current.publish({ started: data, sources: rows });
+            return count;
+        }
         async function load(count = initialResumeDemand) {
             if (busy || !owns() || !hasMore()) return;
             busy = true;
@@ -113,42 +141,18 @@ export function useResumePreview(
                         sources.map((source) => fetchPage(source, demand))
                     );
                     if (!owns()) return;
-                    const rows = await Promise.all(
-                        sources.map((source) =>
-                            previewRow(
-                                source,
-                                pages.get(source.id),
-                                current,
-                                owns,
-                                latest.current.writer
-                            )
-                        )
-                    );
-                    if (!owns()) return;
-                    const accepted = rows.filter(
-                        (row): row is NonNullable<typeof row> =>
-                            !!row && sameActivitySource(current(), row.source)
-                    );
-                    latest.current.publish({
-                        started: data,
-                        sources: accepted,
-                    });
-                    const visible = (lastVisibleCount =
-                        countResumeEntries(accepted));
+                    const count = publishVisible() ?? 0;
+                    lastVisibleCount = count;
                     const received = countResumeEntries(pages.values());
-                    if (
-                        visible >= initialCount + demand ||
-                        visible === received
-                    )
+                    if (count >= initialCount + demand || count === received)
                         break;
                 }
+                if (!lastVisibleCount) publishVisible(true);
             } finally {
                 busy = false;
             }
         }
-        more.current = (count) => {
-            void load(count);
-        };
+        more.current = (count) => void load(count);
         void load();
         return () => {
             cancel();
@@ -195,6 +199,23 @@ function retainPlaybackPreview(
             activitySourceSetKey(started.sources)
     );
 }
+function activityResumeClient(data: UserData) {
+    const library = data.library!;
+    return new ActivityResumeLibrary(
+        library.url,
+        library.token,
+        library.instanceId,
+        library.access
+    );
+}
+function tracePreviewRows(rows: ActivitySnapshot['sources']) {
+    resumePrefetchTrace(
+        'preview-published',
+        rows.reduce((n, row) => n + row.entries.length, 0),
+        rows.reduce((n, row) => n + (row.artwork?.size ?? 0), 0)
+    );
+}
+
 async function previewRow(
     source: Source,
     page: ResumePreviewPage | undefined,
@@ -213,7 +234,7 @@ async function previewRow(
         const artwork = new Map<string, string>();
         for (const {
             address: { content },
-        } of entries) {
+        } of page.entries) {
             const id =
                 content.kind === 'episode'
                     ? identity(source, 'series', content.seriesId)
@@ -221,7 +242,12 @@ async function previewRow(
             const poster = page.artwork?.get(id);
             if (poster) artwork.set(id, poster);
         }
-        return { source, entries, artwork };
+        return {
+            source,
+            entries,
+            artwork,
+            artworkIncarnation: page.incarnation,
+        };
     } catch {
         return undefined;
     }
@@ -238,10 +264,11 @@ async function loadResumePage(
     previous?: ResumePreviewPage
 ) {
     const early = !previous
-        ? await user.resumePrefetch?.take(source, current, signal)
+        ? await user.resumePrefetch?.take(source, current, user.viewSignal)
         : undefined;
     if (!owns()) return;
     if (early) return early;
+    if (!previous) resumePrefetchTrace('selected-fallback');
     const data = user.data;
     return readResumePage(
         client,

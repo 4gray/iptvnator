@@ -32,6 +32,7 @@ const scenarios = [
     'explicit off',
     'global rollback',
     'revision changed',
+    'source changed',
     'immediate selection',
     'prefetch removed at selection',
 ] as const;
@@ -42,6 +43,7 @@ for (const scenario of scenarios) {
             requests,
             permits,
             bumpRevision,
+            changeSource,
             personalReads,
             capabilities,
         } = await prepare(t, scenario);
@@ -76,6 +78,7 @@ for (const scenario of scenarios) {
         const prepares = [
             'enabled',
             'revision changed',
+            'source changed',
             'immediate selection',
             'prefetch removed at selection',
         ].includes(scenario);
@@ -95,6 +98,7 @@ for (const scenario of scenarios) {
         }
         await wait(() => root.textContent === 'picker');
         if (scenario === 'revision changed') bumpRevision();
+        if (scenario === 'source changed') changeSource();
         if (scenario === 'prefetch removed at selection')
             capabilities.splice(
                 capabilities.indexOf('activity-resume-prefetch-v1'),
@@ -104,16 +108,17 @@ for (const scenario of scenarios) {
             await result.select(bId, '', signal());
         });
         assert.equal(root.textContent, 'home');
-        if (scenario === 'immediate selection') {
-            permits.forEach((resolve) => resolve());
-            await settle();
-        }
-        const page = await result.resumePrefetch.take(
+        const pending = result.resumePrefetch.take(
             source,
             () => result.repo.current!.data,
             signal()
         );
-        if (scenario === 'enabled') {
+        if (scenario === 'immediate selection') {
+            assert.equal(root.textContent, 'home');
+            permits.forEach((resolve) => resolve());
+        }
+        const page = await pending;
+        if (scenario === 'enabled' || scenario === 'immediate selection') {
             assert.equal(page?.entries[0].address.scope, b.scope);
             assert.equal(page?.entries[0].state.resume?.positionSeconds, 42);
         } else assert.equal(page, undefined);
@@ -210,11 +215,12 @@ async function prepare(t: TestContext, scenario: (typeof scenarios)[number]) {
             personalReads.push(key);
         return false;
     };
+    let currentEtag = etag;
     const prevSource = ActivityResumeLibrary.prototype.catalogueSource;
     Object.defineProperty(ActivityResumeLibrary.prototype, 'catalogueSource', {
         configurable: true,
         writable: true,
-        value: async () => ({ source, etag }),
+        value: async () => ({ source, etag: currentEtag }),
     });
     const original = globalThis.fetch;
     const requests: string[] = [];
@@ -288,6 +294,9 @@ async function prepare(t: TestContext, scenario: (typeof scenarios)[number]) {
         requests,
         permits,
         bumpRevision: () => revision++,
+        changeSource: () => {
+            currentEtag = '"replacement"';
+        },
         personalReads,
         capabilities,
     };

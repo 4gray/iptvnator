@@ -3,7 +3,7 @@
         "Could not save the startup preference.": "Não foi possível guardar a preferência de arranque.",
         "Home startup prefetch": "Pré-carregamento inicial da tela inicial",
         "Prepare Continue Watching before profile selection": "Preparar Continuar assistindo antes de selecionar o perfil",
-        "On this TV only, prepare the first visible page for eligible adult profiles without a PIN. Personal viewing progress is not shown until that profile is selected. Profiles with a PIN, kids profiles and profiles using local progress are never prefetched.": "Somente nesta TV, prepara a primeira página visível para perfis adultos elegíveis sem PIN. O progresso pessoal só é exibido após a seleção do perfil. Perfis com PIN, infantis e com progresso local nunca são pré-carregados.",
+        "On this TV only, preload the first page for adult profiles that sync progress and have no PIN. Kids profiles and local-only progress are excluded. Progress appears after profile selection. This TV keeps cover links between launches and deletes them when you turn off prefetch.": "Somente nesta TV, pré-carregue a primeira página dos perfis de adultos sem PIN que sincronizam o progresso. Perfis infantis e progresso apenas local ficam de fora. O progresso aparece após a escolha do perfil. A TV guarda os links das capas entre sessões e os apaga quando você desativa o pré-carregamento.",
         "Turn startup prefetch off": "Desativar pré-carregamento inicial",
         "Allow startup prefetch on this TV": "Permitir pré-carregamento inicial nesta TV",
         "Personal synchronization uses the selected server profile.": "A sincronização pessoal utiliza o perfil selecionado do servidor.",

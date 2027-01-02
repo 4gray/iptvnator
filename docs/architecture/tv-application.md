@@ -812,6 +812,25 @@ requests wait until selection. Any missing proof falls back to the ordinary
 selected-profile flow. The library read optimizations switch also disables
 preparation.
 
+With this opt-in, the TV can reuse static poster paths between launches.
+Only public TMDB image paths in the supported poster format are eligible.
+Other hosts, query strings, fragments and credential-bearing paths stay
+out of this cache. Slots contain hashed scope and item keys plus paths,
+never a resumable page. A current authorized page and matching profile,
+consent, device, source version and incarnation are required on every read.
+The cache holds up to 48 slots with 12 references each and evicts old
+entries under storage pressure. Disabling preparation or switching progress
+to local storage clears these optional references.
+
+On Home, the first visible Continue Watching row takes priority over
+automatic favorites, history and catalogue reads. The selected-profile
+fallback gets the same priority for artwork. Navigation releases these
+reads immediately and the timeout is two seconds. The
+`iptvnator.tv.disableInitialResumePriority` switch disables this delay.
+Selecting an already active named adult profile closes the picker in place
+only after fresh discovery confirms the same identity, scope, pairing and
+absence of a PIN. Other selections follow normal activation.
+
 ## Shared profile discovery (transport foundation)
 
 The TV's server-library client understands the existing `profiles-v1` capability

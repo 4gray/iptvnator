@@ -34,6 +34,7 @@ export interface ActivitySnapshot {
         source: Source;
         entries: ActivityEntry[];
         artwork?: ReadonlyMap<string, string>;
+        artworkIncarnation?: string;
         resolvedEpisodes?: ResolvedActivityEpisodes;
     }[];
 }

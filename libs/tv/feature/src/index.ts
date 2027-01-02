@@ -44,3 +44,10 @@ export {
 } from './source-preview-action';
 export { useInitialResumeGate } from './use-initial-resume-gate';
 export { useResumeSourceWarmup } from './use-resume-source-warmup';
+export { selectedArtwork } from './use-activity-snapshot';
+export type { useUserData } from './user-data';
+export { useHomeBackgroundReady } from './use-tv-sharing';
+export {
+    useProfileResumePrefetch,
+    ProfileResumePrefetch,
+} from './profile-resume-prefetch';

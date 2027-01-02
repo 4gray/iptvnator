@@ -72,6 +72,7 @@ export function ProfilePicker({ session, recover }: ProfilePickerProps) {
     }
     function choose(profile: ServerProfile) {
         if (controller.current || busy || profile.kids) return;
+        if (!profile.hasPin && session.reselectCurrent?.(profile.id)) return;
         setError('');
         setPin('');
         if (profile.hasPin) setChoice(profile);

@@ -89,7 +89,7 @@ export function useTv(
         resetSourceNavigation(stack, pendingFocus, pendingScroll)
     );
     const library = useLibrary(data, storageReady, !!playing, update);
-    const sharing = useTvSharing(user, !!playing);
+    const sharing = useTvSharing(user, !!playing, route.view === 'home');
     const backend = useBackend(data, storageReady, update);
     const connection = useProvider(data, storageReady, retry, {
         update,
@@ -124,7 +124,7 @@ export function useTv(
         data.catalogSort,
         categorySelection.projections,
         categorySelection.key,
-        categorySelection.ready,
+        categorySelection.ready && sharing.backgroundReady,
         user.viewSignal
     );
     function retryConnection(userInitiated = true) {
