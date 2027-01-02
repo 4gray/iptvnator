@@ -125,6 +125,7 @@ export class WorkspaceShellRouteStateService {
                 icon: lab.icon,
                 tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
                 path: [lab.route],
+                yields: true,
                 ...(lab.id === 'library' && this.currentRoute().isLibraryDetail
                     ? { active: true }
                     : {}),

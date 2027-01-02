@@ -1,6 +1,7 @@
 <!-- No brand mark: it linked to the page the first workspace link opens.
      The page's Back lives in the header's leading slot. -->
 <aside
+    #rail
     class="app-rail"
     [class.is-macos]="isMacOS()"
     [class.app-rail--labelled]="labelled()"
@@ -9,7 +10,7 @@
     <app-workspace-shell-rail-links
         [label]="'WORKSPACE.SHELL.RAIL_MAIN_NAVIGATION' | translate"
         [labelled]="labelled()"
-        [links]="workspaceLinks()"
+        [links]="shownWorkspaceLinks()"
     />
 
     @if (primaryContextLinks().length > 0) {
@@ -22,20 +23,56 @@
                 [links]="primaryContextLinks()"
             />
 
-            @if (secondaryContextLinks().length > 0) {
+            @if (shownSecondaryContextLinks().length > 0) {
                 <div class="rail-divider"></div>
                 <app-workspace-shell-rail-links
                     activeClass="is-active"
                     [selectedSection]="selectedSection()"
                     [label]="'WORKSPACE.SHELL.RAIL_SOURCE_TOOLS' | translate"
                     [labelled]="labelled()"
-                    [links]="secondaryContextLinks()"
+                    [links]="shownSecondaryContextLinks()"
                 />
             }
         </div>
     }
 
-    <div class="rail-footer">
+    <!-- A window too short for every link: the Labs pages and the source's
+         tools wait here instead of scrolling out of sight. -->
+    @if (overflowLinks().length > 0) {
+        <button
+            type="button"
+            class="rail-shortcut nav-item rail-overflow"
+            [class.is-active]="isOverflowActive()"
+            [matMenuTriggerFor]="overflowMenu"
+            [matTooltip]="'WORKSPACE.SHELL.TAB_BAR_MORE' | translate"
+            [matTooltipPosition]="'right'"
+            [attr.aria-label]="'WORKSPACE.SHELL.TAB_BAR_MORE' | translate"
+            data-test-id="rail-overflow"
+        >
+            <mat-icon aria-hidden="true">more_horiz</mat-icon>
+        </button>
+        <mat-menu
+            #overflowMenu="matMenu"
+            class="app-menu--anchored app-menu--beside"
+            xPosition="after"
+            yPosition="above"
+            [overlapTrigger]="true"
+            [attr.data-test-id]="'rail-overflow-menu'"
+        >
+            @for (link of overflowLinks(); track link.path.join('/')) {
+                <a
+                    mat-menu-item
+                    [routerLink]="link.path"
+                    [attr.aria-current]="isLinkActive(link) ? 'page' : null"
+                >
+                    <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
+                    <span>{{ link.tooltip }}</span>
+                </a>
+            }
+        </mat-menu>
+    }
+
+    <div #footer class="rail-footer">
         @if (serverState() !== 'inactive') {
             <a
                 class="rail-shortcut nav-item rail-server"
