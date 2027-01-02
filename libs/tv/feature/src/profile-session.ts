@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 import { useProfileReselectPolicy } from './profile-reselect-policy';
+import { pickerActions } from './profile-picker-actions';
 import { bindingOf, useProfileDiscovery } from './profile-discovery';
 import { useResumeSourceWarmup } from './use-resume-source-warmup';
 import {
@@ -413,24 +414,3 @@ function profileSelector(options: {
     };
 }
 
-function pickerActions(
-    prefetch: ProfileResumePrefetch,
-    setPickerOpen: (value: boolean) => void,
-    refreshList: () => void
-) {
-    const refreshProfiles = () => {
-        prefetch.discard();
-        refreshList();
-    };
-    return {
-        openPicker: () => {
-            setPickerOpen(true);
-            refreshProfiles();
-        },
-        closePicker: () => {
-            prefetch.discard();
-            setPickerOpen(false);
-        },
-        refreshProfiles,
-    };
-}

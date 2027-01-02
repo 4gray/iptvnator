@@ -1,7 +1,6 @@
-import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-    catalogueArtwork,
+    libraryCredentialKey, catalogueArtwork,
     catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
@@ -13,8 +12,7 @@ const MAX_POSTERS = 512;
 const HIT_MS = 10 * 60_000;
 const MISS_MS = 60_000;
 const COLD_CONTINUATION_MS = 10_000;
-const artworkKey = (item: Media) =>
-    JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
+const artworkKey = (item: Media) => JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
 
 type CacheEntry = { poster?: string; retryAt: number };
 export type CatalogueArtworkCache = {

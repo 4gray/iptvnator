@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { useHomeBackgroundReady } from '../feature/src/use-tv-sharing';
-import { useInitialResumeGate } from '../feature/src/use-initial-resume-gate';
+import { useHomeBackgroundReady } from '@iptvnator/tv/feature';
+import { useInitialResumeGate } from '@iptvnator/tv/feature';
 import { browser } from './dom';
 
 for (const foreground of [false, true]) {

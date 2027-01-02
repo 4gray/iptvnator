@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import {
     ProfileResumePrefetch,
     useProfileResumePrefetch,
-} from '../feature/src/profile-resume-prefetch';
+} from '@iptvnator/tv/feature';
 import {
     chooseProfileSync,
     validResumePrefetchGrant,

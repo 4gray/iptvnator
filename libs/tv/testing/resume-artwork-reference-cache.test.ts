@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ResumeArtworkReferenceCache } from '../data-access/src/resume-artwork-reference-cache';
+import { ResumeArtworkReferenceCache } from '@iptvnator/tv/data-access';
 import {
     ResumeArtworkMemory,
     warmResumePrefetchArtwork,
-} from '../data-access/src/resume-prefetch-artwork';
-import type { ResumePreviewPage } from '../data-access/src/activity-resume-preview';
+} from '@iptvnator/tv/data-access';
+import type { ResumePreviewPage } from '@iptvnator/tv/data-access';
 import { identity, type Source } from '@iptvnator/tv/util';
 
 const source: Source = {
@@ -150,7 +150,7 @@ test('cold artwork reference cache reuses only authorized current page without p
     assert.equal(values.size, 0);
 });
 
-test('compact reference record validates URL, malformed and oversized storage', () => {
+test('compact reference record validates URL, malformed and oversized storage', (t) => {
     const { store, values } = fixture();
     const cache = new ResumeArtworkReferenceCache(store);
     const ids = Array.from({ length: 12 }, (_, n) => 'canonical-' + n);
@@ -169,12 +169,7 @@ test('compact reference record validates URL, malformed and oversized storage', 
         binding: unpacked[1],
         refs: unpacked[2].map(([id, url]) => ({ id, url })),
     });
-    console.log(
-        '12 ref UTF16 plain',
-        plain.length * 2,
-        'compact',
-        compact.length * 2
-    );
+    t.diagnostic(`12 ref UTF16 plain ${plain.length * 2}, compact ${compact.length * 2}`);
     assert.ok(compact.length < plain.length);
     for (const invalid of [
         '{',

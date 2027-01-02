@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { useProfileSession } from '@iptvnator/tv/feature';
-import { ProfilePicker } from '../feature/src/profile-picker';
+import { ProfilePicker } from '@iptvnator/tv/feature/profile-picker';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 import { bId, server, setup, signal } from './profile-runtime-fixture';
