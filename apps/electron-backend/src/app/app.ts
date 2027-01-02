@@ -553,8 +553,11 @@ export default class App {
             // window returns to, and the close handler keeps persisting
             // getNormalBounds(), so a fullscreen session never corrupts them.
             ...(startupWindowMode === 'fullscreen' ? { fullscreen: true } : {}),
-            minHeight: 600,
-            minWidth: 900,
+            // The shell folds its side rails and moves rail links and header
+            // actions into menus below 1100px, so the window may go this
+            // small (window-minimum-size.e2e.ts).
+            minHeight: 500,
+            minWidth: 720,
             ...App.getPlatformTitleBarOptions(),
         });
         App.mainWindow.setMenu(null);

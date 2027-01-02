@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import {
+    CatalogCategoriesFoldService,
     LiveLayoutSidebarStateService,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
@@ -31,6 +32,9 @@ describe('WorkspaceShellHeaderService category column', () => {
     const xtreamStore = signal<typeof loadedStore | null>(loadedStore);
     const activePlaylist = signal<{ _id: string } | null>(null);
     const navigate = jest.fn();
+    const railFolded = signal(false);
+    const hasDropdownHost = signal(true);
+    const showRail = jest.fn();
     let service: WorkspaceShellHeaderService;
 
     beforeEach(() => {
@@ -38,6 +42,9 @@ describe('WorkspaceShellHeaderService category column', () => {
         contextPanel.set('category');
         activePlaylist.set(null);
         navigate.mockClear();
+        showRail.mockClear();
+        railFolded.set(false);
+        hasDropdownHost.set(true);
         refreshPreparation.set(null);
         storePlaylistId.set('portal-1');
         isAwaitingRestoreImport.set(false);
@@ -51,6 +58,14 @@ describe('WorkspaceShellHeaderService category column', () => {
                 { provide: MatDialog, useValue: {} },
                 { provide: WORKSPACE_SHELL_ACTIONS, useValue: {} },
                 { provide: LiveLayoutSidebarStateService, useValue: {} },
+                {
+                    provide: CatalogCategoriesFoldService,
+                    useValue: {
+                        folded: railFolded,
+                        hasDropdownHost,
+                        show: showRail,
+                    },
+                },
                 {
                     provide: WorkspaceHeaderContextService,
                     useValue: { action: signal(null) },
@@ -125,6 +140,25 @@ describe('WorkspaceShellHeaderService category column', () => {
     it('still hides the column for a source that cannot be reached', () => {
         isSourceSignalBlocked.set(true);
         expect(service.isCategoryColumnHidden()).toBe(true);
+    });
+
+    it('asks for the restore handle where a folded rail has no dropdown', () => {
+        // Open rail, or the catalog's own title is the way to it.
+        expect(service.showCatalogRailRestore()).toBe(false);
+        railFolded.set(true);
+        expect(service.showCatalogRailRestore()).toBe(false);
+
+        // A title's details: no dropdown on screen.
+        hasDropdownHost.set(false);
+        expect(service.showCatalogRailRestore()).toBe(true);
+        service.showCatalogRail();
+        expect(showRail).toHaveBeenCalled();
+
+        isSourceSignalBlocked.set(true);
+        expect(service.showCatalogRailRestore()).toBe(false);
+        isSourceSignalBlocked.set(false);
+        contextPanel.set('collection');
+        expect(service.showCatalogRailRestore()).toBe(false);
     });
 
     it('opens the channel editor of the source on screen', () => {

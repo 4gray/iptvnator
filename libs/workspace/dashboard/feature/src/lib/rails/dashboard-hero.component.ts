@@ -15,7 +15,11 @@ import { MetaChipComponent } from '@iptvnator/ui/components';
 import { REDUCED_MOTION_QUERY } from '@iptvnator/ui/motion';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
-import type { DashboardHeroSlide } from './dashboard-hero.utils';
+import {
+    heroSwipeStep,
+    type DashboardHeroSlide,
+    type HeroTouchPoint,
+} from './dashboard-hero.utils';
 
 /**
  * Cinematic dashboard hero: a full-bleed backdrop that rotates between an
@@ -142,6 +146,8 @@ export class DashboardHeroComponent {
         }
     }
 
+    private touchStart: HeroTouchPoint | null = null;
+
     show(index: number): void {
         const slide = this.slides()[index];
         if (slide) {
@@ -212,6 +218,32 @@ export class DashboardHeroComponent {
                     '.hero__content:not([inert]) .hero__button--primary'
                 )
                 ?.click();
+        }
+    }
+
+    /** A horizontal swipe over the hero switches slides on a touch screen. */
+    onTouchStart(event: TouchEvent): void {
+        const touch = event.touches.length === 1 ? event.touches[0] : null;
+        this.touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    }
+
+    onTouchEnd(event: TouchEvent): void {
+        const start = this.touchStart;
+        const touch = event.changedTouches[0];
+        this.touchStart = null;
+        const count = this.slides().length;
+        if (!start || !touch || count < 2) {
+            return;
+        }
+        const host = event.currentTarget as HTMLElement;
+        const step = heroSwipeStep(
+            start,
+            { x: touch.clientX, y: touch.clientY },
+            host.ownerDocument.documentElement.clientWidth,
+            getComputedStyle(host).direction === 'rtl'
+        );
+        if (step !== 0) {
+            this.show((this.activeIndex() + step + count) % count);
         }
     }
 

@@ -191,7 +191,7 @@ function toFilm(stream: Record<string, unknown>): Film {
 
 const largeChange: Scenario = async (db) => {
     const films = (suffix: string) =>
-        Array.from({ length: 5200 }, (_, index) =>
+        Array.from({ length: 10_200 }, (_, index) =>
             film(index + 1, 201, `Synthetic Film ${index + 1}${suffix}`)
         );
     await importMovies(db, 'p', answer([201], films('')));
@@ -225,7 +225,7 @@ const largeChange: Scenario = async (db) => {
         }),
         (error) => error === cancellation
     );
-    assert.deepEqual(writes(), { update: 5000 });
+    assert.deepEqual(writes(), { update: 10_000 });
     assert.equal(mergeArmed(db, 'p'), true);
     assert.deepEqual(
         db.all(sql`SELECT value FROM app_state
@@ -237,7 +237,7 @@ const largeChange: Scenario = async (db) => {
     // import, and every one of them is still the row it was.
     assert.deepEqual(await refreshMovies(db, 'p', retitled), {
         success: true,
-        count: 5200,
+        count: 10_200,
     });
     assert.deepEqual(writes(), { update: 200 });
     assert.deepEqual(movieRowIds(db, 'p'), before);
@@ -385,8 +385,43 @@ const genreFill: Scenario = async (db) => {
     assert.deepEqual(writes(), {});
 };
 
+/**
+ * A catalog saved before the raw category column existed: a refresh fills
+ * it without touching the title index, which only a write of `title` does.
+ */
+const rawCategoryFill: Scenario = async (db) => {
+    await importMovies(db, 'p', SAVED);
+    db.run(sql`UPDATE content SET raw_category_id = NULL`);
+    const before = movieRowIds(db, 'p');
+    db.run(sql`CREATE TEMP TABLE title_writes (item INTEGER NOT NULL)`);
+    db.run(sql`CREATE TEMP TRIGGER count_title_write
+        AFTER UPDATE OF id, title ON main.content BEGIN
+            INSERT INTO title_writes VALUES (new.xtream_id);
+        END`);
+    const writes = countContentWrites(db);
+
+    await refreshMovies(db, 'p', SAVED);
+    assert.deepEqual(
+        db
+            .all<{ raw: string | null }>(
+                sql`SELECT raw_category_id AS raw FROM content
+                    ORDER BY xtream_id`
+            )
+            .map(({ raw }) => raw),
+        SAVED.streams.map((stream) => stream['category_id'])
+    );
+    assert.deepEqual(writes(), { update: SAVED.streams.length });
+    assert.deepEqual(db.all(sql`SELECT item FROM title_writes`), []);
+    assert.deepEqual(movieRowIds(db, 'p'), before);
+    assertTitleIndexMatchesRows(db);
+
+    await refreshMovies(db, 'p', SAVED);
+    assert.deepEqual(writes(), {});
+};
+
 const SCENARIOS: Record<string, Scenario> = {
     'genre-fill': genreFill,
+    'raw-category-fill': rawCategoryFill,
     'changed-answer': changedAnswer,
     'large-change': largeChange,
     'marker-lifecycle': markerLifecycle,

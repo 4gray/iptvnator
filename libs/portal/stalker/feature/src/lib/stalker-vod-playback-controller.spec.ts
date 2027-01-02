@@ -42,7 +42,10 @@ function createPosition(
     };
 }
 
-function createController(playbackOwnerKey?: () => string) {
+function createController(
+    playbackOwnerKey?: () => string,
+    tracksPosition?: (position: PlaybackPositionData) => boolean
+) {
     const inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     const selectedVodPosition = signal<PlaybackPositionData | null>(null);
     const playbackPositions = {
@@ -82,6 +85,7 @@ function createController(playbackOwnerKey?: () => string) {
         logger,
         playbackErrorLogMessage: 'Playback failed',
         playbackOwnerKey,
+        tracksPosition,
     });
 
     return {
@@ -190,6 +194,38 @@ describe('StalkerVodPlaybackController', () => {
         });
         expect(playbackPositions.savePlaybackPosition).toHaveBeenCalledTimes(2);
         expect(selectedVodPosition()?.positionSeconds).toBe(60);
+    });
+
+    it('plays a copy from another source and keeps its position off the page', () => {
+        const tracksPosition = jest.fn(() => false);
+        const { controller, inlinePlayback, playbackPositions, ...rest } =
+            createController(undefined, tracksPosition);
+        const host = controller.sourcesHost();
+        host.mount({
+            title: 'Synthetic movie',
+            streamUrl: 'https://media.example.test/copy.mp4',
+            contentInfo: {
+                playlistId: 'other-playlist',
+                contentType: 'vod',
+                contentXtreamId: 7,
+            },
+        });
+        controller.handleInlineTimeUpdate({ currentTime: 21, duration: 90 });
+
+        expect(playbackPositions.savePlaybackPosition).toHaveBeenCalledWith(
+            'other-playlist',
+            expect.objectContaining({ contentXtreamId: 7, positionSeconds: 21 })
+        );
+        expect(tracksPosition).toHaveBeenCalled();
+        expect(host.position()).toBeNull();
+        expect(rest.selectedVodPosition()).toBeNull();
+
+        host.closeInlinePlayer();
+        expect(inlinePlayback()).toBeNull();
+        const pending = host.beginStart();
+        expect(controller.playbackStartPending()).toBe(true);
+        pending.settle();
+        expect(controller.playbackStartPending()).toBe(false);
     });
 
     it('does not overwrite the resume point before the engine reaches it', () => {

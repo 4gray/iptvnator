@@ -1,3 +1,4 @@
+import { useRef } from 'preact/hooks';
 import { useFavoritesSync } from './use-favorites-sync';
 import { useServerHistory } from './use-server-history';
 import { useServerActivity } from './use-server-activity';
@@ -8,15 +9,21 @@ import { resumeSeconds } from '@iptvnator/tv/util';
 
 export function useTvSharing(
     user: ReturnType<typeof useUserData>,
-    playing: boolean
+    playing: boolean,
+    home = true
 ) {
-    const favoritesSync = useFavoritesSync(user, playing);
     const activitySync = useServerActivity(user, playing);
-    const historySync = useServerHistory(user, playing);
+    const backgroundReady = useHomeBackgroundReady(
+        activitySync.initialResumeReady,
+        home
+    );
+    const favoritesSync = useFavoritesSync(user, playing, backgroundReady);
+    const historySync = useServerHistory(user, playing, backgroundReady);
     return {
         favoritesSync,
         activitySync,
         historySync,
+        backgroundReady,
         playback: (item: Media, local: PlayerSaveScope) =>
             activitySync.playback(item, historySync.playback(item, local)),
         data: activitySync.data,
@@ -26,4 +33,14 @@ export function useTvSharing(
             ),
         ...favoritesSync.bindings,
     };
+}
+
+/** Explicit navigation releases background work for this view permanently. */
+export function useHomeBackgroundReady(
+    initialResumeReady: boolean,
+    home: boolean
+) {
+    const background = useRef(false);
+    background.current ||= !home || initialResumeReady;
+    return background.current;
 }

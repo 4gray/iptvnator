@@ -132,6 +132,8 @@ export class WorkspaceShellHeaderComponent {
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
     readonly isFavoriteFolderDrawer = input(false);
+    /** Touch phones add a source from the tab bar's More menu instead. */
+    readonly addSourceInTabBar = input(false);
     /**
      * Variant-aware labels: the drawer holds categories on portal routes,
      * type filters on sources/collection routes, and section navigation on
@@ -192,6 +194,29 @@ export class WorkspaceShellHeaderComponent {
     );
 
     private readonly phoneViewport = signal(matchesPhoneViewport());
+    /**
+     * A phone's field has room for about a word: the scoped sentence
+     * ("Search in this section...") would be cut after the first one.
+     */
+    readonly shownSearchPlaceholder = computed(() =>
+        this.phoneViewport() && this.searchPlaceholder()
+            ? 'WORKSPACE.SHELL.SEARCH_LABEL'
+            : this.searchPlaceholder()
+    );
+    /**
+     * "Movies / Action" as its section prefix and the category, so a narrow
+     * header can drop the prefix and keep the part the chip clears.
+     */
+    readonly categoryScopeParts = computed(() => {
+        const label = this.searchScopeLabel();
+        const cut = label.indexOf(' / ');
+        return cut < 0
+            ? { section: '', category: label }
+            : {
+                  section: label.slice(0, cut + 3),
+                  category: label.slice(cut + 3),
+              };
+    });
     /** How many actions the last measurement moved into the menu. */
     protected readonly overflowCount = signal(0);
     /**
@@ -414,7 +439,7 @@ export class WorkspaceShellHeaderComponent {
             case 'parental-lock':
                 return this.parentalLockState() !== 'off';
             case 'add-source':
-                return true;
+                return !this.addSourceInTabBar();
         }
     }
 

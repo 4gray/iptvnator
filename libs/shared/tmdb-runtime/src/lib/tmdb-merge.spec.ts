@@ -50,6 +50,7 @@ const tmdbMovie: TmdbMovieDetails = {
     vote_count: 26000,
     poster_path: '/matrix-poster.jpg',
     backdrop_path: '/matrix-backdrop.jpg',
+    images: { logos: [{ file_path: '/matrix-logo.svg', iso_639_1: 'en' }] },
     production_countries: [{ iso_3166_1: 'US', name: 'United States' }],
     origin_country: ['US'],
     credits: {
@@ -133,6 +134,9 @@ describe('mergeVodInfoWithTmdb', () => {
             'https://image.tmdb.org/t/p/w1280/matrix-backdrop.jpg'
         );
         expect(merged.backdrop_path).toContain('http://provider/backdrop.jpg');
+        expect(merged.tmdb_logo).toBe(
+            'https://image.tmdb.org/t/p/w500/matrix-logo.png'
+        );
         expect(merged.tmdb_cast).toEqual([
             {
                 name: 'Keanu Reeves',
@@ -261,9 +265,7 @@ describe('mergeVodInfoWithTmdb', () => {
             ],
         });
 
-        expect(merged.tmdb_countries).toEqual([
-            { code: 'FR', name: 'France' },
-        ]);
+        expect(merged.tmdb_countries).toEqual([{ code: 'FR', name: 'France' }]);
     });
 
     it('drops an origin country TMDB does not name', () => {
@@ -375,6 +377,25 @@ describe('mergeSerieInfoWithTmdb', () => {
         expect(merged.backdrop_path[0]).toBe(
             'https://image.tmdb.org/t/p/w1280/dark-backdrop.jpg'
         );
+    });
+
+    it('takes the poster of the one season the title names', () => {
+        const details = {
+            ...tmdbTv,
+            seasons: [
+                { season_number: 1, poster_path: '/dark-poster.jpg' },
+                { season_number: 2, poster_path: '/dark-s2.jpg' },
+            ],
+        };
+        const info = { ...providerSerieInfo, name: 'Dark S02' };
+
+        expect(mergeSerieInfoWithTmdb(info, details).cover).toBe(
+            'https://image.tmdb.org/t/p/w500/dark-s2.jpg'
+        );
+        // Several seasons inside outweigh the title
+        expect(
+            mergeSerieInfoWithTmdb(info, details, { 1: [], 2: [] }).cover
+        ).toBe('https://image.tmdb.org/t/p/w500/dark-poster.jpg');
     });
 
     it('keeps provider values for missing TMDB fields', () => {

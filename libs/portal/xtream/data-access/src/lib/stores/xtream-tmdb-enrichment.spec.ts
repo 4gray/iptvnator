@@ -408,6 +408,33 @@ describe('enrichSerialSelectionWithTmdb', () => {
         expect(updated.info.plot).toBe('TMDB tv overview');
     });
 
+    it.each([
+        ['the named season', { '1': [] }, 'season-4.jpg'],
+        ['the show when it holds several', { '1': [], '2': [] }, 'show.jpg'],
+    ])('uses the poster of %s', async (_case, episodes, poster) => {
+        const store = createStore({
+            ...serialItem,
+            info: { ...serialItem.info, name: 'Synthetic Series S04' },
+            episodes,
+        });
+        const enrichment = createEnrichment({
+            enrichTv: jest.fn().mockResolvedValue({
+                id: 70523,
+                poster_path: '/show.jpg',
+                seasons: [{ season_number: 4, poster_path: '/season-4.jpg' }],
+            }),
+        } as Partial<TmdbEnrichmentService>);
+
+        await enrichSerialSelectionWithTmdb(store, enrichment, '7');
+
+        const updated = store.setSelectedItem.mock.calls[0][0] as {
+            info: { cover: string };
+        };
+        expect(updated.info.cover).toBe(
+            `https://image.tmdb.org/t/p/w500/${poster}`
+        );
+    });
+
     it('skips series items without provider info', async () => {
         const store = createStore({ series_id: '7', info: [] });
         const enrichment = createEnrichment();

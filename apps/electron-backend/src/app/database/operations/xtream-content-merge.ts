@@ -14,8 +14,11 @@ import {
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
 import {
+    insertXtreamContentRows,
+    updateXtreamContentRows,
+} from './xtream-content-rows';
+import {
     type ContentMergePlan,
-    type ContentMergeUpdate,
     planContentMerge,
     type StoredContentRow,
 } from './xtream-content-merge-plan';
@@ -31,12 +34,12 @@ type MergeStep = (tx: MergeTransaction) => void;
  * Removed, changed and new rows each touch the title index and every content
  * index, like a row of an import, so a commit holds as many of them as a
  * commit of an import does. A position is a single integer on a row no index
- * covers (0.3 s per 100,000 rows), so a commit may move forty times as many;
- * a genre is a single text on such a row and is written the same way.
+ * covers (0.3 s per 100,000 rows), so a commit may move ten times as many;
+ * a genre and a raw category ID are short texts on such a row and are written
+ * the same way.
  */
 const MERGE_ROWS = CONTENT_ROWS_PER_TRANSACTION;
-const MERGE_POSITIONS = 40 * CONTENT_ROWS_PER_TRANSACTION;
-const ROWS_PER_STATEMENT = 100;
+const MERGE_POSITIONS = 10 * CONTENT_ROWS_PER_TRANSACTION;
 const IDS_PER_STATEMENT = 500;
 const POSITIONS_PER_STATEMENT = 5000;
 
@@ -81,47 +84,19 @@ function readStoredRows(
         .all();
 }
 
-/**
- * A renamed row loses the metadata a detail view resolved for the old title,
- * as it did when a refresh replaced the row; an unchanged title keeps it.
- */
-function providerColumns({ value, titleChanged }: ContentMergeUpdate) {
-    return {
-        title: value.title,
-        rawCategoryId: value.rawCategoryId ?? null,
-        rating: value.rating,
-        added: value.added,
-        catalogAdded: value.catalogAdded ?? null,
-        posterUrl: value.posterUrl,
-        epgChannelId: value.epgChannelId ?? null,
-        tvArchive: value.tvArchive ?? null,
-        tvArchiveDuration: value.tvArchiveDuration ?? null,
-        directSource: value.directSource ?? null,
-        genre: value.genre ?? null,
-        ...(titleChanged
-            ? {
-                  tmdbId: null,
-                  releaseYear: null,
-                  originalTitle: null,
-                  backdropUrl: null,
-              }
-            : {}),
-    };
-}
-
 function fitsOneCommit(plan: ContentMergePlan): boolean {
     const rows =
         plan.deletes.length + plan.updates.length + plan.inserts.length;
     return (
         rows <= MERGE_ROWS &&
-        plan.positions.length + plan.genres.length <= MERGE_POSITIONS
+        plan.positions.length + plan.details.length <= MERGE_POSITIONS
     );
 }
 
 /**
  * The plan as commits of a bounded size, in an order that never has two rows
  * with the same provider ID: removals, then changes, then positions and
- * genres, then additions.
+ * details, then additions.
  */
 function mergeSteps(plan: ContentMergePlan): MergeStep[] {
     return [
@@ -136,12 +111,10 @@ function mergeSteps(plan: ContentMergePlan): MergeStep[] {
         ),
         ...chunkValues(plan.updates, MERGE_ROWS).map<MergeStep>(
             (updates) => (tx) => {
-                for (const update of updates) {
-                    tx.update(schema.content)
-                        .set(providerColumns(update))
-                        .where(eq(schema.content.id, update.id))
-                        .run();
-                }
+                const renamed = updates.filter((row) => row.titleChanged);
+                const kept = updates.filter((row) => !row.titleChanged);
+                updateXtreamContentRows(tx, renamed, true);
+                updateXtreamContentRows(tx, kept, false);
             }
         ),
         // One statement per chunk: the pairs travel as JSON, so SQLite
@@ -159,25 +132,22 @@ function mergeSteps(plan: ContentMergePlan): MergeStep[] {
                 }
             }
         ),
-        ...chunkValues(plan.genres, MERGE_POSITIONS).map<MergeStep>(
-            (genres) => (tx) => {
-                for (const pairs of chunkValues(
-                    genres,
+        ...chunkValues(plan.details, MERGE_POSITIONS).map<MergeStep>(
+            (details) => (tx) => {
+                for (const rows of chunkValues(
+                    details,
                     POSITIONS_PER_STATEMENT
                 )) {
                     tx.run(sql`UPDATE content
-                        SET genre = pair.value ->> 1
-                        FROM json_each(${JSON.stringify(pairs)}) AS pair
-                        WHERE content.id = pair.value ->> 0`);
+                        SET genre = detail.value ->> 1,
+                            raw_category_id = detail.value ->> 2
+                        FROM json_each(${JSON.stringify(rows)}) AS detail
+                        WHERE content.id = detail.value ->> 0`);
                 }
             }
         ),
         ...chunkValues(plan.inserts, MERGE_ROWS).map<MergeStep>(
-            (rows) => (tx) => {
-                for (const chunk of chunkValues(rows, ROWS_PER_STATEMENT)) {
-                    tx.insert(schema.content).values(chunk).run();
-                }
-            }
+            (rows) => (tx) => insertXtreamContentRows(tx, rows)
         ),
     ];
 }

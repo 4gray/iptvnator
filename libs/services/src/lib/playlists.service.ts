@@ -14,6 +14,7 @@ import {
 } from '../history-events';
 import {
     FAVORITES_PLAYLIST_BRIDGE,
+    M3U_FAVORITE_ADDRESS_MOVES,
     mutateFavoritePlaylist,
 } from '../favorites-events';
 import {
@@ -30,6 +31,7 @@ import {
 import { DBMode, NgxIndexedDBService } from 'ngx-indexed-db';
 import {
     combineLatest,
+    concatMap,
     defer,
     firstValueFrom,
     from,
@@ -107,6 +109,7 @@ export function resolvePlaylistParser(parserModule: PlaylistParserModule) {
 export class PlaylistsService {
     private readonly historySync = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
+    private readonly favoriteAddressMoves = inject(M3U_FAVORITE_ADDRESS_MOVES);
     private readonly healthEvidence = inject(SourceHealthEvidenceService, {
         optional: true,
     });
@@ -804,6 +807,21 @@ export class PlaylistsService {
         );
     }
 
+    /**
+     * After the refresh is saved and its write queue slot is released: the
+     * receiver may wait on a write to the same playlist, so reporting inside
+     * the slot could deadlock. A failure here never fails the refresh.
+     */
+    private async reportFavoriteMoves(merged: Playlist): Promise<void> {
+        const { refreshedFavoriteMoves } =
+            await import('./playlist-refresh-merge');
+        const moves = refreshedFavoriteMoves(merged);
+        if (!moves.length) return;
+        await this.favoriteAddressMoves(merged._id, moves).catch(
+            () => undefined
+        );
+    }
+
     updatePlaylist(
         playlistId: string,
         updatedPlaylist: Playlist,
@@ -814,10 +832,11 @@ export class PlaylistsService {
                 await this.ensureIndexedDbPlaylistMigrations();
                 const { persistIndexedDbPlaylistRefresh } =
                     await import('./playlist-refresh-merge');
-                return persistIndexedDbPlaylistRefresh(
+                const saved = await persistIndexedDbPlaylistRefresh(
                     playlistId,
                     updatedPlaylist
                 );
+                return { saved, merged: saved };
             }
 
             const currentPlaylist = await firstValueFrom(
@@ -830,11 +849,17 @@ export class PlaylistsService {
                 playlistId
             );
 
-            return (await this.persistPlaylistMutation(
+            const saved = (await this.persistPlaylistMutation(
                 mergedPlaylist,
                 operationId
             )) as Playlist;
-        });
+            return { saved, merged: mergedPlaylist };
+        }).pipe(
+            concatMap(async ({ saved, merged }) => {
+                await this.reportFavoriteMoves(merged);
+                return saved;
+            })
+        );
     }
 
     getPlaylistById(id: string, operationId?: string) {
@@ -1339,10 +1364,19 @@ export class PlaylistsService {
 
                     const saved =
                         await this.persistPlaylistMutation(nextPlaylist);
-                    return (
-                        this.usesDocumentStore ? saved : nextPlaylist
-                    ) as Playlist;
-                })
+                    return {
+                        merged: nextPlaylist,
+                        saved: (this.usesDocumentStore
+                            ? saved
+                            : nextPlaylist) as Playlist,
+                    };
+                }).pipe(
+                    concatMap(async (row) => {
+                        if (!row) return null;
+                        await this.reportFavoriteMoves(row.merged);
+                        return row.saved;
+                    })
+                )
             )
         ).pipe(
             map((rows) => rows.filter((row): row is Playlist => row !== null))

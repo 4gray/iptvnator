@@ -544,7 +544,7 @@
         "CARD_RAILS": "Wiersze",
         "CARD_CACHE": "Pamięć podręczna",
         "EPG_SUBTITLE": "Wyświetlanie przewodnika po programach i źródła XMLTV.",
-        "PROXY_SUBTITLE": "Kieruje ruch playlist, EPG, portali i wbudowanego odtwarzacza przez proxy. mpv, VLC i Embedded MPV na razie łączą się bezpośrednio.",
+        "PROXY_SUBTITLE": "Kieruj ruch playlist, EPG, portali i wszystkich odtwarzaczy przez serwer proxy. W systemie macOS VLC używa systemowego proxy.",
         "PROXY_CONFIG_ERROR": "Nie udało się odczytać zapisanych ustawień proxy, więc żądania sieciowe są zablokowane. Sprawdź poniższe ustawienia i zapisz je ponownie, aby naprawić plik.",
         "PROXY_BLOCKED": "Nie udało się odczytać zapisanych ustawień proxy, więc żądania sieciowe są zablokowane.",
         "PROXY_OPEN": "Otwórz ustawienia proxy",
@@ -568,7 +568,6 @@
         "PROXY_TEST_FAILED": "Nie udało się połączyć:",
         "PROXY_SAVE": "Zapisz",
         "PROXY_SAVE_FAILED": "Nie udało się zapisać ustawień proxy:",
-        "PROXY_SOCKS_AUTH_NOTE": "Wbudowany odtwarzacz nie obsługuje jeszcze SOCKS5 z nazwą użytkownika. Żądania playlist i EPG używają tych danych logowania.",
         "EPG_ENABLED": "Przewodnik po programach (EPG)",
         "EPG_ENABLED_DESCRIPTION": "Wczytuj i pokazuj przewodniki po programach dla wszystkich źródeł. Wyłączenie tej opcji ukrywa również dostęp do wcześniejszych audycji przez przewodnik.",
         "EPG_DISABLED_HINT": "EPG jest wyłączone dla wszystkich źródeł. Ustawienia zostają zachowane.",
@@ -692,6 +691,8 @@
         "SHOW_CAPTIONS": "Pokaż napisy",
         "SHOW_DASHBOARD": "Pokaż pulpit",
         "SHOW_DASHBOARD_DESCRIPTION": "Zachowaj pulpit dostępny w pasku obszaru roboczego. Po wyłączeniu pierwszą stroną obszaru roboczego stają się Źródła.",
+        "CHANNEL_FRAME_COVERS": "Okładki z oglądanych kanałów",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Raz dziennie zachowuj jedną klatkę kanału na żywo oglądanego we wbudowanym odtwarzaczu. Pojawia się na pulpicie, w szczegółach kanału i podczas uruchamiania kanału. Klatki zostają na tym urządzeniu i są usuwane po wyłączeniu tej funkcji.",
         "ADD_EPG_SOURCE": "Dodaj źródło EPG",
         "CLEAR_EPG_DATA": "Wyczyść dane EPG",
         "CLEAR_EPG_DIALOG": {
@@ -1078,6 +1079,8 @@
             "DESC_DOWNLOADS": "Pliki w folderach pobierania.",
             "PART_IMAGE_CACHE": "Pamięć podręczna przeglądarki",
             "DESC_IMAGE_CACHE": "Plakaty, logotypy, skompilowany kod i shadery grafiki. Odtwarzają się w razie potrzeby.",
+            "PART_CHANNEL_FRAMES": "Klatki kanałów",
+            "DESC_CHANNEL_FRAMES": "Okładki pulpitu z oglądanych kanałów. Wykonywane ponownie w razie potrzeby.",
             "PART_DB_FREE": "Nieużywane miejsce w bazie danych",
             "DESC_DB_FREE": "Pozostałość po wcześniejszych aktualizacjach i usunięciach.",
             "ITEM_COUNT": "Elementy: {{count}}",
@@ -1103,6 +1106,8 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "SERVER_AUDIO": "Dźwięk przekodowany na serwerze",
+            "SERVER_AUDIO_DESCRIPTION": "Gdy kanał na żywo gra bez dźwięku, bo przeglądarka nie dekoduje Dolby ani DTS, odtwarzacz zaproponuje włączenie dźwięku. Twój serwer przekodowuje wtedy tylko dźwięk, a obraz zostawia bez zmian. Wideo przechodzi przez twój serwer.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
@@ -1140,7 +1145,10 @@
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
                 "LIBRARY_RUNTIME_HINT": "Biblioteka czyta katalogi zapisane przez aplikację na komputer.",
                 "LIBRARY_SOURCE": "Źródło Xtream lub Stalker",
-                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki."
+                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Kopie kanału są wyszukiwane w katalogach zapisywanych przez aplikację na komputer.",
+                "SERVER_AUDIO": "FFmpeg na twoim serwerze",
+                "SERVER_AUDIO_HINT": "Obraz Docker zawiera FFmpeg. Na innym serwerze zainstaluj FFmpeg i uruchom serwer ponownie."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1154,7 +1162,9 @@
             "HIDE_DETAILS": "Ukryj szczegóły",
             "LIBRARY": "Biblioteka",
             "LIBRARY_DESCRIPTION": "Filmy i seriale ze wszystkich źródeł Xtream i źródeł Stalker z zapisanym katalogiem jako jeden katalog. Jedna karta na tytuł, z filtrami języka, gatunku, roku i jakości oraz źródłami, które go mają. Tworzy indeks w bazie aplikacji, który zajmuje miejsce na dysku.",
-            "OPEN_LIBRARY": "Otwórz Bibliotekę"
+            "OPEN_LIBRARY": "Otwórz Bibliotekę",
+            "LIVE_BACKUP_STREAM": "Zapasowy strumień dla kanałów na żywo",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Pokazuje, które inne źródła Xtream mają oglądany kanał na żywo, i pozwala kontynuować z jednego z nich, gdy strumień się zatrzyma."
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",
@@ -1394,6 +1404,13 @@
             "TITLE": "Odtwarzacz przeglądarkowy nie mógł zdekodować tego strumienia",
             "DESCRIPTION": "Odtwarzanie rozpoczęło się, ale potok multimediów zakończył się błędem podczas dekodowania. Zewnętrzny odtwarzacz może lepiej obsłużyć ten strumień."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Nie udało się wczytać części strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
+        "HTTP_NOT_FOUND": "Serwer nie znalazł tego strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
+        "HTTP_DENIED": "Serwer odmówił dostępu do tego strumienia. Sprawdź u dostawcy, czy masz do niego dostęp.",
+        "HTTP_NETWORK_AUTH": "Sieć może wymagać zalogowania. Sprawdź połączenie lub skontaktuj się z dostawcą.",
+        "HTTP_RATE_LIMIT": "Zbyt wiele żądań. Poczekaj chwilę i spróbuj ponownie.",
+        "HTTP_SERVER": "Na serwerze transmisji wystąpił błąd. Spróbuj ponownie później.",
+        "HTTP_REJECTED": "Serwer odrzucił żądanie odtworzenia strumienia. Skontaktuj się z dostawcą.",
         "NETWORK_ERROR": {
             "TITLE": "Nie można załadować strumienia",
             "DESCRIPTION": "Odtwarzacz zgłosił błąd ładowania sieci lub dostawcy. Sprawdź URL strumienia, nagłówki albo dostępność dostawcy."
@@ -1462,7 +1479,11 @@
         "REPORT_PRIVACY": "Kopiuje dane techniczne bez adresów strumieni, danych logowania i surowych komunikatów błędów.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Wbudowany MPV go odtworzy.",
+            "TRY_BUILT_IN_PLAYER": "Dźwięk nie jest dekodowany. Jeśli to wideo powinno mieć dźwięk, odtwarzacz internetowy prawdopodobnie nie obsługuje jego formatu audio (na przykład Dolby lub DTS). Wbudowany odtwarzacz go obsługuje.",
             "TRY_EXTERNAL": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Spróbuj MPV lub VLC.",
+            "TRY_SERVER_AUDIO": "Dźwięk nie jest dekodowany. Odtwarzacz przeglądarki prawdopodobnie nie obsługuje formatu dźwięku tego kanału (np. Dolby lub DTS). Twój serwer może go przekodować.",
+            "TURN_ON_SOUND": "Włącz dźwięk",
+            "SERVER_AUDIO_FAILED": "Serwer nie zdołał przekodować dźwięku.",
             "SWITCH_TO_EMBEDDED_MPV": "Przełącz na Wbudowany MPV"
         }
     },
@@ -2050,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "Nie udało się przeszukać listy {{playlist}}.",
             "GLOBAL_SEARCH_MORE_VOD": "Więcej wyników z listy {{playlist}}",
             "GLOBAL_SEARCH_MORE_SERIES": "Więcej seriali z listy {{playlist}}",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "Szukaj w pozostałych źródłach ({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Najpierw zostaną pobrane ich katalogi.",
+            "ALL_TYPES": "Wszystkie typy",
+            "TYPES": "Typy treści",
+            "OPTIONS": "Opcje wyszukiwania",
             "GLOBAL_INITIAL_DESCRIPTION": "Wpisz tytuł lub nazwę kanału, aby przeszukać swoje źródła.",
             "STALKER_INITIAL_DESCRIPTION": "Wpisz tytuł filmu lub serialu, aby przeszukać ten portal.",
             "LOADING_MORE_RESULTS": "Ładowanie kolejnych wyników..."
@@ -2202,6 +2228,22 @@
             "WAR": "Wojenny",
             "MUSIC": "Muzyczny",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Źródła tego kanału",
+            "MAIN": "Źródło główne",
+            "SIMILAR": "Podobna nazwa",
+            "SAME_PROVIDER": "Ten sam dostawca",
+            "PLAYING_FROM": "Odtwarzanie z {{name}}",
+            "TITLE": "Inne źródła tego kanału",
+            "SUBTITLE": "Ten sam kanał na innych Twoich playlistach. Program, ulubione i historia zostają przy pierwotnym kanale.",
+            "FIND_WORKING": "Znajdź działające źródło",
+            "FIND_WORKING_HINT": "Próbuje po kolei innych źródeł. Źródła: {{count}}",
+            "SEARCH_AGAIN": "Szukaj ponownie",
+            "NONE_PLAYED": "Żadne inne źródło nie zadziałało. Sprawdzone źródła: {{count}}",
+            "AUTO": "Automatycznie szukaj działającego źródła",
+            "AUTO_HINT": "Gdy strumień zawiedzie, próbuje kopii, które na pewno są tym samym kanałem.",
+            "SEARCHING": "Sprawdzam źródło {{index}} z {{total}}"
         }
     },
     "INFORMATION": "Informacje",
@@ -2532,6 +2574,7 @@
             "M3U": "M3U",
             "PROVIDER": "Źródło",
             "TYPE_LIVE": "Na żywo",
+            "FRAME_CAPTURED": "Klatka · {{when}}",
             "TYPE_MOVIE": "Film",
             "TYPE_SERIES": "Serial",
             "SEASON_EPISODE_BADGE": "S{{season}}·O{{episode}}",
@@ -2575,6 +2618,7 @@
             "RAIL_RECENT": "Ostatnio oglądane",
             "RAIL_FAVORITES": "Ulubione",
             "RAIL_DOWNLOADS": "Pobrane",
+            "TAB_BAR_MORE": "Więcej",
             "EXTERNAL_PLAYBACK_CLOSE": "Zamknij odtwarzacz",
             "EXTERNAL_PLAYBACK_DISMISS": "Ukryj",
             "EXTERNAL_PLAYBACK_OPENING": "Otwieranie odtwarzacza…",
@@ -2940,6 +2984,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Sprawdź ponownie",
+        "XTREAM_ACCOUNT_ACTIVE": "Konto aktywne. Dostępność strumieni jest sprawdzana osobno.",
+        "PLAYBACK_FAILED": "Błąd odtwarzania",
+        "PLAYING": "Rozpoczęto odtwarzanie",
         "M3U_SCOPE": "URL listy odtwarzania, nie poszczególne kanały",
         "REASON": {
             "available": "Dostępne",
@@ -3250,6 +3297,18 @@
         "PAIR_SCAN": "W sekcji „Connectivity” (Łączność) dotknij ikony kodu QR, aby go zeskanować. Możesz również użyć aparatu w telefonie, a następnie otworzyć uzyskany link w aplikacji IPTVnator, aby uzyskać dostęp. Upewnij się, że oba urządzenia znajdują się w tej samej sieci."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Serwery w Twojej sieci",
+        "FIND_HINT": "Znajdź serwery IPTVnator działające w sieci domowej.",
+        "FIND": "Znajdź w sieci",
+        "FINDING": "Przeszukiwanie sieci…",
+        "FOUND_COUNT": "Znalezione serwery: {{count}}",
+        "FIND_EMPTY": "Nie znaleziono serwerów. Sprawdź, czy serwer działa i jest w tej samej sieci, albo wpisz jego adres.",
+        "FIND_EMPTY_MAC": "Jeśli macOS poprosi o dostęp do sieci lokalnej, zezwól na niego i wyszukaj ponownie.",
+        "FIND_ADDED": "Już dodany",
+        "FIND_MOVED": "Zapisany jako {{address}}, ale ten adres nie odpowiada.",
+        "FIND_TOKEN": "Wymagany token dostępu.",
+        "FIND_PAIRED_ONLY": "IPTVnator na innym komputerze. Przyjmuje tylko sparowane przeglądarki i urządzenia z Androidem, więc aplikacja komputerowa nie może się połączyć.",
+        "FIND_USE_ADDRESS": "Użyj tego adresu",
         "ACTIVE": "Aktywna",
         "USE_LOCAL": "Użyj lokalnej biblioteki",
         "ADD": "Dodaj serwer",
@@ -3744,6 +3803,9 @@
         "NEW_CATEGORIES_HIDDEN": "Nowe kategorie pozostają ukryte",
         "NEW_CATEGORIES_SHOWN": "Nowe kategorie są pokazywane",
         "HIDE_NEW_CATEGORIES": "Ukrywaj nowe kategorie",
+        "HIDE_SEPARATORS": "Ukrywaj wpisy-separatory",
+        "SEPARATORS_HIDDEN": "Wpisy-separatory pozostają ukryte",
+        "SEPARATORS_SHOWN": "Wpisy-separatory są pokazywane",
         "HIDE_ALL": "Ukryj wszystkie kanały",
         "SHOW_ALL": "Pokaż wszystkie kanały",
         "HIDE_FOUND": "Ukryj znalezione",
@@ -3832,5 +3894,27 @@
         "COPY_NOT_CHECKED": "Nie udało się sprawdzić",
         "SUBTITLES": "Napisy: {{language}}",
         "SWITCHER_NOTE": "Wszystkie źródła razem"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Co nowego",
+        "CARD_HEADING": "Nowości w IPTVnator {{version}}",
+        "STEP": "{{current}} z {{total}}",
+        "NEXT": "Dalej",
+        "DONE": "Gotowe",
+        "ALL_CHANGES": "Wszystkie zmiany",
+        "ALSO": "Także w tej wersji",
+        "FULL_NOTES": "Pełne informacje o wersji",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Pomiń czołówkę jednym kliknięciem",
+            "SKIP_INTRO_TEXT": "Podczas czołówki pojawia się przycisk. Kliknij go lub naciśnij S, a odcinek się zacznie.",
+            "PASTE_SOURCE_TITLE": "Dodaj źródło jednym wklejeniem",
+            "PASTE_SOURCE_TEXT": "Skopiuj całą wiadomość od dostawcy i wklej ją. IPTVnator znajdzie w niej link, login i hasło.",
+            "COPIES_TITLE": "Wszystkie kopie filmu",
+            "COPIES_TEXT": "Strona filmu pokazuje, które z twoich źródeł go mają i w jakiej jakości. Wybierz i oglądaj.",
+            "THEMES_TITLE": "Szesnaście nowych motywów kolorów",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin i inne, jasne i ciemne. Wybierz motyw w ustawieniach.",
+            "ALSO_PICTURE": "Suwaki jasności, kontrastu i koloru w odtwarzaczu",
+            "ALSO_LANGUAGE": "Odtwarzacz pamięta język dźwięku i napisów"
+        }
     }
 }

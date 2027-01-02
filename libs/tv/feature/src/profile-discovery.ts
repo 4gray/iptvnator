@@ -25,7 +25,7 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
             library.instanceId,
             library.access
         );
-        return await Promise.race([
+        const list = await Promise.race([
             client.listProfiles(abort.signal),
             new Promise<never>((_resolve, reject) => {
                 timer = setTimeout(
@@ -37,6 +37,11 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
                 );
             }),
         ]);
+        return {
+            list,
+            personalSync:
+                !!list && client.supportsPersonalSync(library.instanceId),
+        };
     } finally {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
@@ -107,7 +112,11 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
             connection.current = binding;
             setKnownEnabled(false);
         }
-        const finish = async (list?: ServerProfileList, failed = false) => {
+        const finish = async (
+            list?: ServerProfileList,
+            failed = false,
+            personalSync = false
+        ) => {
             if (abort.signal.aborted) return;
             listedConnection.current = list?.enabled ? binding : undefined;
             setProfiles(list?.enabled ? list : undefined);
@@ -137,6 +146,26 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
                     }))
                 )
                     return;
+            } else if (
+                library &&
+                defaultSyncAuthorized(
+                    repo.current,
+                    list,
+                    library,
+                    first,
+                    failed
+                )
+            ) {
+                // Only a current verified unprotected Default can initialize automatic consent.
+                try {
+                    await repo.current?.confirmDefaultSync(
+                        library,
+                        abort.signal,
+                        personalSync
+                    );
+                } catch {
+                    if (abort.signal.aborted) return;
+                }
             }
             settleProfileDiscovery(options, list, failed, first);
         };
@@ -148,9 +177,11 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setListFailed(false);
         setListError('');
         setReauthorizationRequired(false);
-        setProfiles(undefined);
+        // Retain already verified cards during a same-connection refresh.
+        // Selection always performs its independent current authorization.
+        if (listedConnection.current !== binding) setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
-            (list) => finish(list),
+            ({ list, personalSync }) => finish(list, false, personalSync),
             (error: unknown) => {
                 if (abort.signal.aborted) return;
                 if (error instanceof CloudflareRenewalError) {
@@ -174,6 +205,29 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         library?.instanceId,
         refresh,
     ]);
+}
+
+function defaultSyncAuthorized(
+    repo: UserDataRepository | undefined,
+    list: ServerProfileList | undefined,
+    library: LibrarySettings,
+    first: boolean,
+    failed: boolean
+) {
+    return (
+        !failed &&
+        !repo?.isNamedProfile &&
+        (list?.enabled === false ||
+            (!list && !knownProtectedDefault(library)) ||
+            (list?.enabled &&
+                !first &&
+                list.profiles.some(
+                    (profile) =>
+                        profile.id === 'default' &&
+                        !profile.hasPin &&
+                        !profile.kids
+                )))
+    );
 }
 
 function settleProfileDiscovery(
@@ -258,10 +312,11 @@ async function returnToDefaultOnDisabled(options: {
             if (
                 abort.signal.aborted ||
                 binding !== bindingOf(repo.current?.data.library) ||
-                !confirmed ||
-                confirmed.enabled
+                !confirmed.list ||
+                confirmed.list.enabled
             )
                 throw new Error('Server profile policy changed.');
+            return confirmed.personalSync;
         }, abort.signal);
         if (abort.signal.aborted || sequence.current !== attempt) return false;
         setPickerOpen(false);

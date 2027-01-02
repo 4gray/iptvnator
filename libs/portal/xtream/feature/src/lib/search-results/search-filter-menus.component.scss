@@ -1,0 +1,17 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.search-filter-menus__types {
+    @include controls.secondary-button(sm);
+    min-width: 0;
+}
+
+.search-filter-menus__chevron {
+    @include controls.trigger-chevron;
+}

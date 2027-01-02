@@ -1,4 +1,4 @@
-import type { Progress, UserData } from './index';
+import type { Progress, UserData } from './models';
 
 /** Recent history is bounded; unfinished playback positions are retained independently. */
 export function recordProgress(data: UserData, progress: Progress): UserData {

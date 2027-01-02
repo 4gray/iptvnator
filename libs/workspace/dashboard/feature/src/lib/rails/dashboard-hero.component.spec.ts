@@ -28,6 +28,7 @@ const slide = (id: string, title: string): DashboardHeroSlide => ({
     accentHue: 200,
     backdropSource: 'fallback',
     hasBackdrop: false,
+    frameLabel: null,
     primaryAction: {
         labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
         icon: 'play_arrow',
@@ -497,6 +498,58 @@ describe('DashboardHeroComponent', () => {
             new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
         );
         expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('switches slides on a horizontal swipe and ignores scrolls, taps and edge drags', () => {
+        render();
+        const section = host().querySelector(
+            '[data-test-id=dashboard-hero]'
+        ) as HTMLElement;
+        const touch = (type: string, x: number, y: number): Event => {
+            const event = new Event(type, { bubbles: true });
+            const point = { clientX: x, clientY: y };
+            Object.assign(event, {
+                touches: type === 'touchstart' ? [point] : [],
+                changedTouches: [point],
+            });
+            return event;
+        };
+        const drag = (from: [number, number], to: [number, number]): void => {
+            section.dispatchEvent(touch('touchstart', ...from));
+            section.dispatchEvent(touch('touchend', ...to));
+            fixture.detectChanges();
+        };
+        Object.defineProperty(document.documentElement, 'clientWidth', {
+            configurable: true,
+            value: 390,
+        });
+
+        drag([300, 200], [120, 210]);
+        expect(activeTitle()).toBe('Second');
+        drag([120, 200], [300, 190]);
+        expect(activeTitle()).toBe('First');
+
+        // A vertical scroll, a tap and a drag from the screen edge.
+        drag([200, 200], [150, 420]);
+        drag([200, 200], [205, 202]);
+        drag([10, 200], [200, 200]);
+        expect(activeTitle()).toBe('First');
+
+        // A lift without a tracked start, and a pinch with two fingers.
+        section.dispatchEvent(touch('touchend', 120, 200));
+        const pinch = touch('touchstart', 300, 200);
+        Object.assign(pinch, { touches: [{}, {}] });
+        section.dispatchEvent(pinch);
+        section.dispatchEvent(touch('touchend', 120, 200));
+        fixture.detectChanges();
+        expect(activeTitle()).toBe('First');
+
+        // Right to left, the next slide comes from the other side.
+        section.style.direction = 'rtl';
+        drag([120, 200], [300, 200]);
+        expect(activeTitle()).toBe('Second');
+        drag([300, 200], [120, 200]);
+        expect(activeTitle()).toBe('First');
     });
 
     it('pauses the rotation while the document is hidden', () => {

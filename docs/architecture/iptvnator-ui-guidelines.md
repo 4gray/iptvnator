@@ -460,7 +460,16 @@ kind label ("Movie · playlist") → title → chips → description (three line
 "More") → resume bar → action row → credits, with the poster bottom-aligned
 on the left and the backdrop filling the hero behind a two-layer scrim built
 from `--app-content-bg`. The hero keeps `min(520px, 60vh)` of stage for a
-16:9 backdrop. The shell gives it a 140px `--hero-tail` and pulls the first
+16:9 backdrop. Below the phone width a title with a real backdrop shows it
+as a 4:3 band of its own above the title (`--hero-art-height`, the title starts
+over its fading lower part) and the kind label is hidden, so the title,
+chips, description and the action row stay on the first screen. The primary
+action takes the width the icon actions leave in that row. With TMDB on, the
+title's logo (`logoUrl`, from the details payload's `images.logos`) is drawn
+above the text title in the dark themes only: logos are light lettering made
+for dark artwork. The text title stays as a smaller caption under it, because
+the logo may be lettered in another language, and a logo that fails to load
+is removed. The shell gives it a 140px `--hero-tail` and pulls the first
 section up over it, so the artwork continues under that section's heading and
 the vertical scrim ends on the exact page surface there, never as a band at
 the hero's edge. Without one, or when the provider sends the poster as the
@@ -1018,17 +1027,56 @@ and operates a timeline programme from the keyboard.
   `XtreamContentGateComponent` then replaces the live layout with an error view,
   so the shell keeps the rail unfolded (`isLiveContentBlocked`) and the rail
   withholds its hide chevron, rather than hiding the only way back.
+- Catalog rail fold: the categories rail of Movies and Series folds like the
+  live one, on the user's choice (`CatalogCategoriesFoldService`). The rail
+  header's hide chevron, `Cmd/Ctrl+B` and the popover's "show categories
+  panel" footer write `catalog-categories-rail` (`shown` / `hidden`), kept
+  apart from the live panel levels: a folded live rail still leaves the
+  channel list, a folded catalog rail leaves nothing beside the posters.
+  Without a stored choice the rail starts folded on a touch tablet in either
+  position (`CATALOG_CATEGORIES_FOLD_QUERY`: wider than `phone`,
+  `pointer: coarse`) and open in a mouse-driven window. Never at phone
+  width, where the rail is the drawer. While folded, the catalog's title is
+  the dropdown (`data-test-id="catalog-category-dropdown"`) that opens the
+  same popover, and takes focus when the chevron folds the rail. A title's
+  details then take the whole content width. Every view under a folded rail
+  needs its own way to the categories: the "No category selected" view,
+  which has no title, offers "Choose category" as its action, and a title's
+  details (their own page in Xtream, inside the catalog view in Stalker)
+  get the shell's restore handle (`app-workspace-catalog-rail-restore`,
+  `data-test-id="catalog-rail-restore"`): the chevron of the live layouts'
+  `.sidebar-restore` at the content pane's top-left corner, shown while the
+  rail is folded and no dropdown is on screen (`hasDropdownHost`), hidden
+  over a player. With it the rail's hide chevron works on those views too
+  (`canBeHidden`) and hands the focus to the handle.
+  In a mouse-driven window of the compact desktop band (see UI-67 below;
+  a touch tablet there keeps its stored choice, and so does a page driven
+  by a TV remote, `injectRemoteLayer`: the TV shell's large interface size
+  is a 960px viewport, and `tv-shell/tests/tv-remote.mjs` walks the rail and
+  the posters as two columns) the catalog rail is folded whatever is stored: beside it a 900px window had two posters in a row and
+  a title's player 511px. The fold is derived, not stored. The dropdown's
+  "show categories panel", `Cmd/Ctrl+B` and the restore handle show the rail
+  there until it is hidden again or the viewport leaves and re-enters the
+  band, and none of them writes `catalog-categories-rail` inside the band.
+  The rail's `max-width` is `max(240px, 100vw - 620px)`, so a width dragged
+  out in a large window leaves a small one about 540px of content; from
+  1180px up the whole 560px is allowed.
+  `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
+  cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
-  900px window minimum still leaves the player about half the width.
+  band, down to the 720px window minimum, still leaves the player about half
+  the width.
   `LiveLayoutSidebarStateService.areCategoriesHiddenFor('portal')` derives
   this; nothing is persisted, and widening the window brings the stored level
   back. The popover's "show categories panel" unfolds the rail inside the band
   until the viewport leaves and re-enters it. The channel list's `max-width`
   is `clamp(250px, 36vw, 600px)` (`_portal-layout.scss`), so a stored or
   default width narrows with the window; the M3U Groups rail inside it caps
-  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px, and
+  itself at `min(320px, 100% - 160px)` so the channel pane keeps 160px (the
+  M3U sidebar's cap is `clamp(330px, 36vw, 600px)` while it shows Groups,
+  `sidebar--groups`: at the 720px window minimum 36vw left the pane 86px), and
   `ResizableDirective` neither saves a drag the CSS cap stopped nor more
   than the cap shows: an edge that did not move emits `resizeCancel` (with
   the saved width, for hosts that mirrored `widthChange`) instead of
@@ -1040,8 +1088,14 @@ and operates a timeline programme from the keyboard.
   capped rail never loses that chrome on commit. At ≤960px the header's playlist switcher yields
   first (`flex: 0 4 190px`, 88px floor) to a search field with a 200px basis,
   so the Windows/Linux header, whose window controls take 196px, still shows
-  a scope chip and input at 900px; the field shrinks too, so a route's full
-  set of actions never reaches the window controls. Inside the field the input has a 64px flex
+  a usable input at 900px; the field shrinks too, so a route's full
+  set of actions never reaches the window controls. At that width a scope chip
+  that only names the page ("Movies") is not rendered, because it left the
+  input about 50px of a 234px field and the rail, the page title and the
+  placeholder already name the scope; a chosen category keeps its dismissible
+  chip, shortened to the category ("Action", not "Movies / Action"). At 780px and
+  narrower no scope chip is rendered: the field is about 160px there, and the
+  catalog title names the category and changes it. Inside the field the input has a 64px flex
   basis and the scope chip shrinks twice as fast, so a long scope ellipsizes
   instead of leaving the input only its padding. On Windows/Linux the
   palette trigger shows its bolt icon instead of the ~50px "Ctrl+K" label at
@@ -1080,7 +1134,9 @@ and operates a timeline programme from the keyboard.
       off-canvas context drawer whose open state the level does not drive,
       also opens that drawer (`WorkspaceShellContextDrawerService.open()`).
     - The category dropdown (`data-test-id="live-category-dropdown"`) opens
-      `LIVE_CATEGORIES_POPOVER` anchored below itself. The token lives in
+      `LIVE_CATEGORIES_POPOVER` anchored below itself; the list grows to
+      the window's bottom edge (8px margin) and to 720px at most, so a
+      600px-tall window shows as many rows as the side rail would. The token lives in
       `@iptvnator/portal/shared/util`; the workspace shell provides it
       (`WorkspaceLiveCategoriesPopoverService`, CDK overlay hosting
       `WorkspaceLiveCategoriesPopoverComponent`, which stamps the context
@@ -1652,6 +1708,15 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   versus saving new rows. Keep unselected detected sources in the kit's native
   disclosure with “Enable for this playlist”; after an action removes or disables
   its button, move focus to a remaining source action or the add-row action.
+- **Phone.** Below the phone width a form, list or picker dialog
+  (`dialogSize('md' | 'lg')`) is a full-screen dialog: the preset adds the
+  pane class `DIALOG_PHONE_FULL_PANEL` and the shell's stylesheet opens that
+  pane edge to edge, with the header clear of the status bar, the footer on
+  the bottom edge above the home indicator and the body as the only
+  scroller. A confirmation or a PIN prompt (`sm`) stays a small centred
+  window, and from the tablet width up every dialog is a window. A call site
+  that sets its own `panelClass` after the spread passes the class along, as
+  the programme dialog does; `phone-dialogs.e2e.ts` measures both widths.
 - **Shell.** A dialog's markup is `app-dialog-shell`
   (`@iptvnator/ui/dialog`, re-exported from `@iptvnator/ui/components`; its
   own project so `ui-epg`, which `ui-components` depends on, can use it):
@@ -1800,6 +1865,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   hairline, a 12px radius between the dialog's 16 and the menu's 10. The
   panel keeps its own anchor, width, z-index and entrance; the notice that
   replaces a panel whose deferred chunk failed to load shares the frame.
+- **What's new card.** `app-whats-new-card` takes the update notification's
+  corner and frame at 368px, with a 196px picture between the header and the
+  text. It never shows together with an update notice. Conditions and texts:
+  [release pipeline](release-pipeline.md#whats-new-cards).
 - **External player bar.** `app-external-playback-dock` is docked, not
   floating: a 64px strip on `--app-rail-bg` with one `--app-line-strong`
   hairline on top and no radius, gradient or shadow. The player name is a
@@ -1873,7 +1942,11 @@ header's icon actions use `ghost-icon-button`, as the category panel's
 search and sort do; the channel lists' headers (All channels, the groups
 rail and its channel header) take it through `list-header-action` in
 `_channel-list-layout.scss`, at the categories header's 28px, and the
-favorites and recent page header at 32px beside its segmented toggles. In a row of filter chips (the VOD sources popover) the
+favorites and recent page header at 32px beside its segmented toggles. That
+header is one row at every desktop window size: when the pane narrows, the
+source switch drops to its icons (names stay as tooltips and for screen
+readers), then a long title is cut; only phone-wide panes give the toggles
+their own row. In a row of filter chips (the VOD sources popover) the
 picker is a chip with the same chevron, so the row keeps one height; the
 language filter there opens a radio menu instead of a native `<select>`.
 
@@ -2210,6 +2283,12 @@ the heading, one description and the host's content.
   waves stop short of the copy. Sources: the
   block is centred, with the paste field and one filled card per source
   type; the page has no other heading, so the screen's is the `<h1>`.
+- Narrow panes (below the 900px the mascot needs beside the copy): a
+  bottom-aligned block gets a small mascot on top of it, at most 280px, in
+  the room left above the copy. It takes only leftover room, so a pane as
+  tall as its copy shows none, and under 160px of room (a landscape phone)
+  the figure is not drawn. Centred and top-aligned blocks stay without one.
+  `standby-narrow.e2e.ts` covers it.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
   message a provider sent. It names the source it recognizes as the user
   types (the add-source dialog's detection, run locally), and its accent
@@ -2237,6 +2316,15 @@ the heading, one description and the host's content.
   among other rails. It comes last because it appears only after favorites
   load, and there it moves no rail already on screen (the launch journey
   guards layout shift).
+
+- **A drawing that fails to load is dropped.** `app-standby-view` removes the
+  mascot image on its `error` event (offline, server away) and keeps the waves
+  and the copy; `app-state-view` falls back to its icon tile. Never leave the
+  browser's broken-image box on screen.
+- **No sources in the source switcher.** With zero sources the popover hides
+  its search field and footer and shows a panel `app-state-view` ("No sources
+  yet") whose action opens Add source and takes the focus; "Nothing found" is
+  only for a search or filter without matches.
 
 ### Source Signal Screen
 
@@ -2336,8 +2424,17 @@ dialog and an Xtream search.
   which grows the target and not the look. Its container must not clip it:
   `app-meta-chip` clips the inline axis only.
 
+- On a touch screen (`pointer: coarse`) the target is 44px. Icon buttons get
+  Material's touch target back from one global rule (`controls.touch-targets`
+  in `apps/web/src/styles.scss`), other small controls include
+  `hit-area.touch-target`, and `nav-item` rows are 44px tall. The look does
+  not change, and a mouse keeps the tight targets. A neighbour or a clipping
+  container still limits the target on that side: a row of adjacent 28px
+  icons shares the overlap.
+
 `control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
 catalog page and the detail hero's links.
+`touch-targets.e2e.ts` checks the touch targets on a tablet viewport.
 
 ## Phone Layout
 
@@ -2357,8 +2454,69 @@ already stacked but the component has not.
   the server status and profile switcher buttons beside it (all 44px, 375px
   fits). In standalone mode, the inset for the status bar sits above the 52px
   scroller.
+- On a touch phone (`phone` width and `pointer: coarse`) that top bar is
+  hidden and `app-workspace-shell-tab-bar` takes its place at the bottom:
+  Dashboard, up to three sections of the open source (the collections when no
+  source is open) and More, which keeps every other rail destination, Add
+  source, profiles, the server status and Settings. The header is then the
+  only row above the content, 48px, with Back and the drawer toggle sharing
+  one slot. A narrow window with a mouse keeps the top bar. The tab bar
+  carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+  More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
+  groups split by a hairline, no arrow to the trigger. The sheet frame is
+  themed once in `m3-theme.scss`.
+- On a touch tablet (wider than `phone`, taller than the `compact` height
+  step, `pointer: coarse`) the rail names every icon below it, since touch
+  never shows the tooltips: `touchRailLabels()` renders the labels (no
+  hidden copy elsewhere) and the shell widens the rail column from 60px to
+  72px under the same query. Labels are the link's own name in at most two
+  lines, with the tab bar's short name where one exists
+  (`railShortLabelKey`). The profile avatar and the server status keep
+  their icon alone. A phone on its side keeps the icon rail: taller links
+  would not fit its height.
+- A window too short for every rail link (the 600px minimum with a Stalker
+  source and the four Labs pages needs 737px) moves links into a "More"
+  menu (`data-test-id="rail-overflow"`, `rail-overflow.ts`) instead of
+  scrolling them out of sight: only as many as needed, never a lone one,
+  the Labs pages first from the last one (`PortalRailLink.yields`), then
+  the source's tools. Dashboard, Sources, search, favorites, recent and the
+  source's sections never move. The trigger is marked while the page on
+  screen is one of the menu's. The count is measured after render and on
+  resize, with 8px of hysteresis. The footer (server, profile, settings) is
+  sticky, so where the menu cannot take enough the links scroll under it
+  and settings stay in reach. Not on a phone, whose rail is the top bar.
+  `rail-overflow.e2e.ts` covers it.
+- The tab bar owns the bottom edge. `index.html` asks for
+  `viewport-fit=cover`, without which iOS reports every
+  `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset
+  (home indicator, rounded corners) and `body` by the side insets. Pages
+  above the bar do not add the bottom inset again. `styles.scss` publishes
+  `--app-tab-bar-height` on touch phones; toasts and the update card add it
+  to their bottom offset, so nothing floats on the bar.
+- The programme guide keeps its grid on a phone but gives it the room: the
+  channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
+  on the phone query that the scroll maths read too) and drops the channel
+  number. With `pointer: coarse` the key legend and the `Esc` label are
+  hidden, and on a touch phone the zoom slider too.
+  On a touch phone the toolbar is three rows at most: the channel filter and
+  the programme search share the last one (the toolbar's spacer is the line
+  break before them), and the "Only with EPG" switch shows its label, which
+  no tooltip can supply there. A channel name takes up to two lines, and the
+  line with the programme on air, which the grid shows beside it, is dropped
+  except for "Playing".
+- Keyboard hints are for keyboards: with `pointer: coarse`, at any width, the
+  header's palette trigger shows its bolt icon in place of the shortcut label
+  (`command-trigger-as-icon`), and the source switcher and the command palette
+  drop their key legends. New key legends follow the same query.
+- The programme guide's buttons use `view_timeline`; `grid_view` stays with the
+  grid view switch and multiview, which stand beside them.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
+  The chips share one 32px height, whether a chip is a plain label (sort) or
+  a removable Material button.
+- The "All channels" overview of a live source opens as a list on a phone
+  and lists that view first in its toggle (`restoreLiveOverviewViewMode`,
+  `liveOverviewViewModes`); a saved choice wins on any screen.
 - The shell context panel (categories, filters, settings sections) is an
   off-canvas drawer: hidden by default so the route content owns the full
   pane, opened from a toggle in the workspace header, closed by selection,
@@ -2405,11 +2563,21 @@ already stacked but the component has not.
   button: touch screen-reader users have no hardware Escape and cannot
   reach the inert header toggle or the aria-hidden backdrop, so the
   trapped surface itself must offer dismissal even when its list is
-  loading or empty.
+  loading or empty. The button takes no row of its own: it is visually
+  hidden until it has keyboard focus, then shows over the drawer's top
+  corner. Sighted touch users tap beside the drawer, and the panel
+  title starts at the top.
   The toggle's label is variant-aware — categories, filters, or settings
   sections — because a fixed label would misdescribe two of the three.
-- Other side rails stack above the content instead of beside it: the
-  live-layout channel sidebar and the M3U channel drawer.
+- Other side rails stack with the content instead of beside it, and the
+  player goes on top: the live-layout channel sidebar (Xtream, Stalker, the
+  Favorites and Recently viewed live tabs) and the M3U channel drawer sit
+  under the player. The list is first in the DOM, so the host is a reversed
+  column. On a portrait phone the live-layout player is exactly 16:9 at full
+  width (taller only adds black bars) and the list takes the rest; the guide
+  panel under the player starts as its one-line strip until the viewer
+  expands it (`createLiveEpgPanelState`). A landscape phone cannot afford
+  16:9, so there the two panes share the height.
 
 ### Resizable rails need `!important`
 
@@ -2421,7 +2589,7 @@ the same rule — dragging is meaningless at full width. Since there is no globa
 
 ### State the content's floor, not the list's ceiling
 
-On routes that stack two lists above the player (live TV shows the categories
+On routes that stack two lists with the player (live TV shows the categories
 panel and the channel list), capping both lists still leaves the video a
 sliver. Give the player container a `min-height` instead and let the lists
 shrink into what is left.
@@ -2549,7 +2717,7 @@ for `matchMedia`, and its spec fails when the two files disagree.
 | `phone` | 640px | the phone layout (see Phone Layout) |
 | `compact` | 720px | narrow windows and tablets: rails and toolbars tighten |
 | `tablet` | 800px | detail pages and catalog panes drop to one column |
-| `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
+| `laptop` | 960px | the header yields room to the search field (window minimum 720×500) |
 | `desktop` | 1100px | the compact band above `phone` collapses the live TV categories rail and stacks the Favorites filter groups |
 
 | Step | Height | Where the layout changes |
@@ -2813,7 +2981,13 @@ check's cause (`SourceStatus.reason`: access denied, account disabled,
 timeout…, kept with the history) and check time; M3U checks say they
 cover the playlist URL, not its channels. Retry and Check
 again rerun the check; they are not a playlist refresh. The browser build
-keeps the Xtream portal status only.
+checks only Xtream accounts.
+
+For Xtream, the dot's accessible label describes the account check. The
+switcher subtitle independently reports the current inline playback result
+for the active source. It returns to the source type while loading, on
+close or when playback belongs to another source. A failed movie or
+channel leaves the account check, filters and cleanup eligibility unchanged.
 
 ### Inactive-source cleanup dialog
 

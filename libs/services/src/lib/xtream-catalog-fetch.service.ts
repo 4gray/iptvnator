@@ -61,18 +61,65 @@ function fetchesSectionInParallel(): boolean {
     }
 }
 
+/**
+ * Kill switch: `off` takes every section in turn again, two requests at a
+ * time. Registered, remove by 0.29.
+ */
+const SECTIONS_KILL_SWITCH = 'iptvnator.xtreamParallelSectionFetch';
+
+/** IDs of sources whose panel refused two sections at a time. */
+const IN_TURN_SOURCES = 'iptvnator.xtreamSectionsInTurn';
+
+function inTurnSources(): string[] {
+    try {
+        const ids = JSON.parse(localStorage.getItem(IN_TURN_SOURCES) ?? '[]');
+        return Array.isArray(ids) ? ids : [];
+    } catch {
+        return [];
+    }
+}
+
+function fetchesSectionsTogether(playlistId: string): boolean {
+    try {
+        return (
+            localStorage.getItem(SECTIONS_KILL_SWITCH) !== 'off' &&
+            !inTurnSources().includes(playlistId)
+        );
+    } catch {
+        return false;
+    }
+}
+
+function rememberInTurnSource(playlistId: string): void {
+    try {
+        localStorage.setItem(
+            IN_TURN_SOURCES,
+            JSON.stringify([...inTurnSources(), playlistId].slice(-200))
+        );
+    } catch {
+        // Without storage the next refresh asks together once more.
+    }
+}
+
+type PublishFetchPhase = (
+    type: XtreamContentType,
+    phase: 'loading-categories' | 'loading-content'
+) => void;
+
 @Injectable({ providedIn: 'root' })
 export class XtreamCatalogFetchService {
     private readonly data = inject(DataService);
 
-    categories(playlist: PlaylistMeta, type: XtreamContentType) {
-        return this.request<XtreamCategory>(playlist, actions[type][0]);
+    /** `quiet` keeps a failure that is retried away from the user. */
+    categories(playlist: PlaylistMeta, type: XtreamContentType, quiet = false) {
+        return this.request<XtreamCategory>(playlist, actions[type][0], quiet);
     }
 
-    content(playlist: PlaylistMeta, type: XtreamContentType) {
+    content(playlist: PlaylistMeta, type: XtreamContentType, quiet = false) {
         return this.request<Record<string, unknown>>(
             playlist,
-            actions[type][1]
+            actions[type][1],
+            quiet
         );
     }
 
@@ -80,50 +127,95 @@ export class XtreamCatalogFetchService {
      * Fetches every type before the caller replaces anything. `saved`
      * turns an empty answer for a saved type into a failure: panels answer
      * an expired or blocked account with an empty list.
+     *
+     * Movies and series, the two long lists, are asked for together and
+     * live after them: four requests at most, because panels limit the
+     * connections of an account. A panel that fails them together and
+     * answers them in turn is asked in turn from then on.
      */
     async all(
         playlist: PlaylistMeta,
         types: XtreamContentType[],
-        publish: (
-            type: XtreamContentType,
-            phase: 'loading-categories' | 'loading-content'
-        ) => void,
+        publish: PublishFetchPhase,
         saved?: XtreamSavedCatalogRefresh
     ): Promise<FetchedXtreamCatalog[]> {
-        const catalogs: FetchedXtreamCatalog[] = [];
         const parallel = fetchesSectionInParallel();
-        for (const type of types) {
-            publish(type, 'loading-categories');
-            // Two requests of one section at a time; sections stay in turn,
-            // because panels limit the connections of an account.
-            const listing = this.categories(playlist, type);
-            const pending = parallel ? this.content(playlist, type) : null;
-            // A failed listing waits for its sibling: the caller frees the
-            // source afterwards, and a retry must not add to open requests.
-            const categories = await listing.catch(async (error) => {
-                await pending?.catch(() => undefined);
-                throw error;
-            });
-            publish(type, 'loading-content');
-            const content = await (pending ?? this.content(playlist, type));
-            if (!content.length && (await saved?.isSaved(type)))
-                throw new XtreamCatalogEmptiedError(type);
-            catalogs.push({ type, categories, content });
+        const section = (type: XtreamContentType, quiet = false) =>
+            this.section(playlist, type, publish, parallel, saved, quiet);
+        const fetched = new Map<XtreamContentType, FetchedXtreamCatalog>();
+        const together =
+            parallel && fetchesSectionsTogether(playlist._id)
+                ? types.filter((type) => type !== 'live')
+                : [];
+        let refused = false;
+        if (together.length > 1) {
+            // Every request settles before a retry adds new ones.
+            const failures: unknown[] = [];
+            const results = await Promise.all(
+                together.map((type) =>
+                    section(type, true).catch((error: unknown) => {
+                        failures.push(error);
+                        return null;
+                    })
+                )
+            );
+            const aborted = failures.find(
+                (error) => (error as Error | null)?.name === 'AbortError'
+            );
+            if (aborted) throw aborted;
+            refused = failures.length > 0;
+            if (!refused)
+                for (const result of results)
+                    if (result) fetched.set(result.type, result);
         }
+        for (const type of types)
+            if (!fetched.has(type)) fetched.set(type, await section(type));
+        // Only a panel that answers in turn what it failed together.
+        if (refused) rememberInTurnSource(playlist._id);
+        const catalogs = types.map(
+            (type) => fetched.get(type) as FetchedXtreamCatalog
+        );
         if (await saved?.isUnchanged?.(catalogs))
             throw new XtreamCatalogUnchangedError();
         return catalogs;
     }
 
+    private async section(
+        playlist: PlaylistMeta,
+        type: XtreamContentType,
+        publish: PublishFetchPhase,
+        parallel: boolean,
+        saved: XtreamSavedCatalogRefresh | undefined,
+        quiet: boolean
+    ): Promise<FetchedXtreamCatalog> {
+        publish(type, 'loading-categories');
+        // Both requests of a section at a time.
+        const listing = this.categories(playlist, type, quiet);
+        const pending = parallel ? this.content(playlist, type, quiet) : null;
+        // A failed listing waits for its sibling: the caller frees the
+        // source afterwards, and a retry must not add to open requests.
+        const categories = await listing.catch(async (error) => {
+            await pending?.catch(() => undefined);
+            throw error;
+        });
+        publish(type, 'loading-content');
+        const content = await (pending ?? this.content(playlist, type, quiet));
+        if (!content.length && (await saved?.isSaved(type)))
+            throw new XtreamCatalogEmptiedError(type);
+        return { type, categories, content };
+    }
+
     private async request<T>(
         playlist: PlaylistMeta,
-        action: string
+        action: string,
+        quiet: boolean
     ): Promise<T[]> {
         const response = await this.data.sendIpcEvent<{
             type?: string;
             payload?: unknown;
         }>(XTREAM_REQUEST, {
             url: normalizeXtreamServerUrl(playlist.serverUrl ?? ''),
+            ...(quiet ? { suppressErrorLog: true } : {}),
             ...(playlist.userAgent?.trim()
                 ? { userAgent: playlist.userAgent.trim() }
                 : {}),

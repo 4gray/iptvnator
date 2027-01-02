@@ -36,6 +36,8 @@ export interface StalkerVodInfo {
     name: string;
     /** Original title (preferred, more descriptive) */
     o_name?: string;
+    /** The name in the portal's lists, when `name` is another one. */
+    listed_name?: string;
     /** Comma-separated list of actors */
     actors: string;
     /** Director name */
@@ -56,6 +58,13 @@ export interface StalkerVodInfo {
     tmdb_status?: TmdbSeriesStatus;
     /** TMDB backdrop URL — Stalker portals never provide one themselves */
     tmdb_backdrop?: string;
+    /**
+     * The show's TMDB poster, kept when `movie_image` is the art of the one
+     * season the title names; shown if the item turns out to hold several.
+     */
+    tmdb_show_poster?: string;
+    /** TMDB title logo (wordmark) URL */
+    tmdb_logo?: string;
     /** YouTube trailer key from TMDB — Stalker portals provide no trailers */
     tmdb_trailer?: string;
     /** Populated by TMDB enrichment */

@@ -112,8 +112,10 @@ To install a test build with a custom ID, copy `dist/apps/tv` and
 distinguishable `title`, in _appinfo.json_) and the matching `<app ID>.service`
 (`name` in the service's _package.json_; `id` and `services[].name` in
 _services.json_), then package both copies with `ares-package`. The app and its
-service read their Luna IDs from these files, and webOS keeps each app's data
-separate. A home server with a restricted `CLIENT_URL` must also allow
+service read their Luna IDs from these files. Older webOS releases can share
+file-origin browser storage across app IDs. For an isolated server client,
+set `TV_NIGHTLY_SERVER_CLIENT=1` together with `TV_NIGHTLY_VERSION` when
+running `pnpm nx run tv:package`. A server with a restricted `CLIENT_URL` must allow
 `file://<app ID>-webos`.
 
 ### webOS provider service
@@ -349,8 +351,10 @@ Install the matching TV and backend builds. `pnpm nx build web-backend` first
 builds `tv-setup` and copies its assets into `dist/apps/web-backend/tv-setup`;
 ship that directory alongside `main.cjs`. Nx serve/test targets also build the
 phone assets. Direct `node --import tsx` launches need the explicit build above.
-For a packaged TV, allow `file://com.iptvnator.tv.prototype-webos` (Stable)
-or `file://com.iptvnator.tv.nightly-webos` (Nightly) in `CLIENT_URL`.
+For a packaged TV, include the appropriate origin in `CLIENT_URL`. Stable uses
+`file://com.iptvnator.tv.prototype-webos`, Nightly uses
+`file://com.iptvnator.tv.nightly-webos` and Nightly Server Client uses
+`file://com.iptvnator.tv.nightly.serverclient-webos`.
 Desktop-hosted LAN/HTTPS listeners admit these exact webOS origins for API
 requests while retaining Host, network and API authentication checks.
 The packaged TV apps hide Library & sync > Pair with phone for now: a real webOS

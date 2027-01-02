@@ -3,6 +3,7 @@ import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
+import { legacySha2Constants } from './legacy-sha2';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { transformSync: babelTransform } = require('@babel/core') as {
@@ -40,6 +41,11 @@ export default defineConfig({
     base: './',
     define: {
         __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        __TV_NIGHTLY_STORAGE_NAMESPACE__: JSON.stringify(
+            buildInfo.appId === 'com.iptvnator.tv.nightly.serverclient'
+                ? 'iptvnator-nightly-serverclient:'
+                : ''
+        ),
         __TV_SERVER_CLIENT_ENABLED__: JSON.stringify(
             buildInfo.serverClient === true
         ),
@@ -103,6 +109,12 @@ export default defineConfig({
             },
         },
         {
+            name: 'tv-legacy-sha2-constants',
+            apply: 'build',
+            enforce: 'pre',
+            transform: legacySha2Constants,
+        },
+        {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',
             enforce: 'pre',
@@ -144,7 +156,12 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
-                if (buildInfo.serverClient)
+                // The exact package manifest selected by tvPackageInfo includes
+                // the native database ACG once, for either server-client variant.
+                if (
+                    buildInfo.serverClient &&
+                    !app.requiredACG.includes('database.operation')
+                )
                     app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');

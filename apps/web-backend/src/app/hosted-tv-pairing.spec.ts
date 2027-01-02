@@ -12,6 +12,8 @@ import { withTempStorage } from './storage/server-storage.spec-helpers';
 
 const stable = 'file://com.iptvnator.tv.prototype-webos';
 const nightly = 'file://com.iptvnator.tv.nightly-webos';
+const nightlyServerClient =
+    'file://com.iptvnator.tv.nightly.serverclient-webos';
 const publicOrigin = 'https://library.example.test';
 
 type TestRequest = {
@@ -128,7 +130,11 @@ describe.each(['lan', 'proxy'] as const)(
                         body: JSON.stringify(body),
                     });
                 try {
-                    for (const origin of [stable, nightly]) {
+                    for (const origin of [
+                        stable,
+                        nightly,
+                        nightlyServerClient,
+                    ]) {
                         const preflight = await call(
                             '/api/v1/device-pairing/start',
                             origin,
@@ -247,6 +253,7 @@ describe.each(['lan', 'proxy'] as const)(
                         'null',
                         'https://attacker.test',
                         nightly + '.attacker',
+                        nightlyServerClient + '.attacker',
                         'file://random-app',
                     ])
                         expect(

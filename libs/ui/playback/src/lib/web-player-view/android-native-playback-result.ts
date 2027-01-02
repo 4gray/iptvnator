@@ -33,6 +33,7 @@ export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
     readonly fromRecovery: boolean;
     readonly unavailable?: boolean;
     readonly failed?: boolean;
+    readonly started?: boolean;
 }
 
 type AndroidPlaybackResult = {
@@ -95,7 +96,7 @@ export function androidPositionUpdate(data: AndroidPlaybackResult): PlayerTimeUp
 
 function emitAndroidPlaybackUpdates(
     data: AndroidPlaybackResult,
-    session: Pick<AndroidPlaybackSession, 'fromRecovery' | 'live'>,
+    session: Pick<AndroidPlaybackSession, 'fromRecovery' | 'live' | 'started'>,
     events: {
         isCurrent: () => boolean;
         onStarted: (playedSeconds: number, confirm: boolean) => void;
@@ -104,10 +105,9 @@ function emitAndroidPlaybackUpdates(
     }
 ): void {
     if (hasValidAndroidPosition(data)) {
-        const played = androidPlayedSeconds(data);
-        if (played > 0 || data.started === true)
+        if (session.started)
             events.onStarted(
-                played,
+                androidPlayedSeconds(data),
                 !session.fromRecovery && !session.live && !data.failed
             );
         if (!events.isCurrent()) return;
@@ -142,8 +142,16 @@ export function createAndroidPlaybackResultListener(
             unavailable();
             return;
         }
-        update({ ...session, pending: false, failed: data.failed });
-        emitAndroidPlaybackUpdates(data, session, {
+        const settled = {
+            ...session,
+            pending: false,
+            failed: data.failed,
+            started:
+                hasValidAndroidPosition(data) &&
+                (data.started === true || androidPlayedSeconds(data) > 0),
+        };
+        update(settled);
+        emitAndroidPlaybackUpdates(data, settled, {
             ...events,
             isCurrent: () => current()?.id === session.id,
         });

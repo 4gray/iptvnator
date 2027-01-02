@@ -2,10 +2,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     ElementRef,
     inject,
     input,
     output,
+    signal,
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,15 +17,21 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
-    ChannelEditorView,
-    type EditorFilter,
-} from '../state/channel-editor-view';
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
+import { ChannelEditorView } from '../state/channel-editor-view';
 import { QUICK_SELECTIONS } from '../state/channel-name-traits';
+import {
+    EditorToolbarMenusComponent,
+    type EditorToolbarFilter,
+} from './editor-toolbar-menus.component';
 
 /** Search, filter and layout of the editor. */
 @Component({
     selector: 'app-editor-toolbar',
     imports: [
+        EditorToolbarMenusComponent,
         MatButtonModule,
         MatButtonToggleModule,
         MatIconModule,
@@ -40,6 +48,20 @@ export class EditorToolbarComponent {
     private readonly searchInput =
         viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
 
+    /** A phone: one row, the filter and the tools behind two menus. */
+    protected readonly compact = signal(false);
+
+    constructor() {
+        const query = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+        if (!query) return;
+        const follow = () => this.compact.set(query.matches);
+        follow();
+        query.addEventListener('change', follow);
+        inject(DestroyRef).onDestroy(() =>
+            query.removeEventListener('change', follow)
+        );
+    }
+
     readonly categoriesOpen = input.required<boolean>();
     readonly detailsOpen = input.required<boolean>();
     readonly categoriesToggled = output<void>();
@@ -50,24 +72,23 @@ export class EditorToolbarComponent {
 
     protected readonly filters = computed(() => {
         const counts = this.view.counts();
-        const filters: { id: EditorFilter; labelKey: string; count: number }[] =
-            [
-                {
-                    id: 'all',
-                    labelKey: 'WORKSPACE.SOURCES.ALL',
-                    count: counts.all,
-                },
-                {
-                    id: 'visible',
-                    labelKey: 'CHANNEL_VISIBILITY.FILTER_VISIBLE',
-                    count: counts.visible,
-                },
-                {
-                    id: 'hidden',
-                    labelKey: 'CHANNEL_VISIBILITY.FILTER_HIDDEN',
-                    count: counts.hidden,
-                },
-            ];
+        const filters: EditorToolbarFilter[] = [
+            {
+                id: 'all',
+                labelKey: 'WORKSPACE.SOURCES.ALL',
+                count: counts.all,
+            },
+            {
+                id: 'visible',
+                labelKey: 'CHANNEL_VISIBILITY.FILTER_VISIBLE',
+                count: counts.visible,
+            },
+            {
+                id: 'hidden',
+                labelKey: 'CHANNEL_VISIBILITY.FILTER_HIDDEN',
+                count: counts.hidden,
+            },
+        ];
         // Offered while there is something new, or it is what is on screen.
         return counts.new > 0 || this.view.filter() === 'new'
             ? [

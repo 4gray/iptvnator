@@ -110,6 +110,7 @@ test('server Home discovers the next episode when synced activity completes a lo
         route: { view: 'home' },
         home: [parent],
         favoriteItems: () => [],
+        favoritesSync: { projectionEntries: {} },
         guideClient: {
             serverBrowsing: true,
             details: async () => {
@@ -202,4 +203,24 @@ test('reset clears only the selected episode while Home can continue the remaini
         2
     );
     assert.deepEqual(tv.continueWatching(single, 8, lists), []);
+});
+
+test('previous episode mirrors next and stops at the first episode', () => {
+    const run = [1, 2, 3].map((episode): tv.Media => ({
+        id: `run-${episode}`,
+        sourceId: 'source',
+        providerId: `run-${episode}`,
+        parentId: 'run',
+        kind: 'episode',
+        title: `Episode ${episode}`,
+        season: 1,
+        episode,
+        raw: {},
+    }));
+    assert.equal(tv.previousEpisode(run[2], run)?.id, 'run-2');
+    assert.equal(tv.previousEpisode(run[0], run), undefined);
+    assert.equal(
+        tv.previousEpisode({ ...run[2], parentId: 'foreign' }, run),
+        undefined
+    );
 });

@@ -19,7 +19,7 @@ export interface StoredContentRow {
     readonly providerOrder: number | null;
 }
 
-export interface ContentMergeUpdate {
+interface ContentMergeUpdate {
     readonly id: number;
     readonly value: XtreamContentValue;
     /** A renamed row is a different title as far as saved metadata goes. */
@@ -30,6 +30,9 @@ type ContentMergeInsert = XtreamContentValue & {
     readonly providerOrder: number;
 };
 
+/** `[row id, genre, raw category ID]`, the last two as they have to be. */
+type ContentMergeDetail = [number, string | null, string | null];
+
 export interface ContentMergePlan {
     /** Row IDs of items the provider no longer lists. */
     readonly deletes: number[];
@@ -39,8 +42,8 @@ export interface ContentMergePlan {
     readonly inserts: ContentMergeInsert[];
     /** `[row id, position]` of kept rows that move; empty unless renumbered. */
     readonly positions: [number, number][];
-    /** `[row id, genre]` of kept rows that differ in their genre text only. */
-    readonly genres: [number, string | null][];
+    /** Kept rows that differ in their genre or raw category ID only. */
+    readonly details: ContentMergeDetail[];
     /** Rows of the type once the plan is applied. */
     readonly count: number;
 }
@@ -76,7 +79,6 @@ function sameProviderColumns(
     value: XtreamContentValue
 ): boolean {
     return (
-        text(row.rawCategoryId) === text(value.rawCategoryId) &&
         row.title === text(value.title) &&
         row.rating === text(value.rating) &&
         row.added === text(value.added) &&
@@ -162,7 +164,7 @@ export function planContentMerge(
 
     const placed = placeAmongKeptRows(entries);
     const positions: [number, number][] = [];
-    const genres: [number, string | null][] = [];
+    const details: ContentMergeDetail[] = [];
     const updates: ContentMergeUpdate[] = [];
     const inserts: ContentMergeInsert[] = [];
     entries.forEach(({ value, row }, index) => {
@@ -180,11 +182,18 @@ export function planContentMerge(
                 value,
                 titleChanged: row.title !== text(value.title),
             });
-        } else if (row.genre !== text(value.genre)) {
-            // No index and no trigger reads the genre, so it travels like a
-            // position: a catalog saved before the column existed gets it
+        } else if (
+            row.genre !== text(value.genre) ||
+            text(row.rawCategoryId) !== text(value.rawCategoryId)
+        ) {
+            // No index and no trigger reads these two, so they travel like a
+            // position: a catalog saved before the columns existed gets them
             // on its next refresh without rewriting every row.
-            genres.push([row.id, text(value.genre)]);
+            details.push([
+                row.id,
+                text(value.genre),
+                text(value.rawCategoryId),
+            ]);
         }
     });
 
@@ -197,7 +206,7 @@ export function planContentMerge(
         updates,
         inserts,
         positions,
-        genres,
+        details,
         count: entries.length,
     };
 }

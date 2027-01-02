@@ -155,6 +155,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'sourceSyncDiscover',
+        args: [],
+        channel: 'SOURCE_SYNC:DISCOVER',
+        forwardedArgs: [],
+    },
+    {
         method: 'sourceSyncLocalSources',
         args: [],
         channel: 'DB_GET_STANDALONE_SOURCES',
@@ -827,6 +833,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceRequest],
         channel: 'DB_FIND_TITLE_SOURCES',
         forwardedArgs: [vodSourceRequest],
+    },
+    {
+        method: 'dbFindLiveChannelCopies',
+        args: [{ playlistId: 'playlist-1', xtreamId: 7 }],
+        channel: 'DB_FIND_LIVE_CHANNEL_COPIES',
+        forwardedArgs: [{ playlistId: 'playlist-1', xtreamId: 7 }],
     },
     {
         method: 'dbGetVodSourcePin',

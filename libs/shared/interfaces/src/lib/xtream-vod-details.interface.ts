@@ -63,6 +63,8 @@ export interface XtreamVodInfo {
     /** Populated by TMDB enrichment; per-entry clickable Discover chips */
     tmdb_genres?: TmdbGenreFacet[];
     tmdb_countries?: TmdbCountryFacet[];
+    /** TMDB title logo (wordmark) URL */
+    tmdb_logo?: string;
 }
 
 interface XtreamVodMovieData {

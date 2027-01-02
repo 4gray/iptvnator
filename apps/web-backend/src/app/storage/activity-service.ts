@@ -25,7 +25,7 @@ export class ServerActivityService {
         );
     }
 
-    context(id: string): ActivitySourceContext {
+    context(id: string, createIfMissing = true): ActivitySourceContext {
         const document = this.storage.playlists.get(id);
         if (!document)
             throw new StorageRequestError(
@@ -57,6 +57,13 @@ export class ServerActivityService {
                 provider: source.kind,
                 sourceIncarnation: existing.incarnation,
             };
+        }
+        if (!createIfMissing) {
+            throw new StorageRequestError(
+                409,
+                'source_context_unavailable',
+                'Source activity context is not ready.'
+            );
         }
         const incarnation = randomUUID();
         this.storage.database.sqlite

@@ -5,6 +5,7 @@ import {
     TvDialog,
     restoreFocus,
     tvDisplayTitle,
+    asName,
 } from '@iptvnator/tv/ui';
 import {
     mediaTitle,
@@ -67,7 +68,7 @@ export function ViewingCard({
                     historyOnly ? 'Recently viewed on server' : undefined
                 }
                 focusKey={focusKey}
-                sourceName={source?.name ?? 'Source unavailable'}
+                sourceName={asName(source?.name) ?? 'Source unavailable'}
                 onArtworkFailure={onArtworkFailure}
                 poster={
                     poster ??
@@ -116,7 +117,7 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
-                        {serverHistory ? (
+                        {serverHistory && !item.activityPreviewKey ? (
                             <button
                                 onClick={() => {
                                     close();
@@ -127,6 +128,7 @@ export function ViewingCard({
                             </button>
                         ) : null}
                         {!historyOnly &&
+                        !item.activityPreviewKey &&
                         (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
                                 tv={tv}

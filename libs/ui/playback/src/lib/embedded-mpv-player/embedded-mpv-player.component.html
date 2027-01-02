@@ -32,9 +32,10 @@
             <canvas
                 class="embedded-mpv-player__frame-canvas"
                 data-embedded-mpv-frame
+                [attr.data-playing]="isPlaying() ? '' : null"
             ></canvas>
         }
-        @if (isErrored() || isReconnecting() || isLiveEnded()) {
+        @if (showRecovery()) {
             <div
                 class="embedded-mpv-player__stalled"
                 role="alert"
@@ -44,17 +45,23 @@
                 <mat-icon>{{
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
-                <p>{{ statusLabel() }}</p>
-                <button
-                    mat-flat-button
-                    class="embedded-mpv-player__retry"
-                    type="button"
-                    [disabled]="!retryEnabled()"
-                    (click)="retry()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
-                </button>
+                <p [class.embedded-mpv-player__http-error]="httpError()">
+                    {{ statusLabel() }}
+                </p>
+                <app-embedded-mpv-recovery-actions
+                    [retryEnabled]="retryEnabled()"
+                    [showSources]="
+                        isErrored() && !isReconnecting() && !!revealSourceList()
+                    "
+                    [searchOffer]="
+                        isReconnecting()
+                            ? null
+                            : (sourceSearch?.searchOffer() ?? null)
+                    "
+                    (retryRequested)="retry()"
+                    (sourcesRequested)="tryAnotherSource()"
+                    (searchRequested)="sourceSearch?.findWorking()"
+                />
             </div>
         } @else if (isLoading() && !stalled()) {
             <div
@@ -79,16 +86,11 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button
-                    mat-flat-button
-                    class="embedded-mpv-player__retry"
-                    type="button"
-                    [disabled]="!retryEnabled()"
-                    (click)="retry()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
-                </button>
+                <app-embedded-mpv-recovery-actions
+                    [retryEnabled]="retryEnabled()"
+                    [showSources]="false"
+                    (retryRequested)="retry()"
+                />
             </div>
         } @else if (statusLabel()) {
             <div

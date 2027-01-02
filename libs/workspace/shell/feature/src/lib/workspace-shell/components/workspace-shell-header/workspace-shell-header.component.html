@@ -96,9 +96,13 @@
                         "
                         (click)="onClearCategoryScope($event)"
                     >
-                        <span class="search-chip__label">{{
-                            searchScopeLabel()
-                        }}</span>
+                        @let scope = categoryScopeParts();
+                        <span class="search-chip__label"
+                            ><span class="search-chip__section">{{
+                                scope.section
+                            }}</span
+                            >{{ scope.category }}</span
+                        >
                         <mat-icon>close</mat-icon>
                     </button>
                 } @else {
@@ -118,7 +122,7 @@
                 [value]="searchQuery()"
                 (input)="onSearchInput($event)"
                 (keydown.enter)="onSearchEnter($event)"
-                [placeholder]="searchPlaceholder() | translate"
+                [placeholder]="shownSearchPlaceholder() | translate"
                 [attr.aria-label]="'WORKSPACE.SHELL.SEARCH_LABEL' | translate"
             />
             @if (searchStatusLabel()) {
@@ -247,7 +251,7 @@
             class="header-actions header-actions--global"
             [class.header-actions--divided]="hasInlineContextualActions()"
         >
-            @if (isActionInline('add-source')) {
+            @if (!addSourceInTabBar() && isActionInline('add-source')) {
                 <button
                     type="button"
                     mat-icon-button

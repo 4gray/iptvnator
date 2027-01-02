@@ -313,9 +313,12 @@ export class WorkspaceShellFacade {
             context: this.currentContext(),
             section: this.currentSection(),
             hasActivePlaylist: !!this.activePlaylist(),
-            hasSearchablePlaylists:
-                this.isElectron &&
-                this.playlists().some(isWorkspaceGlobalSearchablePlaylist),
+            hasSearchablePlaylists: this.playlists().some((playlist) =>
+                isWorkspaceGlobalSearchablePlaylist(
+                    playlist,
+                    this.runtime.supportsXtreamSqliteDataSource
+                )
+            ),
             canRefreshPlaylist: this.canRefreshPlaylist(),
             supportsDownloads: this.supportsDownloads,
             showDashboard: this.showDashboard(),

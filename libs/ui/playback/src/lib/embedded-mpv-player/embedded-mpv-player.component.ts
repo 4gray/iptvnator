@@ -1,3 +1,4 @@
+import { connectEmbeddedMpvSourceSearch } from './embedded-mpv-source-search';
 import {
     PlayerVideoFitStore,
     type VideoFitMode,
@@ -51,6 +52,10 @@ import {
     injectEmbeddedMpvSkipSegments,
 } from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
+import {
+    embeddedMpvErrorLabel,
+    embeddedMpvHttpStatus,
+} from './embedded-mpv-controls-status';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
 import {
     EmbeddedMpvDockLayout,
@@ -61,6 +66,7 @@ import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-act
 import { embeddedMpvTimeUpdate } from './embedded-mpv-finite-source';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
+import { EmbeddedMpvRecoveryActionsComponent } from './embedded-mpv-recovery-actions.component';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
 import { EmbeddedMpvShortcuts } from './embedded-mpv-shortcuts';
 import {
@@ -92,6 +98,7 @@ const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
     styleUrl: './embedded-mpv-player.component.scss',
     imports: [
         EmbeddedMpvDockPanelComponent,
+        EmbeddedMpvRecoveryActionsComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -123,6 +130,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly multiviewLayoutRequested = output<MultiviewLayout>();
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
+    readonly revealSourceList = input<() => void>();
     readonly liveSubtitlesOff = model(false);
     readonly showCaptions = input(true);
     readonly recordingFolder = input('');
@@ -268,6 +276,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     );
     readonly isPlaying = computed(() => this.session()?.status === 'playing');
     readonly isErrored = computed(() => this.session()?.status === 'error');
+    readonly httpError = computed(
+        () =>
+            this.isErrored() &&
+            !this.isReconnecting() &&
+            embeddedMpvHttpStatus(this.session()?.error)
+    );
     /**
      * The main process is waiting to reload a dropped stream or has the
      * reload in flight (see embedded-mpv-reconnect.ts); shown like an error
@@ -297,6 +311,15 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly isLiveEnded = computed(
         () => this.isLivePlayback() && this.session()?.status === 'ended'
     );
+    readonly sourceSearch = connectEmbeddedMpvSourceSearch(this);
+    readonly showRecovery = computed(
+        () => this.isErrored() || this.isReconnecting() || this.isLiveEnded()
+    );
+    private readonly hideNativeView = computed(
+        () =>
+            !this.isFrameCopyEngine() &&
+            (this.overlayVisibility.overlayActive() || this.showRecovery())
+    );
     readonly canSeek = computed(
         () =>
             !this.isLivePlayback() && (this.session()?.durationSeconds ?? 0) > 0
@@ -317,10 +340,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             });
         }
         if (session?.status === 'error') {
-            return (
-                session.error ||
-                this.translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED')
-            );
+            return embeddedMpvErrorLabel(session.error, this.translate);
         }
         if (session?.status === 'ended' && this.isLivePlayback()) {
             return this.translate.instant('EMBEDDED_MPV.PLAYER.STREAM_ENDED');
@@ -633,7 +653,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
 
         effect(() => {
-            this.overlayVisibility.overlayActive();
+            this.hideNativeView();
             if (this.controlsOverlay()) this.controlsAreVisible();
             this.controller.triggerBoundsSync();
         });
@@ -756,7 +776,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         if (this.isFrameCopyEngine()) {
             return measureBounds(host);
         }
-        if (this.overlayVisibility.overlayActive()) {
+        // A native child obscures the DOM error message and Retry button.
+        if (this.hideNativeView()) {
             return HIDDEN_BOUNDS;
         }
         // Control menus render as horizontal panels inside the fixed-height
@@ -1074,6 +1095,14 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     retry(): void {
         if (!this.retryEnabled()) return;
         this.controller.retry();
+    }
+
+    async tryAnotherSource(): Promise<void> {
+        if (this.isFullscreen()) {
+            await this.toggleFullscreen();
+            if (document.fullscreenElement) return;
+        }
+        this.revealSourceList()?.();
     }
 
     // These helpers run inside the template's reactive context, so the

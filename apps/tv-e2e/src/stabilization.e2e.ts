@@ -84,7 +84,7 @@ test('returning to the app preserves an existing playback session without resolv
     expect(await session()).toEqual({ ...before, paused: true });
     await page.getByRole('button', { name: 'Open fullscreen' }).click();
     const toggle = page.locator('[data-focus="player-toggle"]');
-    await expect(toggle).toHaveText(/Play/);
+    await expect(toggle).toHaveAccessibleName('Play');
     await toggle.click();
     await expect
         .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))

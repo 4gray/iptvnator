@@ -196,6 +196,9 @@
             "@iptvnator/workspace/release-notes/ui": [
                 "libs/workspace/release-notes/ui/src/index.ts"
             ],
+            "@iptvnator/workspace/whats-new/ui": [
+                "libs/workspace/whats-new/ui/src/index.ts"
+            ],
             "@iptvnator/workspace/settings/feature": [
                 "libs/workspace/settings/feature/src/index.ts"
             ],
@@ -313,6 +316,9 @@
             ],
             "@iptvnator/services/android-shell-controls": [
                 "libs/services/src/lib/android-shell-controls.ts"
+            ],
+            "@iptvnator/services/audio-relay": [
+                "libs/services/src/lib/audio-relay.ts"
             ],
             "@iptvnator/services/provider-catch-up": [
                 "libs/services/src/lib/provider-catch-up.service.ts"
@@ -470,6 +476,15 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/data-access/native-personal-outbox": [
+                "libs/tv/data-access/src/native-personal-outbox.ts"
+            ],
+            "@iptvnator/tv/data-access/native-activity-outbox": [
+                "libs/tv/data-access/src/native-activity-outbox.ts"
+            ],
+            "@iptvnator/tv/data-access/native-history-outbox": [
+                "libs/tv/data-access/src/native-history-outbox.ts"
+            ],
             "@iptvnator/tv/data-access/native-media-tracks": [
                 "libs/tv/data-access/src/native-media-tracks.ts"
             ],
@@ -484,6 +499,15 @@
             ],
             "@iptvnator/tv/feature/episode-card": [
                 "libs/tv/feature/src/episode-card.tsx"
+            ],
+            "@iptvnator/tv/feature/shared-favorite-sync-runner": [
+                "libs/tv/feature/src/shared-favorite-sync-runner.ts"
+            ],
+            "@iptvnator/tv/feature/use-provider": [
+                "libs/tv/feature/src/use-provider.ts"
+            ],
+            "@iptvnator/tv/feature/profile-picker": [
+                "libs/tv/feature/src/profile-picker.tsx"
             ],
             "@iptvnator/tv/feature/navigation": [
                 "libs/tv/feature/src/navigation.ts"
@@ -567,6 +591,9 @@
             ],
             "@iptvnator/shared/interfaces/category-selection": [
                 "libs/shared/interfaces/src/category-selection.ts"
+            ],
+            "@iptvnator/shared/interfaces/season-range": [
+                "libs/shared/interfaces/src/lib/season-range.util.ts"
             ],
             "@iptvnator/shared/interfaces/profiles": [
                 "libs/shared/interfaces/src/profiles.ts"

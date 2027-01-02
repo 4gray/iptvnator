@@ -1,0 +1,21 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+.editor-toolbar-menus__filter {
+    @include controls.secondary-button(sm);
+}
+
+.editor-toolbar-menus__chevron {
+    @include controls.trigger-chevron;
+}
+
+.editor-toolbar-menus__count {
+    color: var(--app-muted-color);
+    font-variant-numeric: tabular-nums;
+}

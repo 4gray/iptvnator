@@ -544,7 +544,7 @@
         "CARD_RAILS": "內容列",
         "CARD_CACHE": "快取",
         "EPG_SUBTITLE": "節目表顯示與 XMLTV 來源。",
-        "PROXY_SUBTITLE": "透過代理伺服器傳送播放清單、EPG、入口網站和內建播放器的流量。mpv、VLC 和 Embedded MPV 目前仍為直接連線。",
+        "PROXY_SUBTITLE": "透過代理傳送播放清單、EPG、入口網站和所有播放器的流量。在 macOS 上，VLC 使用系統代理。",
         "PROXY_CONFIG_ERROR": "無法讀取已儲存的代理伺服器設定，因此網路要求已遭封鎖。請檢查下方的設定並重新儲存，以修復該檔案。",
         "PROXY_BLOCKED": "無法讀取已儲存的代理伺服器設定，因此網路要求已遭封鎖。",
         "PROXY_OPEN": "開啟代理伺服器設定",
@@ -568,7 +568,6 @@
         "PROXY_TEST_FAILED": "無法連線：",
         "PROXY_SAVE": "儲存",
         "PROXY_SAVE_FAILED": "無法儲存代理伺服器設定：",
-        "PROXY_SOCKS_AUTH_NOTE": "內建播放器尚不支援含使用者名稱的 SOCKS5。播放清單和 EPG 要求會使用這些憑證。",
         "EPG_ENABLED": "節目表（EPG）",
         "EPG_ENABLED_DESCRIPTION": "載入並顯示所有來源的節目表。關閉後，也會隱藏透過節目表瀏覽過往節目的功能。",
         "EPG_DISABLED_HINT": "所有來源的 EPG 均已關閉。您的設定會保留。",
@@ -692,6 +691,8 @@
         "SHOW_CAPTIONS": "顯示字幕",
         "SHOW_DASHBOARD": "顯示儀表板",
         "SHOW_DASHBOARD_DESCRIPTION": "在工作區側邊欄保留儀表板。停用時，「來源」將成為工作區的第一個頁面。",
+        "CHANNEL_FRAME_COVERS": "觀看過的頻道封面",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "每天儲存一次你在內建播放器中觀看的直播頻道畫面。它會顯示在儀表板、頻道詳細資料中，以及頻道啟動時。畫面僅儲存在此裝置上，關閉此功能時會被刪除。",
         "ADD_EPG_SOURCE": "新增 EPG 來源",
         "CLEAR_EPG_DATA": "清除 EPG 資料",
         "CLEAR_EPG_DIALOG": {
@@ -1078,6 +1079,8 @@
             "DESC_DOWNLOADS": "下載資料夾中的檔案。",
             "PART_IMAGE_CACHE": "瀏覽器快取",
             "DESC_IMAGE_CACHE": "海報、台標、已編譯的程式碼與圖形著色器。需要時會自動重建。",
+            "PART_CHANNEL_FRAMES": "頻道畫面",
+            "DESC_CHANNEL_FRAMES": "從觀看過的頻道擷取的儀表板封面。需要時會重新擷取。",
             "PART_DB_FREE": "資料庫中的未使用空間",
             "DESC_DB_FREE": "由先前的更新和刪除留下。",
             "ITEM_COUNT": "{{count}} 個項目",
@@ -1103,6 +1106,8 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "SERVER_AUDIO": "在伺服器上轉換聲音",
+            "SERVER_AUDIO_DESCRIPTION": "當瀏覽器無法解碼 Dolby 或 DTS，直播頻道沒有聲音時，播放器會提示開啟聲音。你的伺服器只轉換聲音，畫面保持不變。影片會經過你的伺服器。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
@@ -1140,7 +1145,10 @@
                 "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。",
                 "LIBRARY_RUNTIME_HINT": "媒體庫會讀取桌面應用程式儲存的目錄。",
                 "LIBRARY_SOURCE": "Xtream 或 Stalker 來源",
-                "LIBRARY_SOURCE_HINT": "新增一個 Xtream 來源並讓它載入電影和影集。Stalker 來源在其目錄儲存到本機後即可加入（Stalker 目錄本機副本實驗功能）。M3U 來源暫不包含在媒體庫中。"
+                "LIBRARY_SOURCE_HINT": "新增一個 Xtream 來源並讓它載入電影和影集。Stalker 來源在其目錄儲存到本機後即可加入（Stalker 目錄本機副本實驗功能）。M3U 來源暫不包含在媒體庫中。",
+                "LIVE_BACKUP_RUNTIME_HINT": "頻道的副本會在桌面應用程式儲存的目錄中尋找。",
+                "SERVER_AUDIO": "伺服器上的 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 映像檔已包含 FFmpeg。在其他伺服器上，請安裝 FFmpeg 並重新啟動伺服器。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
@@ -1154,7 +1162,9 @@
             "HIDE_DETAILS": "隱藏詳細資料",
             "LIBRARY": "媒體庫",
             "LIBRARY_DESCRIPTION": "將所有 Xtream 來源和已儲存目錄的 Stalker 來源的電影和影集合併為一個目錄。每個標題一張卡片，可依語言、類型、年份和畫質篩選，並顯示擁有該標題的來源。會在應用程式資料庫中建立索引，佔用額外磁碟空間。",
-            "OPEN_LIBRARY": "開啟媒體庫"
+            "OPEN_LIBRARY": "開啟媒體庫",
+            "LIVE_BACKUP_STREAM": "直播頻道的備用串流",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "顯示你正在觀看的直播頻道還存在於哪些其他 Xtream 來源中，並在串流停止時讓你從其中一個繼續觀看。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1394,6 +1404,13 @@
             "TITLE": "瀏覽器播放器無法解碼此串流",
             "DESCRIPTION": "播放已開始，但媒體管線在解碼時失敗。外部播放器可能能更好地處理此串流。"
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "無法載入此串流的部分內容。請選擇其他來源或稍後再試。",
+        "HTTP_NOT_FOUND": "伺服器找不到此串流。請選擇其他來源或稍後再試。",
+        "HTTP_DENIED": "伺服器拒絕存取此串流。請向提供者確認您是否有存取權限。",
+        "HTTP_NETWORK_AUTH": "您可能需要登入網路。請檢查網路連線或聯絡提供者。",
+        "HTTP_RATE_LIMIT": "請求過多。請稍候再試。",
+        "HTTP_SERVER": "串流伺服器發生錯誤。請稍後再試。",
+        "HTTP_REJECTED": "伺服器拒絕了播放請求。請聯絡提供者。",
         "NETWORK_ERROR": {
             "TITLE": "無法載入此串流",
             "DESCRIPTION": "播放器回報了網路或提供者載入錯誤。請檢查串流 URL、請求標頭或提供者可用性。"
@@ -1462,7 +1479,11 @@
         "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。內嵌 MPV 可以播放。",
+            "TRY_BUILT_IN_PLAYER": "未解碼到音訊。如果此影片應該有聲音，網頁播放器可能無法播放其音訊格式（如 Dolby 或 DTS）。內建播放器可以播放。",
             "TRY_EXTERNAL": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。請嘗試 MPV 或 VLC。",
+            "TRY_SERVER_AUDIO": "沒有解碼到音訊。瀏覽器播放器可能無法播放此頻道的音訊格式（如 Dolby 或 DTS）。你的伺服器可以轉換它。",
+            "TURN_ON_SOUND": "開啟聲音",
+            "SERVER_AUDIO_FAILED": "伺服器無法轉換聲音。",
             "SWITCH_TO_EMBEDDED_MPV": "切換到內嵌 MPV"
         }
     },
@@ -2050,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "無法搜尋 {{playlist}}。",
             "GLOBAL_SEARCH_MORE_VOD": "查看 {{playlist}} 的更多結果",
             "GLOBAL_SEARCH_MORE_SERIES": "查看 {{playlist}} 的更多影集",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "搜尋其餘來源（{{count}}）",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "將先下載其目錄。",
+            "ALL_TYPES": "所有類型",
+            "TYPES": "內容類型",
+            "OPTIONS": "搜尋選項",
             "GLOBAL_INITIAL_DESCRIPTION": "輸入標題或頻道名稱以搜尋您的來源。",
             "STALKER_INITIAL_DESCRIPTION": "輸入電影或影集名稱以搜尋此入口網站。",
             "LOADING_MORE_RESULTS": "正在載入更多結果…"
@@ -2202,6 +2228,22 @@
             "WAR": "戰爭",
             "MUSIC": "音樂",
             "WESTERN": "西部"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "此頻道的來源",
+            "MAIN": "主要來源",
+            "SIMILAR": "名稱相似",
+            "SAME_PROVIDER": "同一供應商",
+            "PLAYING_FROM": "正在從 {{name}} 播放",
+            "TITLE": "此頻道的其他來源",
+            "SUBTITLE": "您其他播放清單中的同一頻道。節目表、收藏和歷史記錄仍保留在原頻道。",
+            "FIND_WORKING": "尋找可用的來源",
+            "FIND_WORKING_HINT": "逐一嘗試其他來源。來源數：{{count}}",
+            "SEARCH_AGAIN": "重新尋找",
+            "NONE_PLAYED": "其他來源都無法播放。已嘗試的來源數：{{count}}",
+            "AUTO": "自動尋找可用的來源",
+            "AUTO_HINT": "播放失敗時，嘗試確定為同一頻道的副本。",
+            "SEARCHING": "正在嘗試第 {{index}} 個來源，共 {{total}} 個"
         }
     },
     "INFORMATION": "資訊",
@@ -2532,6 +2574,7 @@
             "M3U": "M3U",
             "PROVIDER": "來源",
             "TYPE_LIVE": "直播",
+            "FRAME_CAPTURED": "畫面 · {{when}}",
             "TYPE_MOVIE": "電影",
             "TYPE_SERIES": "影集",
             "SEASON_EPISODE_BADGE": "S{{season}}·E{{episode}}",
@@ -2575,6 +2618,7 @@
             "RAIL_RECENT": "最近觀看",
             "RAIL_FAVORITES": "我的最愛",
             "RAIL_DOWNLOADS": "下載",
+            "TAB_BAR_MORE": "更多",
             "EXTERNAL_PLAYBACK_CLOSE": "關閉播放器",
             "EXTERNAL_PLAYBACK_DISMISS": "隱藏",
             "EXTERNAL_PLAYBACK_OPENING": "正在開啟播放器…",
@@ -2940,6 +2984,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "再次檢查",
+        "XTREAM_ACCOUNT_ACTIVE": "帳號有效。系統會另外檢查串流是否可用。",
+        "PLAYBACK_FAILED": "播放失敗",
+        "PLAYING": "已開始播放",
         "M3U_SCOPE": "檢查播放清單網址，而非個別頻道",
         "REASON": {
             "available": "可用",
@@ -3250,6 +3297,18 @@
         "PAIR_SCAN": "在「連線」中,點選二維碼圖示掃描此代碼。您也可以使用手機相機掃描此代碼,然後在 IPTVnator 應用程式中開啟連結以請求存取。請確保兩個設備位於同一網路中。"
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "網路中的伺服器",
+        "FIND_HINT": "尋找在家用網路中執行的 IPTVnator 伺服器。",
+        "FIND": "在網路中尋找",
+        "FINDING": "正在搜尋您的網路…",
+        "FOUND_COUNT": "找到的伺服器：{{count}}",
+        "FIND_EMPTY": "找不到伺服器。請確認伺服器正在執行且位於同一網路，或輸入其位址。",
+        "FIND_EMPTY_MAC": "如果 macOS 要求存取區域網路，請允許並重新搜尋。",
+        "FIND_ADDED": "已新增",
+        "FIND_MOVED": "已儲存為 {{address}}，但該位址沒有回應。",
+        "FIND_TOKEN": "需要存取權杖。",
+        "FIND_PAIRED_ONLY": "另一台電腦上的 IPTVnator。它僅接受已配對的瀏覽器和 Android 裝置，因此桌面應用程式無法連線。",
+        "FIND_USE_ADDRESS": "使用此位址",
         "ACTIVE": "使用中",
         "USE_LOCAL": "使用本機媒體庫",
         "ADD": "新增伺服器",
@@ -3744,6 +3803,9 @@
         "NEW_CATEGORIES_HIDDEN": "新類別保持隱藏",
         "NEW_CATEGORIES_SHOWN": "新類別會顯示",
         "HIDE_NEW_CATEGORIES": "隱藏新類別",
+        "HIDE_SEPARATORS": "隱藏分隔項目",
+        "SEPARATORS_HIDDEN": "分隔項目保持隱藏",
+        "SEPARATORS_SHOWN": "分隔項目會顯示",
         "HIDE_ALL": "隱藏所有頻道",
         "SHOW_ALL": "顯示所有頻道",
         "HIDE_FOUND": "隱藏找到的頻道",
@@ -3832,5 +3894,27 @@
         "COPY_NOT_CHECKED": "無法檢查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有來源合在一起"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新內容",
+        "CARD_HEADING": "IPTVnator {{version}} 新功能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "下一步",
+        "DONE": "完成",
+        "ALL_CHANGES": "所有變更",
+        "ALSO": "此版本還包括",
+        "FULL_NOTES": "完整版本資訊",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "一鍵略過片頭",
+            "SKIP_INTRO_TEXT": "播放片頭時會出現一個按鈕。點擊它或按 S 鍵，正片隨即開始。",
+            "PASTE_SOURCE_TITLE": "貼上一次即可新增來源",
+            "PASTE_SOURCE_TEXT": "複製服務商傳來的整則訊息並貼上，IPTVnator 會自動找出其中的連結、使用者名稱和密碼。",
+            "COPIES_TITLE": "查看一部電影的所有副本",
+            "COPIES_TEXT": "電影頁面會列出擁有該片的來源及其畫質，選擇一個即可觀看。",
+            "THEMES_TITLE": "十六款新配色主題",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin 等，淺色深色都有，可在設定中選擇。",
+            "ALSO_PICTURE": "播放器新增亮度、對比度和色彩滑桿",
+            "ALSO_LANGUAGE": "播放器會記住您的音訊和字幕語言"
+        }
     }
 }

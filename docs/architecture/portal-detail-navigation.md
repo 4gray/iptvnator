@@ -624,6 +624,13 @@ list. Creating a folder, moving saved channels, and deleting a folder write only
 the folder document.
 Deleting a folder clears all its assignments in the same write.
 
+An M3U refresh that moves a household favorite to its channel's new address
+([refresh merge](m3u-playlist-module.md)) calls `moveM3uChannels`, which moves
+the assignment to the digest of the new address. It always writes the
+household document, whichever profile is active, because the playlist
+document's favorites are the household's. A channel already filed under its new
+address keeps that folder.
+
 Adding directly to a folder writes a pending marker before asking the provider
 to save membership. The view publishes the folder change after both writes
 succeed. A failed or interrupted final write leaves the favorite unfiled and a

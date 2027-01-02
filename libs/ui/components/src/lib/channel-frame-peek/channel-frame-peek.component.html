@@ -1,0 +1,26 @@
+@if (row; as origin) {
+    <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="origin"
+        [cdkConnectedOverlayOpen]="open() && !!frame()"
+        [cdkConnectedOverlayPositions]="positions"
+        [cdkConnectedOverlayViewportMargin]="12"
+    >
+        @if (frame(); as shot) {
+            <div
+                class="channel-frame-peek"
+                aria-hidden="true"
+                data-test-id="channel-frame-peek"
+            >
+                <img [src]="shot.url" alt="" decoding="async" />
+                <div class="channel-frame-peek__meta">
+                    <span class="channel-frame-peek__name">{{ name() }}</span>
+                    <span class="channel-frame-peek__when">{{
+                        'WORKSPACE.DASHBOARD.FRAME_CAPTURED'
+                            | translate: { when: shot.capturedLabel }
+                    }}</span>
+                </div>
+            </div>
+        }
+    </ng-template>
+}

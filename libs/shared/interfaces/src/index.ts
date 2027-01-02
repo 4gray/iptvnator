@@ -97,6 +97,7 @@ export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
 export * from './lib/library-catalog.interface';
 export * from './lib/stalker-catalog.interface';
+export * from './lib/live-channel-copy.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';

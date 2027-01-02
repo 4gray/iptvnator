@@ -1,9 +1,9 @@
 import { ChildProcess } from 'child_process';
 import {
     ExternalPlayerSession,
-    PlayerContentInfo,
     readExternalPlayerErrorCode,
 } from '@iptvnator/shared/interfaces';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     externalPlayerProcessTeardownGate,
@@ -15,7 +15,8 @@ import {
 } from './external-player-runtime';
 import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
-import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
+import { MpvHttpOverrides } from './mpv-http-options';
+import type { MpvReuseAttemptState, MpvReuseOptions } from './mpv-reuse-types';
 
 const logger = createLogger('MPV');
 
@@ -33,33 +34,12 @@ function reuseStartSeconds(startTime: number | undefined): number {
         : 0;
 }
 
-export interface MpvReuseAttemptState {
-    contentMutated: boolean;
-    teardownUnconfirmed: boolean;
-}
-
-interface MpvReuseOptions {
-    session: ExternalPlayerSession;
-    previousProcessSessionId: string | null;
-    url: string;
-    title: string;
-    httpOptions: MpvHttpOptions;
-    contentInfo?: PlayerContentInfo;
-    startTime?: number;
-    state: MpvReuseAttemptState;
-    startPositionPolling: (
-        socketPath: string,
-        contentInfo: PlayerContentInfo,
-        sessionId: string
-    ) => void;
-    stopPositionPolling: (sessionId: string) => void;
-}
-
 /** Owns the one MPV child/socket retained when instance reuse is enabled. */
 export class MpvReusableProcess {
     private process: ChildProcess | null = null;
     private socketPath: string | null = null;
     private httpOverrides: MpvHttpOverrides | null = null;
+    private launchedProxyRoute: string | null = null;
     private readonly mediaObservers = new WeakMap<
         ChildProcess,
         AbortController
@@ -110,6 +90,7 @@ export class MpvReusableProcess {
         this.socketPath = socketPath;
         this.httpOverrides = httpOverrides;
         this.processSessionId = sessionId;
+        this.launchedProxyRoute = getPlayerProxyUrl();
         this.processSessionIds.set(process, sessionId);
     }
 
@@ -119,6 +100,7 @@ export class MpvReusableProcess {
         this.socketPath = null;
         this.httpOverrides = null;
         this.processSessionId = null;
+        this.launchedProxyRoute = null;
         return true;
     }
 
@@ -145,7 +127,36 @@ export class MpvReusableProcess {
         if (sessionId) stopPositionPolling(sessionId);
     }
 
-    async tryReuse(
+    /**
+     * Load the stream in the retained process, or resolve to `null` when a
+     * fresh one is needed. mpv keeps the proxy it launched with, so after a
+     * route change the retained process is replaced instead.
+     */
+    reuseOrRetire(
+        options: MpvReuseOptions
+    ): Promise<ExternalPlayerSession | null> {
+        return this.process && this.launchedProxyRoute !== getPlayerProxyUrl()
+            ? this.retire(this.process, options.state)
+            : this.tryReuse(options);
+    }
+
+    /** Resolves once the process has exited; only then may another start. */
+    private async retire(
+        process: ChildProcess,
+        state: MpvReuseAttemptState
+    ): Promise<null> {
+        traceExternalPlayer('replace mpv after proxy route change');
+        externalPlayerSessions.requestClose(this.storedOwnerSessionId());
+        try {
+            await externalPlayerProcessTeardownGate.terminate(process);
+        } catch (error) {
+            state.teardownUnconfirmed = true;
+            throw error;
+        }
+        return null;
+    }
+
+    private async tryReuse(
         options: MpvReuseOptions
     ): Promise<ExternalPlayerSession | null> {
         const reusedProcess = this.process;

@@ -139,6 +139,18 @@ export const SettingsStore = signalStore(
         webCatchUpLab: computed(() =>
             isLabEnabled(store.labs?.(), 'webCatchUp')
         ),
+        /** The "Sound converted on the server" lab (web version only). */
+        serverAudioLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'serverAudio')
+        ),
+        /** The "Covers from watched channels" lab. */
+        channelFramesLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'channelFrames')
+        ),
+        /** The "Backup stream for live channels" lab (desktop only). */
+        liveBackupStreamLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'liveBackupStream')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);

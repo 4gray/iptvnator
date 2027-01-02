@@ -18,6 +18,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import {
     PlaylistContextFacade,
@@ -26,7 +27,10 @@ import {
 } from '@iptvnator/playlist/shared/util';
 import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    PlaylistMeta,
+    resolvePlaylistSourceKind,
+} from '@iptvnator/shared/interfaces';
 import { SourceTileComponent } from '../source-row/source-tile.component';
 import { PlaylistSwitcherOpenService } from './playlist-switcher-open.service';
 import { PlaylistSwitcherPanelComponent } from './playlist-switcher-panel.component';
@@ -48,6 +52,14 @@ const POSITIONS: ConnectedPosition[] = [
         offsetY: -8,
     },
 ];
+/**
+ * The pane gets its size before the deferred panel renders. The overlay
+ * measures the pane when it opens, and an empty pane has no area: every
+ * position "fits", so nothing was pushed back and the panel ran past the
+ * right edge on a phone. The template also gives the pane a 1px minimum
+ * height for the same reason.
+ */
+const PANE_WIDTH = 'min(440px, calc(100vw - 16px))';
 /** The popover keeps this far from the window's bottom edge. */
 const VIEWPORT_MARGIN = 12;
 
@@ -75,6 +87,7 @@ export class PlaylistSwitcherComponent {
     private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly handheld = !!getAndroidShellControls();
     private readonly statusService = inject(SourceStatusService);
+    private readonly playbackStatus = inject(SourcePlaybackStatusService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly trigger =
@@ -90,6 +103,7 @@ export class PlaylistSwitcherComponent {
     readonly addPlaylistRequested = output<void>();
 
     readonly positions = POSITIONS;
+    readonly paneWidth = PANE_WIDTH;
     readonly isOpen = signal(false);
     readonly maxHeight = signal<string | null>(null);
     readonly activePlaylistId = this.playlistContext.resolvedPlaylistId;
@@ -114,7 +128,14 @@ export class PlaylistSwitcherComponent {
             this.translate.instant('HOME.PLAYLISTS.UNTITLED_PLAYLIST')
         );
     });
-    /** "Stalker", "M3U · 3,220 channels", or the header's source count. */
+    readonly streamResult = computed(() => {
+        if (this.libraryActive()) return undefined;
+        const active = this.activePlaylist();
+        return active && resolvePlaylistSourceKind(active) === 'xtream'
+            ? this.playbackStatus.statusOf(active._id)
+            : undefined;
+    });
+    /** Keep the account dot independent of the current stream's result. */
     readonly triggerSubtitle = computed(() => {
         this.languageTick();
         if (this.libraryActive()) {
@@ -126,6 +147,14 @@ export class PlaylistSwitcherComponent {
                 this.playlistContext.playlists().length === 0
                 ? ''
                 : this.subtitle();
+        }
+        const result = this.streamResult();
+        if (result) {
+            return this.translate.instant(
+                result === 'failed'
+                    ? 'SOURCE_HEALTH.PLAYBACK_FAILED'
+                    : 'SOURCE_HEALTH.PLAYING'
+            );
         }
         return sourceMetaParts(
             active,

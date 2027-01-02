@@ -28,6 +28,7 @@ import {
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
 import { getProviderFromPlaylist } from './helpers/workspace-shell-route-utils';
+import { isWorkspaceGlobalSearchablePlaylist } from './helpers/workspace-shell-searchable-playlists';
 import { translateRailLinks } from './helpers/workspace-shell-search-labels';
 
 @Injectable()
@@ -49,6 +50,18 @@ export class WorkspaceShellRouteStateService {
     readonly activePlaylist = this.playlistContext.activePlaylist;
     readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly hasNoPlaylists = computed(() => this.playlists().length === 0);
+
+    /**
+     * The desktop rail always leads to the global search. A browser has no
+     * index, so the link needs a source it can search (not M3U alone).
+     */
+    private readonly hasGlobalSearch = computed(
+        () =>
+            this.runtime.supportsXtreamSqliteDataSource ||
+            this.playlists().some((playlist) =>
+                isWorkspaceGlobalSearchablePlaylist(playlist, false)
+            )
+    );
 
     readonly currentUrl = signal(this.router.url);
     readonly currentRoute = computed(() =>
@@ -79,7 +92,7 @@ export class WorkspaceShellRouteStateService {
             path: ['/workspace/sources'],
         });
 
-        if (this.runtime.isElectron) {
+        if (this.hasGlobalSearch()) {
             links.push({
                 icon: 'search',
                 tooltip: this.translateText(
@@ -112,6 +125,7 @@ export class WorkspaceShellRouteStateService {
                 icon: lab.icon,
                 tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
                 path: [lab.route],
+                yields: true,
                 ...(lab.id === 'library' && this.currentRoute().isLibraryDetail
                     ? { active: true }
                     : {}),

@@ -1,4 +1,10 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import {
+    LIVE_OVERVIEW_VIEW_MODE_UI,
+    liveOverviewViewModes,
+    restoreLiveOverviewViewMode,
+    type LiveOverviewViewMode,
+} from '@iptvnator/portal/shared/util';
 import { RecentlyAddedLiveEpg } from '../recently-added/recently-added-live-epg';
 import type { RecentlyAddedItem } from '../recently-added/recently-added.utils';
 
@@ -13,17 +19,7 @@ function liveRootCardKey(item: Record<string, unknown>): string {
     );
 }
 
-export type LiveRootViewMode = 'grid' | 'list';
-
 const VIEW_MODE_KEY = 'xtream-live-overview-view-mode';
-
-function restoreViewMode(): LiveRootViewMode {
-    try {
-        return localStorage.getItem(VIEW_MODE_KEY) === 'list' ? 'list' : 'grid';
-    } catch {
-        return 'grid';
-    }
-}
 
 /**
  * The "All channels" overview of an Xtream source: grid or list, and what is
@@ -40,7 +36,12 @@ export class XtreamLiveRootOverview {
         return (this.guide ??= this.injector.get(RecentlyAddedLiveEpg));
     }
 
-    readonly viewMode = signal<LiveRootViewMode>(restoreViewMode());
+    readonly viewMode = signal<LiveOverviewViewMode>(
+        restoreLiveOverviewViewMode(VIEW_MODE_KEY)
+    );
+    /** List first on a phone, where it is the view the overview opens in. */
+    readonly viewModes = liveOverviewViewModes();
+    readonly viewModeUi = LIVE_OVERVIEW_VIEW_MODE_UI;
     readonly showEpg = computed(() => this.liveEpg.enabled());
 
     setViewMode(mode: string): void {

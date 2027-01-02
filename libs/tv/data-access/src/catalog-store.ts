@@ -1,4 +1,4 @@
-import type { Source } from '@iptvnator/tv/util';
+import { tvStorageKey, type Source } from '@iptvnator/tv/util';
 import {
     pruneCatalogs,
     ResidentLists,
@@ -240,7 +240,7 @@ function storageEnabled() {
     if (typeof indexedDB === 'undefined' || typeof window === 'undefined')
         return false;
     try {
-        return window.localStorage.getItem(DISABLE_KEY) !== '1';
+        return window.localStorage.getItem(tvStorageKey(DISABLE_KEY)) !== '1';
     } catch {
         return true;
     }

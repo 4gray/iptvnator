@@ -42,6 +42,7 @@ import { ParentalLockEnforcementService } from './services/parental-lock-enforce
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
 import { AppUpdateNotificationPanelComponent } from './app-update-notification-panel.component';
+import { WhatsNewPanelComponent } from './whats-new/whats-new-panel.component';
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
@@ -75,6 +76,7 @@ const logger = createLogger('App');
         RouterOutlet,
         WindowControlsComponent,
         SourceSyncStatusComponent,
+        WhatsNewPanelComponent,
     ],
 })
 export class AppComponent implements OnInit {

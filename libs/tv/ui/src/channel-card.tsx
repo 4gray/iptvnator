@@ -1,3 +1,4 @@
+import { asName } from './language';
 import { tvDisplayTitle } from './display-title';
 import { ArtworkImage } from './artwork-image';
 import { Media } from '@iptvnator/tv/util';
@@ -51,7 +52,7 @@ export function ChannelCard({
             />
             <span class="channel-card-copy">
                 <strong>{tvDisplayTitle(item.title)}</strong>
-                <small>{sourceName ?? 'Live TV'}</small>
+                <small>{asName(sourceName) ?? 'Live TV'}</small>
             </span>
         </button>
     );

@@ -138,6 +138,13 @@ app-workspace-shell-context-sidebar {
     }
 }
 
+// A playing title needs no categories, and an embedded MPV native view
+// would cover the handle anyway.
+.workspace-content-frame:has(app-web-player-view, app-embedded-mpv-player)
+    app-workspace-catalog-rail-restore {
+    display: none;
+}
+
 .workspace-content {
     position: relative;
     z-index: 0;
@@ -217,6 +224,20 @@ app-workspace-shell-context-sidebar {
     }
 }
 
+// Touch tablets: the rail's icons carry their names (`touchRailLabels`), so
+// its column is wider. A phone on its side keeps the icon rail.
+@media #{bp.width-above(phone)} and #{bp.height-above(compact)} and (pointer: coarse) {
+    .workspace-shell {
+        grid-template-columns: 72px 1fr;
+    }
+
+    app-workspace-shell-header {
+        --workspace-header-lights-inset: calc(
+            var(--traffic-lights-clear-x, 0px) - 72px
+        );
+    }
+}
+
 @include bp.width-below(phone) {
     .workspace-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -272,4 +293,54 @@ app-workspace-shell-context-sidebar {
 
 .workspace-content-frame.handheld-settings-content-hidden {
     display: none;
+}
+
+// Touch phones: the links leave the top rail for a bottom tab bar within
+// thumb reach, so one header row is the only chrome above the content.
+// Narrow desktop windows (a mouse) keep the top rail and its window
+// controls. Above this the tab bar is not shown at all.
+app-workspace-shell-tab-bar {
+    display: none;
+}
+
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    .workspace-shell {
+        grid-template-rows: 48px minmax(0, 1fr) auto auto;
+    }
+
+    app-workspace-shell-rail {
+        display: none;
+    }
+
+    app-workspace-shell-header {
+        grid-row: 1;
+    }
+
+    .workspace-body {
+        grid-row: 2;
+    }
+
+    .workspace-now-playing {
+        grid-row: 3;
+    }
+
+    app-workspace-shell-tab-bar {
+        display: block;
+        grid-column: 1;
+        grid-row: 4;
+    }
+}
+
+// The installed app draws under the status bar: the header, now the top
+// row, keeps the spacing the rail used to hold.
+@media #{bp.width-below(phone)} and (pointer: coarse) and (display-mode: standalone) {
+    .workspace-shell {
+        grid-template-rows:
+            calc(48px + env(safe-area-inset-top, 0px))
+            minmax(0, 1fr) auto auto;
+    }
+
+    app-workspace-shell-header {
+        padding-top: env(safe-area-inset-top);
+    }
 }

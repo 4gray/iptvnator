@@ -7,6 +7,7 @@ import {
     serverHistoryMode,
     projectServerHistory,
     readServerHistory,
+    receivePersonalState,
     sameActivitySource,
     sameHistoryOwner,
     sameHistoryView,
@@ -28,42 +29,34 @@ async function receive(
     current: () => UserData,
     owns: () => boolean,
     signal: AbortSignal,
-    publish: (sources: HistorySnapshot['sources']) => void
+    publish: (sources: HistorySnapshot['sources']) => void,
+    writer?: () => Promise<HistorySnapshot['sources']>
 ) {
     const server = client(started);
-    const sources: HistorySnapshot['sources'] = [];
-    let failed = false,
-        count = 0;
-    for (const source of started.sources.filter(
-        (s) => s.libraryId && s.provider === 'xtream'
-    )) {
-        if (!owns()) return;
-        try {
-            const state = await readServerHistory(
+    return receivePersonalState(
+        started,
+        current,
+        owns,
+        async (source) => ({
+            source,
+            state: await readServerHistory(
                 server,
                 source,
                 started.library!.instanceId,
                 favoritePersonalScope(started),
                 signal
-            );
-            if (owns() && sameActivitySource(current(), source)) {
-                count += state.items.length;
-                if (count > 10000) failed = true;
-                else {
-                    sources.push({ source, state });
-                    publish([...sources]);
-                }
-            }
-        } catch {
-            failed = true;
-        }
-    }
-    return { sources, failed };
+            ),
+        }),
+        (row) => row.state.items.length,
+        writer,
+        publish
+    );
 }
 
 export function useServerHistory(
     user: ReturnType<typeof useUserData>,
-    playing: boolean
+    playing: boolean,
+    automaticReady = true
 ) {
     const outgoing = useHistoryWriter(user);
     const [snapshot, setSnapshot] = useState<HistorySnapshot>();
@@ -97,34 +90,31 @@ export function useServerHistory(
         setError('');
         setStatus('Reading server history');
         try {
-            const result = outgoing.writer
-                ? await outgoing.writer.refresh().then((sources) => ({
-                      sources,
-                      failed:
-                          sources.length !==
-                          started.sources.filter(
-                              (s) => s.libraryId && s.provider === 'xtream'
-                          ).length,
-                  }))
-                : await receive(
-                      started,
-                      current,
-                      owns,
-                      job.signal,
-                      (sources) => {
-                          if (cold && owns()) setSnapshot({ started, sources });
-                      }
-                  );
+            const writer = outgoing.writer;
+            const result = await receive(
+                started,
+                current,
+                owns,
+                job.signal,
+                (sources) => {
+                    if (cold && owns()) setSnapshot({ started, sources });
+                },
+                writer && (() => writer.refresh())
+            );
             if (!result || !owns()) return;
-            setSnapshot({ started, sources: result.sources });
+            setSnapshot({ started, sources: result.rows });
             setStatus(
-                result.failed
+                result.readFailed
                     ? 'Server history unavailable'
-                    : result.sources.length
+                    : result.rows.length
                       ? 'Server history received'
                       : 'No linked Xtream sources'
             );
-            if (result.failed)
+            if (result.writeFailed)
+                setError(
+                    'Server history synchronization could not be saved on this TV. Local history is preserved.'
+                );
+            else if (result.readFailed)
                 setError(
                     'Some server history could not be read. History on this TV is preserved.'
                 );
@@ -165,7 +155,14 @@ export function useServerHistory(
         }
     };
     const enabled = historyReadEnabled(user.data);
-    useHistoryRefresh(user, enabled, playing, lane.current, setBusy, refresh);
+    useHistoryRefresh(
+        user,
+        enabled && automaticReady,
+        playing,
+        lane.current,
+        setBusy,
+        refresh
+    );
     return {
         enabled,
         busy,
@@ -284,6 +281,8 @@ function useHistoryConsent(
         const owns = () =>
             user.ownsView() &&
             consentLane.current.owns(job) &&
+            current().library?.profileSync?.generation ===
+                started.library?.profileSync?.generation &&
             sameHistoryOwner(current(), started);
         setSetting(true);
         setError('');

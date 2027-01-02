@@ -22,24 +22,27 @@ const testsByConnection = new WeakMap<
     ReadonlyMap<string, ChannelHiddenTest>
 >();
 
-/** The Xtream sources that hide anything, by playlist id. */
+/**
+ * The Xtream sources that hide anything, by playlist id. One without saved
+ * decisions still hides the provider's separator entries.
+ */
 export function readXtreamHiddenTests(
     sqlite: BetterSqlite3.Database
 ): ReadonlyMap<string, ChannelHiddenTest> {
     const rows = sqlite
         .prepare(
-            `SELECT id, json_extract(payload, '$.channelVisibility') AS state
+            `SELECT id, CASE WHEN json_valid(payload)
+                THEN json_extract(payload, '$.channelVisibility') END AS state
              FROM playlists
-             WHERE type = 'xtream' AND json_valid(payload)
-               AND json_type(payload, '$.channelVisibility') = 'object'`
+             WHERE type = 'xtream'`
         )
-        .all() as { id: string; state: string }[];
+        .all() as { id: string; state: string | null }[];
     const tests = new Map<string, ChannelHiddenTest>();
     for (const { id, state } of rows) {
-        const parsed: unknown = JSON.parse(state);
-        const test = isChannelVisibilityState(parsed)
-            ? channelHiddenTest(parsed)
-            : null;
+        const parsed: unknown = state === null ? null : JSON.parse(state);
+        const test = channelHiddenTest(
+            isChannelVisibilityState(parsed) ? parsed : null
+        );
         if (test) tests.set(id, test);
     }
     return tests;

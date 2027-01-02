@@ -279,7 +279,9 @@ player** to compare the two engines on the same stream.
 The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
-decode AC-3 when the device cannot handle it. For live Stalker and Ministra
+decode AC-3, E-AC-3 and DTS when the device cannot handle them. When the web
+player shows a picture but decodes no sound, its notice offers **Open in
+built-in player** if Media3 is enabled and can take the stream. For live Stalker and Ministra
 channels with temporary links, IPTVnator asks the portal for a fresh link
 when opening Media3 or returning to the web player. This works from Live TV,
 Favorites and Recently Viewed. A live HLS stream needs a usable manifest
@@ -431,7 +433,7 @@ an air mouse. The D-pad still moves the focus ring.
 
 | Remote | Action |
 | --- | --- |
-| D-pad | move between elements (landing on a text field does not open the keyboard). On the picture ◀ ▶ seek and ▲ ▼ leave the picture or reach the controls. In a text field the arrows move the caret until it cannot move further. In the source search ▲ ▼ highlight a source and ▶ at the end of the text opens its actions |
+| D-pad | move between elements (landing on a text field does not open the keyboard). On the picture ◀ ▶ seek and ▲ ▼ leave the picture or reach the controls. In the left sidebar ▲ ▼ stay in the sidebar and ▶ enters the page. In a text field the arrows move the caret until it cannot move further. In the source search ▲ ▼ highlight a source and ▶ at the end of the text opens its actions |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
 | Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
 | Menu | context menu of the focused item; on the picture: **Open in another player**, including when Media3 is disabled; older libraries fall back to external playback; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |

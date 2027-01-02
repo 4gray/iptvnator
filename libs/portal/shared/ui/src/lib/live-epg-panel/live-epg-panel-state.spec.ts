@@ -37,6 +37,31 @@ describe('createLiveEpgPanelState', () => {
         expect(panel.viewMode()).toBe('list');
     });
 
+    describe('on a phone', () => {
+        const originalMatchMedia = window.matchMedia;
+
+        beforeEach(() => {
+            window.matchMedia = ((query: string) => ({
+                matches: query.includes('max-width: 640px'),
+                media: query,
+            })) as typeof window.matchMedia;
+        });
+
+        afterEach(() => {
+            window.matchMedia = originalMatchMedia;
+        });
+
+        it('starts as the one-line strip until the viewer chooses', () => {
+            expect(create().isCollapsed()).toBe(true);
+        });
+
+        it('keeps the expanded state the viewer saved', () => {
+            localStorage.setItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY, 'expanded');
+
+            expect(create().isCollapsed()).toBe(false);
+        });
+    });
+
     it('restores the collapsed state another panel saved', () => {
         localStorage.setItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY, 'collapsed');
 

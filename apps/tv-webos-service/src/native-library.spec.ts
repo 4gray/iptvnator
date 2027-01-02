@@ -250,6 +250,9 @@ test('native metadata allows only the advertised bounded source-fenced operation
         { path: req.path + '&password=secret' },
         { path: '/v1/playlists/source/provider-meta?action=get_account_info' },
         {
+            path: '/v1/playlists/source/provider-meta?%5Bobject+Object%5D=&mediaId=123',
+        },
+        {
             path: '/v1/playlists/source/provider-meta?action=get_short_epg&mediaId=42&limit=999',
         },
     ])

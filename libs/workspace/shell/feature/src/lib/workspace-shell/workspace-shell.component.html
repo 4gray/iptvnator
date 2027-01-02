@@ -31,6 +31,7 @@
     <app-workspace-shell-header
         #workspaceHeader
         [attr.inert]="drawerOpen ? '' : null"
+        [addSourceInTabBar]="showTabBar()"
         [backTarget]="facade.backTarget()"
         [playlistTitle]="facade.playlistTitle()"
         [playlistSubtitle]="facade.playlistSubtitle()"
@@ -150,6 +151,9 @@
             <!-- Self-hosted server storage offline: a row of its own above
                  the scroller, so full-height pages keep their height. -->
             <app-workspace-shell-server-banner />
+            <!-- A title's page under a folded categories rail. Not over a
+                 player (see the stylesheet). -->
+            <app-workspace-catalog-rail-restore />
             <!-- An import or refresh blocks only the pane that waits for it:
                  the rail and header stay usable. Its code (progress panel,
                  progress bar) loads when the first import starts. -->
@@ -179,6 +183,20 @@
         @defer (on immediate) {
             <app-mini-player [attr.inert]="drawerOpen ? '' : null" />
         }
+    }
+
+    <!-- Touch phones: the rail's links move to a bottom bar within thumb
+         reach (the rail itself is hidden there, see the stylesheet). -->
+    @if (showTabBar()) {
+        <app-workspace-shell-tab-bar
+            [attr.inert]="drawerOpen ? '' : null"
+            [workspaceLinks]="facade.workspaceLinks()"
+            [primaryContextLinks]="facade.primaryContextLinks()"
+            [secondaryContextLinks]="facade.secondaryContextLinks()"
+            [selectedSection]="facade.currentSection()"
+            [isSettingsRoute]="facade.isSettingsRoute()"
+            (addSourceRequested)="facade.openAddPlaylistDialog()"
+        />
     }
 
     <!-- The dock only exists while an external player (MPV, VLC) session

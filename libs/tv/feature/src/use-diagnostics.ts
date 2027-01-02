@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 import { useEffect, useState } from 'preact/hooks';
 import {
     providerGatewayMode,
@@ -15,7 +16,11 @@ const DIAGNOSTICS_FORMATTER_KILL_SWITCH =
 
 function cacheLogFormatters() {
     try {
-        return localStorage.getItem(DIAGNOSTICS_FORMATTER_KILL_SWITCH) !== '1';
+        return (
+            localStorage.getItem(
+                tvStorageKey(DIAGNOSTICS_FORMATTER_KILL_SWITCH)
+            ) !== '1'
+        );
     } catch {
         return true;
     }

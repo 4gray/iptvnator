@@ -1,4 +1,4 @@
-import type { Program } from './index';
+import type { Program } from './models';
 
 export interface GuideProgram extends Program {
     id: string;

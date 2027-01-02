@@ -1,0 +1,36 @@
+@use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-3);
+}
+
+.embedded-mpv-player__sources {
+    @include controls.accent-button(md);
+    // Keep the label legible on the black video surface in light themes too.
+    @include mat.button-overrides(
+        (
+            filled-container-color: var(--app-selection-text-color),
+        )
+    );
+}
+
+// The kit's secondary button, in the scrim's fixed white pair: the overlay
+// is black in both themes.
+.embedded-mpv-player__retry {
+    $fill: rgba(255, 255, 255, 0.14);
+    @include controls.secondary-button(md);
+    @include mat.button-overrides(
+        (
+            filled-container-color: $fill,
+            filled-disabled-container-color: $fill,
+            filled-label-text-color: #fff,
+            filled-disabled-label-text-color: #fff,
+            filled-state-layer-color: #fff,
+        )
+    );
+}

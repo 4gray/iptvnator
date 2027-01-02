@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import {
     InlinePlaybackPlayer,
     classifyNativePlaybackIssue,
@@ -55,6 +56,7 @@ describe('WebPlayerViewComponent cross-origin retry and start over', () => {
         fixture.componentRef.setInput('playback', {
             streamUrl,
             title: 'Synthetic movie',
+            catalogIdentity: { type: 'vod', id: 1, playlistId: 'movie-source' },
             startTime: 60,
             isLive: false,
         });
@@ -109,6 +111,7 @@ describe('WebPlayerViewComponent cross-origin retry and start over', () => {
     });
 
     it('starts over from zero, also from the error screen', async () => {
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
         expect(vjs().startTime()).toBe(60);
         const first = vjs();
         fixture.componentInstance.startOver();
@@ -123,12 +126,15 @@ describe('WebPlayerViewComponent cross-origin retry and start over', () => {
         });
         vjs().playbackIssue.emit(failure);
         await settle();
+        expect(statuses.statusOf('movie-source')).toBeUndefined();
         vjs().playbackIssue.emit(failure);
         await settle();
         expect(banner()).not.toBeNull();
+        expect(statuses.statusOf('movie-source')).toBe('failed');
 
         fixture.componentInstance.startOver();
         await settle();
+        expect(statuses.statusOf('movie-source')).toBeUndefined();
         expect(banner()).toBeNull();
         expect(vjs().startTime()).toBe(0);
     });

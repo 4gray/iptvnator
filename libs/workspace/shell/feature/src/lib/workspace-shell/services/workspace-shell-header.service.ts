@@ -8,6 +8,8 @@ import {
     PlaylistRefreshActionService,
 } from '@iptvnator/playlist/shared/ui';
 import {
+    CatalogCategoriesFoldService,
+    LIVE_CATEGORY_SECTIONS,
     LiveLayoutSidebarStateService,
     resolveRouteLiveSidebarSurface,
     WorkspaceHeaderAction,
@@ -39,6 +41,9 @@ export class WorkspaceShellHeaderService {
         PlaylistRefreshActionService
     );
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+    private readonly catalogCategoriesFold = inject(
+        CatalogCategoriesFoldService
+    );
 
     private readonly languageTick = injectTranslationTick();
 
@@ -137,6 +142,25 @@ export class WorkspaceShellHeaderService {
                 ),
             };
         });
+    /**
+     * A movie or series page whose categories rail is folded (by a small
+     * window or by choice) and that shows no title dropdown to open it
+     * from: a title's details. The shell then renders the restore handle.
+     */
+    readonly showCatalogRailRestore = computed(() => {
+        const section = this.routeState.currentSection();
+        return (
+            this.routeState.contextPanel() === 'category' &&
+            section !== null &&
+            !LIVE_CATEGORY_SECTIONS.has(section) &&
+            !this.isCategoryColumnHidden() &&
+            this.catalogCategoriesFold.folded() &&
+            !this.catalogCategoriesFold.hasDropdownHost()
+        );
+    });
+    showCatalogRail(): void {
+        this.catalogCategoriesFold.show();
+    }
     readonly canOpenPlaylistInfo = computed(() =>
         Boolean(this.routeState.activePlaylist())
     );

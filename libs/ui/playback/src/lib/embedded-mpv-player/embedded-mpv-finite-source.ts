@@ -44,6 +44,7 @@ export function embeddedMpvTimeUpdate(
         currentTime: session.positionSeconds,
         duration: session.durationSeconds ?? 0,
         playing: session.status === 'playing',
+        ...(session.status === 'error' ? { playbackFailed: true } : {}),
         ...(isFiniteEmbeddedMpvSource(session) ? { finiteSource: true } : {}),
     };
 }

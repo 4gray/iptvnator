@@ -32,14 +32,10 @@ function createContentDb(streamCount: number, timeline: string[]) {
             from: jest.fn(() => ({ where: categoriesWhere })),
         });
     const run = jest.fn();
-    const values = jest.fn((_chunk: unknown[]) => ({
-        onConflictDoNothing: jest.fn(() => ({ run })),
-    }));
-    const insert = jest.fn(() => ({ values }));
     const transactionResults: unknown[] = [];
     const transaction = jest.fn((callback: (tx: unknown) => unknown) => {
         timeline.push('transaction');
-        const result = callback({ insert });
+        const result = callback({ run });
         transactionResults.push(result);
         return result;
     });
@@ -54,7 +50,7 @@ function createContentDb(streamCount: number, timeline: string[]) {
         streams,
         transaction,
         transactionResults,
-        values,
+        run,
     };
 }
 
@@ -139,13 +135,10 @@ describe('content import performance phases', () => {
             )
         ).resolves.toEqual({ success: true, count: 205 });
 
-        // 205 rows fit one row-budgeted commit made of three 100-row
-        // statements.
+        // 205 rows fit one row-budgeted commit and one row set.
         expect(harness.transaction).toHaveBeenCalledTimes(1);
         expect(harness.transactionResults).toEqual([undefined]);
-        expect(
-            harness.values.mock.calls.map(([chunk]) => chunk.length)
-        ).toEqual([100, 100, 5]);
+        expect(harness.run).toHaveBeenCalledTimes(1);
         expect(onProgress.mock.calls.map(([value]) => value.current)).toEqual([
             205,
         ]);
@@ -194,9 +187,9 @@ describe('content import performance phases', () => {
         ]);
     });
 
-    it('commits 5,000 rows per transaction as fifty 100-row statements', async () => {
+    it('commits 10,000 rows per transaction as two row sets', async () => {
         const timeline: string[] = [];
-        const harness = createContentDb(5100, timeline);
+        const harness = createContentDb(10_100, timeline);
         const checkpoint = jest.fn();
         const onProgress = jest.fn();
 
@@ -205,22 +198,22 @@ describe('content import performance phases', () => {
                 checkpoint,
                 onProgress,
             })
-        ).resolves.toEqual({ success: true, count: 5100 });
+        ).resolves.toEqual({ success: true, count: 10_100 });
 
         expect(harness.transaction).toHaveBeenCalledTimes(2);
-        expect(harness.values).toHaveBeenCalledTimes(51);
+        expect(harness.run).toHaveBeenCalledTimes(3);
         expect(checkpoint).toHaveBeenCalledTimes(4);
         expect(onProgress.mock.calls.map(([value]) => value)).toEqual([
             {
                 phase: 'saving-content',
-                current: 5000,
-                total: 5100,
-                increment: 5000,
+                current: 10_000,
+                total: 10_100,
+                increment: 10_000,
             },
             {
                 phase: 'saving-content',
-                current: 5100,
-                total: 5100,
+                current: 10_100,
+                total: 10_100,
                 increment: 100,
             },
         ]);

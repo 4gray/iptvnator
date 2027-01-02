@@ -433,7 +433,7 @@ host connectivity guard before reloading the same page. Successful empty
 responses keep the ordinary no-matches state; failed appends retain loaded rows
 and their existing tail retry. New query/source identities clear obsolete errors.
 
-Electron's global search automatically searches configured Stalker portals
+Global search automatically searches configured Stalker portals
 when the applied query has at least two characters and Movies or Series is
 selected. It reuses the portal search request for page one and runs up to two
 catalog requests at a time. Local results can appear while Stalker is still
@@ -1774,20 +1774,28 @@ radio use the portal for browsing.
   A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
   read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
   a page an earlier pass had stored, and after two pages in a row of known
-  titles the pass ends when the copy plus the new titles is exactly as large
-  as the portal's `total_items`. It is then saved with `keepUnseen`, which
-  moves the unseen titles into the pass instead of deleting them and leaves
-  `completed_at` at the last FULL pass (the state's `checkedAt`, its
-  `updated_at`, is what the sync panel shows for a finished copy). Any other
-  count (a removed title, a portal that does not order by date or reports no
-  total), a refresh continued after an interruption and a refresh more than
-  seven days after the last full pass run to the end as a full pass; the
-  weekly one also picks up titles the portal renamed or moved without
-  changing their date. Kill switch: `localStorage`
+  titles the pass ends when the portal's `total_items` is within 1% (or 10
+  titles) of the copy plus the new titles. The count cannot be held to the
+  title: portals replace titles daily, so it often goes down while new ones
+  arrive, and some count a title a day or two before their list delivers it.
+  A lower count means removed titles, which stay in the copy until the next
+  full pass. A higher count is accepted only while every page of the pass
+  arrived newest first by `added` with dates that fall along the way; a portal that does not order by date may
+  hold a new title anywhere and is read to its end, also when the count has
+  grown over the stored `total` of the last pass by more than the new titles
+  met (removed titles still in the copy would otherwise hide that). The pass is then saved
+  with `keepUnseen`, which moves the unseen titles into the pass instead of
+  deleting them and leaves `completed_at` at the last FULL pass (the state's
+  `checkedAt`, its `updated_at`, is what the sync panel shows for a finished
+  copy). A count further off, no total at all, a refresh continued after an
+  interruption and a refresh more than seven days after the last full pass
+  run to the end as a full pass; the weekly one also drops the removed
+  titles and picks up titles the portal renamed or moved without changing
+  their date. Kill switch: `localStorage`
   `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
   and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
-  removed exactly as many titles as it added outside the first pages keeps
-  the removed ones until a later full pass.
+  removed at least as many titles as it added outside the first pages misses
+  those new titles until a later full pass.
 - **Checks.** Every pass over a copy that was read in full once is a check
   (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
   sync service tells it how many titles of each stored page the copy did not
@@ -1996,9 +2004,11 @@ embedded episode-list shape and falsy, empty, or missing scalars remain movies.
   is inferred from TMDB. Numeric grouping, episode IDs, commands and activity
   identities retain their historical values for progress/download matching;
   the number is an internal coordinate, not a claimed season.
-- Range matching stays local to the lazy Stalker adapter. The shared numeric
-  season-marker helpers are used by title normalization at startup; placing the
-  range parser there also pulls it into the initial bundle.
+- Range matching lives behind its own subpath,
+  `@iptvnator/shared/interfaces/season-range`, used by the lazy Stalker adapter
+  and the lazy TMDB merge. The shared numeric season-marker helpers are used by
+  title normalization at startup; placing the range parser there or exporting
+  it from the interfaces barrel also pulls it into the initial bundle.
 
 3. VOD with a lazy series marker (`is_series=1` or scalar `series`):
 
@@ -2249,6 +2259,9 @@ collection detail and search):
 - The pending start is owner-scoped (`createPendingPlaybackStart`). Each host
   retires it when the selection leaves the owner; that clears the pending
   flag, not the repeat guard of a launch still in flight.
+
+Copies of the movie in other sources join the same starts; see
+[the Stalker movie page](./vod-multi-source.md#the-stalker-movie-page).
 
 Regression coverage: `stalker-series-launch-queue.spec.ts`,
 `stalker-series-view.component.spec.ts`,

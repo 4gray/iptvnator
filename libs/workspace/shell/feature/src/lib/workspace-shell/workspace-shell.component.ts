@@ -28,10 +28,15 @@ import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
 } from '../playlist-drop-overlay';
+import { WorkspaceCatalogRailRestoreComponent } from './components/workspace-catalog-rail-restore/workspace-catalog-rail-restore.component';
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
 import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
 import { WorkspaceShellRailComponent } from './components/workspace-shell-rail/workspace-shell-rail.component';
+import {
+    touchPhoneViewport,
+    WorkspaceShellTabBarComponent,
+} from './components/workspace-shell-tab-bar/workspace-shell-tab-bar.component';
 import { WorkspaceShellServerBannerComponent } from './components/workspace-shell-server-banner/workspace-shell-server-banner.component';
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
@@ -67,10 +72,12 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         PlaylistDropZoneDirective,
         RouterOutlet,
         TrafficLightsClearanceDirective,
+        WorkspaceCatalogRailRestoreComponent,
         WorkspaceShellContextSidebarComponent,
         WorkspaceShellHeaderComponent,
         WorkspaceShellImportOverlayComponent,
         WorkspaceShellRailComponent,
+        WorkspaceShellTabBarComponent,
         WorkspaceShellServerBannerComponent,
     ],
     templateUrl: './workspace-shell.component.html',
@@ -103,6 +110,8 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
     ],
 })
 export class WorkspaceShellComponent {
+    /** Touch phones navigate from the bottom tab bar instead of the rail. */
+    protected readonly showTabBar = touchPhoneViewport();
     readonly facade = inject(WorkspaceShellFacade);
     readonly miniPlayer = inject(MiniPlayerService);
     readonly keyboardShortcuts = inject(WorkspaceKeyboardShortcutsService);

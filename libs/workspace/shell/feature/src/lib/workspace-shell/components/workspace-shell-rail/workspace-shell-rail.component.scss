@@ -1,4 +1,5 @@
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
+@use '../workspace-shell-rail-links/rail-link-label' as rail-label;
 
 // Widths of the phone bar's edge fades, registered so the scroll timeline
 // can interpolate them. Both stay 0 while the bar does not scroll.
@@ -173,40 +174,93 @@
     opacity: 0.5;
 }
 
+// A footer control, and the "More" trigger above the footer.
+@mixin rail-shortcut {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    gap: 0;
+    border-radius: 14px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-body-color);
+    // The profile switcher is a button: clear the browser's own look.
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    app-region: no-drag;
+    // Links and buttons (the profile switcher) alike: MatTooltip pins
+    // `touch-action: none` inline; see the rail links.
+    touch-action: manipulation !important;
+
+    mat-icon {
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+    }
+
+    &:hover:not(.is-active) {
+        background: var(--app-hover-overlay);
+        color: var(--app-on-surface);
+    }
+}
+
+// Where the "More" menu cannot take enough (no Labs, a very short window)
+// the links scroll under the footer: settings stay in reach.
 .rail-footer {
+    // Covers the rail's own bottom padding (10px), so nothing shows under it.
+    --rail-footer-pull: calc(var(--app-space-0-5) - var(--app-space-3));
+    position: sticky;
+    bottom: var(--rail-footer-pull);
+    z-index: 1;
     margin-top: auto;
+    margin-bottom: var(--rail-footer-pull);
+    padding-bottom: var(--app-space-2-5);
+    background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
 
     .rail-shortcut {
-        width: 44px;
-        height: 44px;
-        padding: 0;
-        gap: 0;
-        border-radius: 14px;
-        position: relative;
-        display: inline-flex;
+        @include rail-shortcut;
+    }
+}
+
+.rail-overflow {
+    @include rail-shortcut;
+    flex: 0 0 auto;
+
+    &.is-active,
+    &[aria-expanded='true'] {
+        color: var(--rail-link-active-color);
+        background: var(--rail-link-active-bg);
+    }
+}
+
+// Touch tablets: every icon carries its name, so the rail is wider and its
+// links taller. The shell widens the column under the same query.
+.app-rail--labelled {
+    padding-inline: var(--app-space-1);
+
+    .rail-context-region {
+        max-width: none;
+        padding-inline: 0;
+    }
+
+    .rail-footer {
+        display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: center;
-        color: var(--app-body-color);
-        // The profile switcher is a button: clear the browser's own look.
-        border: 0;
-        background: transparent;
-        font-family: inherit;
-        cursor: pointer;
-        app-region: no-drag;
-        // Links and buttons (the profile switcher) alike: MatTooltip pins
-        // `touch-action: none` inline; see the rail links.
-        touch-action: manipulation !important;
+        gap: var(--app-space-0-5);
+        width: 100%;
+    }
 
-        mat-icon {
-            font-size: 20px;
-            width: 20px;
-            height: 20px;
-        }
+    .rail-footer .rail-shortcut--labelled {
+        @include rail-label.labelled-link;
+    }
 
-        &:hover:not(.is-active) {
-            background: var(--app-hover-overlay);
-            color: var(--app-on-surface);
-        }
+    .rail-link-label {
+        @include rail-label.label;
     }
 }
 
@@ -286,8 +340,9 @@
 
     // Settings is the bar's last item and scrolls with the sections.
     .rail-footer {
-        margin-top: 0;
-        margin-left: auto;
+        position: static;
+        margin: 0 0 0 auto;
+        padding-bottom: 0;
         flex: 0 0 auto;
     }
 

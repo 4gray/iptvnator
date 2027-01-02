@@ -100,7 +100,7 @@ async function savedNamed(page: Page, profile: ServerProfile) {
     return readNamedState(page, key(profile));
 }
 
-test('Back owns a pending picker selection after the focused control is disabled', async ({
+test('Back owns a pending picker selection while the submit remains focused', async ({
     page,
 }, testInfo) => {
     await seed(page);
@@ -140,23 +140,21 @@ test('Back owns a pending picker selection after the focused control is disabled
         await expect(pin).toHaveValue('');
         await expect(dialog.locator('.profile-opening')).toBeVisible();
         await expect(
-            dialog.locator('.profile-opening').getByText('Opening profile…')
+            dialog.locator('.profile-opening').getByText('Opening profile: Robin')
         ).toBeVisible();
         await page.screenshot({
             path: testInfo.outputPath('profile-opening.png'),
         });
-        const close = dialog.getByRole('button', { name: 'Close' });
-        // Chromium drops focus when a focused button becomes disabled. The
-        // pending picker must offer an enabled, remote-accessible cancel target.
-        const closeFocused = await close.evaluate(
-            (element) => element === document.activeElement
-        );
-        // Also cover a native blur while the modal stays open.
-        await close.evaluate((element: HTMLButtonElement) => element.blur());
+        // Keep an explicit Close target available, but do not move focus away
+        // from the pending submit. A native blur must still route Back to the picker.
+        await expect(
+            dialog.getByRole('button', { name: 'Close' })
+        ).toBeEnabled();
+        await expect(unlock).toBeFocused();
+        await unlock.evaluate((element: HTMLButtonElement) => element.blur());
         await expect(page.locator('body')).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
-        expect(closeFocused).toBe(true);
         release();
         await expect(
             page.getByText('Default private title').first()
@@ -213,7 +211,8 @@ test('Back cancels a pending unprotected profile card without navigating the cur
         await expect(taylor).toBeDisabled();
         await expect(
             dialog.getByRole('button', { name: 'Close' })
-        ).toBeFocused();
+        ).toBeEnabled();
+        await expect(taylor).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
         release();

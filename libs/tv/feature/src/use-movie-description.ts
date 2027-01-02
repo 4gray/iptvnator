@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     LatestRequest,
@@ -12,7 +13,10 @@ const DESCRIPTION_SWITCH = 'iptvnator.tv.disableMovieDescriptionCache';
 
 export function movieDescriptionOptimizationEnabled() {
     try {
-        return window.localStorage.getItem(DESCRIPTION_SWITCH) !== '1';
+        return (
+            window.localStorage.getItem(tvStorageKey(DESCRIPTION_SWITCH)) !==
+            '1'
+        );
     } catch {
         return true;
     }

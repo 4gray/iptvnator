@@ -517,7 +517,7 @@ test('TV Back cancels a pending Watch again', async ({ page }) => {
         .toBeGreaterThan(0.1);
     await endedUnknown(page);
     const toggle = page.locator('[data-focus="player-toggle"]');
-    await expect(toggle).toContainText('Watch again');
+    await expect(toggle).toHaveAccessibleName('Watch again');
     await holdReplaySave(page);
     await toggle.click();
     await replaySaveHeld(page);

@@ -113,6 +113,7 @@ export class StubArtPlayerComponent {
 export class StubFullscreenChannelPanelComponent {
     readonly stage = input<HTMLElement | null>(null);
     readonly enabled = input(true);
+    readonly framePlaylistId = input<string | null | undefined>(null);
 }
 
 @Component({
@@ -134,6 +135,7 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly multiviewAddRequested = output<void>();
     readonly multiviewLayoutRequested = output<MultiviewLayout>();
     readonly retryEnabled = input(true);
+    readonly revealSourceList = input<() => void>();
     readonly initialVolumeOverride = input<number | null>(null);
     readonly support = signal<EmbeddedMpvSupport | null>(null);
     readonly stalled = signal(false);
@@ -229,4 +231,10 @@ export class StubSecondStreamComponent {
     selectControlsFromKey(): void {
         // The Electron workflow exercises selecting a canvas by number.
     }
+}
+
+@Component({ selector: 'app-channel-frame-poster', template: '' })
+export class StubChannelFramePosterComponent {
+    readonly playback = input<unknown>(null);
+    readonly host = input<HTMLElement | null>(null);
 }

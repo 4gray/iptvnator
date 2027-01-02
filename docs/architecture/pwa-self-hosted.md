@@ -411,6 +411,8 @@ The current self-hosted PWA uses these `apps/web-backend` routes:
 - `GET /parse?targetId=<id>`
 - `GET /xtream?targetId=<id>&username=<u>&password=<p>&action=<action>`
 - `GET /stalker?targetId=<id>&macAddress=<mac>&action=<action>`
+- `GET /stream/audio/status`, `POST /stream/audio/tickets` and
+  `GET /stream/audio/play/<ticket>`: see [Audio conversion](#audio-conversion)
 
 Source synchronization adds `background=1` to `/parse` so each provider hop
 uses the 30-second background idle timeout. On-demand downloads use 120 seconds.
@@ -544,6 +546,57 @@ HTTPS retains native Web Crypto. This compatibility path does not encrypt
 HTTP or enable browser features that require a secure context, such as service
 worker registration.
 
+### Audio conversion
+
+Browsers other than Safari do not decode AC-3, E-AC-3 or DTS, so such a stream
+plays without sound. `GET /stream/audio/play/<ticket>` relays a registered
+provider stream through FFmpeg: the picture is copied, the first sound track
+becomes stereo AAC at 192 kbit/s, and the reply is a continuous MPEG transport
+stream (`video/mp2t`). This is the only route that carries media through the
+server; every other playback reads the provider directly.
+
+- The provider is read by the backend's validated client and piped into
+  FFmpeg's standard input. FFmpeg never opens a URL, so the provider URL
+  policy, address pinning and redirect checks hold for every hop.
+- `POST /stream/audio/tickets` with `{ "targetId": "<id>" }` (an id from
+  `POST /provider-targets`, never a raw URL) sits behind the access guard and
+  answers `{ "ticket": "<random>" }`. A ticket expires 30 minutes after
+  its last conversion ended, never while one runs, so a player's own
+  reconnects keep working. With every conversion taken the ticket route
+  answers `429 audio_conversion_busy` as well. The play route is the one route the access guard lets through
+  without a token, because a media element cannot send an `Authorization`
+  header; the ticket is its credential. In Cloudflare Tunnel mode the device
+  check still refuses it, so conversion does not work there yet.
+- `IPTVNATOR_AUDIO_CONVERSIONS` limits conversions at once (default 2, `0`
+  turns the route off). A request beyond the limit answers `429
+  audio_conversion_busy`.
+- `IPTVNATOR_FFMPEG_PATH` names the program (default `ffmpeg` on `PATH`). The
+  Docker image installs it. Without a working program the route answers `503
+  audio_conversion_unavailable`, and `GET /stream/audio/status` answers
+  `{ "available": false, "maxConversions": <n> }`.
+- A converter that produces nothing, a provider that cannot be opened and a
+  provider that sends nothing for 30 seconds end the relay; before the first
+  byte the answer is `502 audio_conversion_failed`.
+- When the client disconnects, the provider connection is closed and FFmpeg is
+  killed, so the provider sees one connection for one viewer.
+- The reply sets `X-Accel-Buffering: no` so the bundled nginx passes the
+  stream on as it arrives. Neither the URL nor FFmpeg's output is logged.
+
+The input container is probed, so a transport stream and a progressive
+Matroska file both convert. There is no seeking: the relay plays from where
+the provider starts.
+
+The client is the "Sound converted on the server" lab (`serverAudio`, web
+version only; see [labs.md](labs.md)). `PwaAudioRelay` (the `AUDIO_RELAY`
+token, `null` in the desktop app) asks the status route, registers the stream
+as a provider target, takes a ticket and returns the play address.
+`WebPlayerAudioRelay` is the web player view's last stage before the engine:
+once the viewer chooses "Turn on sound" in the silent-audio notice, the view
+plays the relay address as MPEG-TS (mpegts.js) for this video only. It is
+offered for a live stream that is MPEG-TS, or an Xtream live playlist with an
+MPEG-TS twin (`liveAutoTsUrl`); a plain HLS or DASH address, a protected
+stream and a film are not relayed. A relay that fails before its first picture returns the view to the provider's stream with a notice; after that a failure is an ordinary playback issue.
+
 ## Shared source library
 
 The self-hosted PWA discovers the runtime `BACKEND_URL` before Angular bootstrap.
@@ -596,6 +649,22 @@ verifies and saves a library without activating it. **Connect** also selects it.
 **Remove** forgets the device record and its credential. Removing the active
 server explicitly confirms the return to local. No source deletion is sent.
 Android pairing and the legacy recovery form keep their own controls.
+
+**Find on network** (desktop app only) looks for servers when the person asks,
+never in the background. `source-server-discovery.ts` in the main process reads
+`GET /api/v1/instance` without credentials, redirects or a proxy on ports 4333
+(Docker) and 4334 (desktop-hosted) of each private IPv4 network, limited to the
+256 addresses around this computer, plus `localhost:4333`. Tunnel and container
+interfaces are skipped. A server that answers on several addresses is listed
+once by instance ID, with its reverse DNS name when the network provides one. An
+open server connects directly; a protected one fills in the address and waits
+for the token. A desktop-hosted server is listed without a connect action,
+because its guard accepts paired device credentials only and the desktop client
+has no pairing flow. When a saved server stops answering and its instance ID
+appears at another address, the row offers to edit the saved address. The saved
+token is not sent there, because the public instance ID does not prove identity.
+A browser cannot enumerate its network, so the PWA has no search. On macOS the
+first search can trigger the Local Network prompt and fail until it is allowed.
 
 A pre-existing selected or disconnected server is included without a startup
 migration. Electron keeps the selected or last disconnected record at the root
@@ -1377,6 +1446,8 @@ Default runtime values:
 - `NODE_EXTRA_CA_CERTS` unset
 - `IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data` (a `VOLUME`)
 - `IPTVNATOR_ACCESS_TOKEN` unset (optional shared token), `IPTVNATOR_MAX_DOCUMENT_MB=64`
+- `IPTVNATOR_AUDIO_CONVERSIONS=2`, `IPTVNATOR_FFMPEG_PATH` unset (the image's
+  `ffmpeg`); see [Audio conversion](#audio-conversion)
 - `IPTVNATOR_BACKEND_START_TIMEOUT=300`: seconds the entrypoint waits for
   `/health`; the backend migrates its database before it listens
 
@@ -1509,6 +1580,20 @@ provider addresses: reset operations retain resolved tracking/season hints even
 before shared activity exists. `GET /sources/:id` returns the source incarnation,
 `GET /sources/:id/items?cursor=…` returns pages of 100 rows, `POST /read` reads one
 address, and `POST /operations` applies one operation. Responses are not cached.
+
+Hosts advertising `activity-resume-preview-v1` also offer a display-only
+`GET /v1/activity/sources/:id/resume-preview?scope=...&limit=...&cursor=...`
+route. The explicit authorized profile scope and verified source `If-Match`
+are required. The server walks only that source/incarnation/scope key range,
+selects the latest activity per series (or exact movie), and omits reset,
+watched and zero-position winners. Pages contain at most 32 resume entries;
+the cursor is tied to a digest of the exact scoped snapshot including resets,
+and stale cursors return 409. The server verifies the source revision before
+initializing its activity incarnation, as on a full read. The preview does
+not persist pages or change viewing progress.
+It does not establish selected-profile authorization or replace full activity
+synchronization, pending/conflict reconciliation or local consent enforcement.
+Clients without the capability keep the existing full sync.
 A persisted source fingerprint determines its incarnation; password rotation
 retains it, while a new account/endpoint or deletion/recreation retires it.
 The source repository invalidates a changed fingerprint inside its upsert

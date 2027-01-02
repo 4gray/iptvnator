@@ -1,0 +1,97 @@
+<div class="setting-item">
+    <div class="setting-item__meta">
+        <div class="setting-item__title">
+            {{ 'SOURCE_SYNC.FIND_TITLE' | translate }}
+        </div>
+        <p role="status" aria-live="polite" data-test-id="server-find-status">
+            @if (searching()) {
+                {{ 'SOURCE_SYNC.FINDING' | translate }}
+            } @else if (!found()) {
+                {{ 'SOURCE_SYNC.FIND_HINT' | translate }}
+            } @else if (rows().length) {
+                {{
+                    'SOURCE_SYNC.FOUND_COUNT'
+                        | translate: { count: rows().length }
+                }}
+            } @else {
+                {{ 'SOURCE_SYNC.FIND_EMPTY' | translate }}
+                @if (isMac) {
+                    {{ 'SOURCE_SYNC.FIND_EMPTY_MAC' | translate }}
+                }
+            }
+        </p>
+    </div>
+    <div class="setting-item__control">
+        <button
+            type="button"
+            mat-flat-button
+            [disabled]="busy() || searching()"
+            [attr.aria-busy]="searching()"
+            (click)="search()"
+            data-test-id="server-find"
+        >
+            <mat-icon aria-hidden="true">search</mat-icon>
+            {{ 'SOURCE_SYNC.FIND' | translate }}
+        </button>
+    </div>
+</div>
+@for (row of rows(); track row.found.apiUrl) {
+    <div class="setting-item" data-test-id="server-found">
+        <div class="setting-item__meta">
+            <div class="setting-item__title">
+                <bdi>{{ row.found.host || row.found.apiUrl }}</bdi>
+                @if (row.saved && !row.moved) {
+                    <span class="settings-chip">{{
+                        'SOURCE_SYNC.FIND_ADDED' | translate
+                    }}</span>
+                }
+            </div>
+            @if (row.found.host) {
+                <p>
+                    <bdi>{{ row.found.apiUrl }}</bdi>
+                </p>
+            }
+            @if (row.moved && row.saved) {
+                <p>
+                    {{
+                        'SOURCE_SYNC.FIND_MOVED'
+                            | translate: { address: row.saved.apiUrl }
+                    }}
+                </p>
+            } @else if (!row.saved && row.found.pairedOnly) {
+                <p>{{ 'SOURCE_SYNC.FIND_PAIRED_ONLY' | translate }}</p>
+            } @else if (!row.saved && row.found.auth === 'token') {
+                <p>{{ 'SOURCE_SYNC.FIND_TOKEN' | translate }}</p>
+            }
+        </div>
+        @if (!row.found.pairedOnly) {
+            @if (row.moved && row.saved; as saved) {
+                <div class="setting-item__control">
+                    <button
+                        type="button"
+                        mat-flat-button
+                        [disabled]="busy()"
+                        (click)="
+                            moved.emit({ server: saved, found: row.found })
+                        "
+                        data-test-id="server-found-move"
+                    >
+                        {{ 'SOURCE_SYNC.FIND_USE_ADDRESS' | translate }}
+                    </button>
+                </div>
+            } @else if (!row.saved) {
+                <div class="setting-item__control">
+                    <button
+                        type="button"
+                        mat-flat-button
+                        [disabled]="busy()"
+                        (click)="picked.emit(row.found)"
+                        data-test-id="server-found-connect"
+                    >
+                        {{ 'SOURCE_SYNC.CONNECT' | translate }}
+                    </button>
+                </div>
+            }
+        }
+    </div>
+}

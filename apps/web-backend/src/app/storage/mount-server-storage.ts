@@ -112,11 +112,12 @@ function mountServerStorage(
         options.hostedMode === 'cloudflare'
             ? options.cloudflareAccess
             : undefined;
-    const catalogueFenced =
-        !!options.catalogueFetcher &&
-        !!options.accessToken &&
-        (!options.hostedMode || !!pairing) &&
-        (options.hostedMode !== 'cloudflare' || !!cloudflare);
+    const resumePrefetch = supportsPairedScopedReads(
+        options,
+        pairing,
+        cloudflare
+    );
+    const catalogueFenced = !!options.catalogueFetcher && resumePrefetch;
     mountPairingAuthorization(app, options, pairing, cloudflare);
 
     app.use(
@@ -126,6 +127,7 @@ function mountServerStorage(
             catalogue: !!options.catalogueFetcher,
             categorySelection: !!options.accessToken,
             catalogueFenced,
+            resumePrefetch,
             linkedMeta: !!options.linkedMetaFetcher && !!options.accessToken,
             accessTokenRequired: !!options.accessToken,
             cloudflareAccess: options.cloudflareAccess,
@@ -156,12 +158,28 @@ function mountServerStorage(
             createTmdbTransferRouter(options.storage.database.instanceId)
         );
         app.use('/v1', createProfilesRouter(options.storage));
-        app.use('/v1', createActivityRouter(options.storage));
+        app.use(
+            '/v1',
+            createActivityRouter(
+                options.storage,
+                optionalPairedAuthorization(
+                    resumePrefetch,
+                    options,
+                    pairing,
+                    cloudflare
+                )
+            )
+        );
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
-        const selection = options.accessToken ? new ServerCategorySelection(options.storage) : undefined;
+        const selection = options.accessToken
+            ? new ServerCategorySelection(options.storage)
+            : undefined;
         if (selection)
-            app.use('/v1', createCategorySelectionRouter(options.storage, selection));
+            app.use(
+                '/v1',
+                createCategorySelectionRouter(options.storage, selection)
+            );
         if (options.catalogueFetcher)
             app.use(
                 '/v1',
@@ -169,9 +187,12 @@ function mountServerStorage(
                     options.storage,
                     options.catalogueFetcher,
                     selection,
-                    catalogueFenced
-                        ? pairedAuthorization(options, pairing, cloudflare)
-                        : undefined
+                    optionalPairedAuthorization(
+                        catalogueFenced,
+                        options,
+                        pairing,
+                        cloudflare
+                    )
                 )
             );
         mountLinkedMetadata(app, options, pairing, cloudflare);
@@ -186,6 +207,29 @@ function mountServerStorage(
         app.use('/v1', createUserStateRouter(options.storage));
     }
     app.use('/v1', storageErrorHandler());
+}
+
+function supportsPairedScopedReads(
+    options: ServerStorageMountOptions,
+    pairing: DevicePairingStore | null,
+    cloudflare: ServerStorageMountOptions['cloudflareAccess']
+) {
+    return (
+        !!options.accessToken &&
+        (!options.hostedMode || !!pairing) &&
+        (options.hostedMode !== 'cloudflare' || !!cloudflare)
+    );
+}
+
+function optionalPairedAuthorization(
+    enabled: boolean,
+    options: ServerStorageMountOptions,
+    pairing: DevicePairingStore | null,
+    cloudflare: ServerStorageMountOptions['cloudflareAccess']
+) {
+    return enabled
+        ? pairedAuthorization(options, pairing, cloudflare)
+        : undefined;
 }
 
 function mountPairingAuthorization(

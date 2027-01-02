@@ -6,8 +6,14 @@ import {
     NotificationService,
     type NotificationOptions,
 } from '@iptvnator/services/notifications';
+import { signal } from '@angular/core';
+import {
+    ANDROID_PLAYBACK_ACTIONS,
+    type AndroidPlaybackActions,
+} from '../player-controls/android-playback-actions';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { AUDIO_DECODE_SAMPLE_MS } from './audio-decode-watch';
+import { WEB_PLAYER_AUDIO_RELAY } from './web-player-audio-relay';
 import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 
 @Component({
@@ -31,7 +37,7 @@ async function flushPromises(): Promise<void> {
 
 describe('AudioDecodeNoticeDirective', () => {
     let fixture: ComponentFixture<HostComponent>;
-    let notifications: { info: Mock };
+    let notifications: { info: Mock; error: Mock };
     let runtime: { supportsEmbeddedMpv: boolean };
     let getEmbeddedMpvSupport: Mock;
     let embeddedMpvMove: { canMove: Mock; move: Mock };
@@ -71,7 +77,7 @@ describe('AudioDecodeNoticeDirective', () => {
             canMove: vi.fn().mockReturnValue(true),
             move: vi.fn(),
         };
-        notifications = { info: vi.fn() };
+        notifications = { info: vi.fn(), error: vi.fn() };
         runtime = { supportsEmbeddedMpv: true };
         getEmbeddedMpvSupport = vi
             .fn()
@@ -193,6 +199,144 @@ describe('AudioDecodeNoticeDirective', () => {
             'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
             undefined,
             { signal: expect.any(AbortSignal) }
+        );
+    });
+
+    describe('in the web version with server audio', () => {
+        const canOffer = vi.fn();
+        const turnOn = vi.fn();
+
+        beforeEach(() => {
+            canOffer.mockReset().mockResolvedValue(true);
+            turnOn.mockReset().mockResolvedValue(true);
+            runtime.supportsEmbeddedMpv = false;
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: WEB_PLAYER_AUDIO_RELAY,
+                        useValue: { canOffer, turnOn },
+                    },
+                ],
+            });
+        });
+
+        it('offers to turn the sound on through the server', async () => {
+            mount();
+            await playSeconds(6);
+
+            expect(notifications.info).toHaveBeenCalledWith(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_SERVER_AUDIO',
+                undefined,
+                expect.objectContaining({ duration: 'sticky' })
+            );
+            const action = lastToastOptions()?.action;
+            expect(action?.labelKey).toBe(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TURN_ON_SOUND'
+            );
+
+            action?.run();
+            await flushPromises();
+
+            expect(turnOn).toHaveBeenCalledTimes(1);
+            expect(notifications.error).not.toHaveBeenCalled();
+        });
+
+        it('says so when the server could not convert the sound', async () => {
+            turnOn.mockResolvedValue(false);
+            mount();
+            await playSeconds(6);
+
+            lastToastOptions()?.action?.run();
+            await flushPromises();
+
+            expect(notifications.error).toHaveBeenCalledWith(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.SERVER_AUDIO_FAILED'
+            );
+        });
+
+        it('keeps the plain hint when the relay is not on offer', async () => {
+            canOffer.mockResolvedValue(false);
+            mount();
+            await playSeconds(6);
+
+            expect(notifications.info).toHaveBeenCalledWith(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+                undefined,
+                expect.anything()
+            );
+        });
+    });
+
+    describe('in the Android shell', () => {
+        const builtInStatus =
+            signal<ReturnType<AndroidPlaybackActions['builtInStatus']>>(
+                'ready'
+            );
+        const pending = signal(false);
+        const openBuiltIn = vi.fn();
+
+        beforeEach(() => {
+            builtInStatus.set('ready');
+            pending.set(false);
+            openBuiltIn.mockClear();
+            runtime.supportsEmbeddedMpv = false;
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: ANDROID_PLAYBACK_ACTIONS,
+                        useValue: {
+                            visible: signal(true),
+                            builtInStatus,
+                            pending,
+                            openBuiltIn,
+                        },
+                    },
+                ],
+            });
+        });
+
+        it('offers the built-in player for silent playback', async () => {
+            mount();
+            await playSeconds(6);
+
+            expect(notifications.info).toHaveBeenCalledWith(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_BUILT_IN_PLAYER',
+                undefined,
+                expect.objectContaining({ duration: 'sticky' })
+            );
+            const action = lastToastOptions()?.action;
+            expect(action?.labelKey).toBe(
+                'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER'
+            );
+
+            action?.run();
+
+            expect(openBuiltIn).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not open the built-in player twice', async () => {
+            mount();
+            await playSeconds(6);
+            pending.set(true);
+
+            lastToastOptions()?.action?.run();
+
+            expect(openBuiltIn).not.toHaveBeenCalled();
+        });
+
+        it.each(['disabled', 'unsupported'] as const)(
+            'keeps the plain notice while the built-in player is %s',
+            async (status) => {
+                builtInStatus.set(status);
+                mount();
+                await playSeconds(6);
+
+                expect(notifications.info).toHaveBeenCalledWith(
+                    'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+                    undefined,
+                    { signal: expect.any(AbortSignal) }
+                );
+            }
         );
     });
 

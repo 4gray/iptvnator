@@ -544,7 +544,7 @@
         "CARD_RAILS": "레일",
         "CARD_CACHE": "캐시",
         "EPG_SUBTITLE": "편성표 표시 및 XMLTV 소스.",
-        "PROXY_SUBTITLE": "재생목록, EPG, 포털 및 내장 플레이어의 트래픽을 프록시로 보냅니다. mpv, VLC 및 Embedded MPV는 현재 직접 연결됩니다.",
+        "PROXY_SUBTITLE": "재생목록, EPG, 포털 및 모든 플레이어 트래픽을 프록시를 통해 전송합니다. macOS에서는 VLC가 시스템 프록시를 사용합니다.",
         "PROXY_CONFIG_ERROR": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다. 아래 설정을 확인한 후 다시 저장하여 파일을 복구하세요.",
         "PROXY_BLOCKED": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다.",
         "PROXY_OPEN": "프록시 설정 열기",
@@ -568,7 +568,6 @@
         "PROXY_TEST_FAILED": "연결할 수 없습니다:",
         "PROXY_SAVE": "저장",
         "PROXY_SAVE_FAILED": "프록시 설정을 저장할 수 없습니다:",
-        "PROXY_SOCKS_AUTH_NOTE": "내장 플레이어는 아직 사용자 이름이 있는 SOCKS5를 지원하지 않습니다. 재생목록 및 EPG 요청에는 이 자격 증명이 사용됩니다.",
         "EPG_ENABLED": "편성표(EPG)",
         "EPG_ENABLED_DESCRIPTION": "모든 소스의 편성표를 불러와 표시합니다. 이 옵션을 끄면 편성표에서 지난 방송을 탐색하는 기능도 숨겨집니다.",
         "EPG_DISABLED_HINT": "모든 소스에서 EPG가 꺼져 있습니다. 설정은 유지됩니다.",
@@ -692,6 +691,8 @@
         "SHOW_CAPTIONS": "자막 표시",
         "SHOW_DASHBOARD": "대시보드 표시",
         "SHOW_DASHBOARD_DESCRIPTION": "작업 공간 레일에서 대시보드를 사용할 수 있게 유지합니다. 비활성화하면 소스가 작업 공간의 첫 번째 페이지가 됩니다.",
+        "CHANNEL_FRAME_COVERS": "시청한 채널의 커버",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "내장 플레이어에서 시청한 라이브 채널의 프레임을 하루에 한 번 저장합니다. 대시보드, 채널 세부 정보, 채널이 시작되는 동안 표시됩니다. 프레임은 이 기기에만 저장되며 이 기능을 끄면 삭제됩니다.",
         "ADD_EPG_SOURCE": "EPG 소스 추가",
         "CLEAR_EPG_DATA": "EPG 데이터 지우기",
         "CLEAR_EPG_DIALOG": {
@@ -1078,6 +1079,8 @@
             "DESC_DOWNLOADS": "다운로드 폴더의 파일.",
             "PART_IMAGE_CACHE": "브라우저 캐시",
             "DESC_IMAGE_CACHE": "포스터, 로고, 컴파일된 코드와 그래픽 셰이더. 필요할 때 다시 만들어집니다.",
+            "PART_CHANNEL_FRAMES": "채널 프레임",
+            "DESC_CHANNEL_FRAMES": "시청한 채널에서 캡처한 대시보드 커버입니다. 필요할 때 다시 캡처됩니다.",
             "PART_DB_FREE": "데이터베이스의 사용하지 않는 공간",
             "DESC_DB_FREE": "이전 업데이트와 삭제로 남은 공간입니다.",
             "ITEM_COUNT": "{{count}}개 항목",
@@ -1103,6 +1106,8 @@
             "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
             "EXPLORE": "탐색",
             "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
+            "SERVER_AUDIO": "서버에서 변환한 소리",
+            "SERVER_AUDIO_DESCRIPTION": "브라우저가 Dolby나 DTS를 디코딩하지 못해 실시간 채널이 소리 없이 재생되면 플레이어가 소리 켜기를 제안합니다. 서버는 소리만 변환하고 화면은 그대로 둡니다. 영상은 서버를 거쳐 전달됩니다.",
             "EXPERIMENTAL": "실험적",
             "OPEN_EXPLORE": "탐색 열기",
             "OPTIONS": "옵션",
@@ -1140,7 +1145,10 @@
                 "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요.",
                 "LIBRARY_RUNTIME_HINT": "라이브러리는 데스크톱 앱이 저장한 카탈로그를 읽습니다.",
                 "LIBRARY_SOURCE": "Xtream 또는 Stalker 소스",
-                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다."
+                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다.",
+                "LIVE_BACKUP_RUNTIME_HINT": "채널의 사본은 데스크톱 앱이 저장한 카탈로그에서 찾습니다.",
+                "SERVER_AUDIO": "서버의 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 이미지에는 FFmpeg가 들어 있습니다. 다른 서버에서는 FFmpeg를 설치하고 서버를 다시 시작하세요."
             },
             "SPORTS": "스포츠",
             "SPORTS_DESCRIPTION": "편성표에서 찾은 경기를 채널별로 묶어 보여 줍니다. 무엇이 생중계이고 무엇이 재방송인지, 어디서 볼 수 있는지 알 수 있습니다. 스포츠 서비스 없이 편성표만으로 작동합니다.",
@@ -1154,7 +1162,9 @@
             "HIDE_DETAILS": "세부 정보 숨기기",
             "LIBRARY": "라이브러리",
             "LIBRARY_DESCRIPTION": "모든 Xtream 소스와 카탈로그가 저장된 Stalker 소스의 영화와 시리즈를 하나의 카탈로그로 보여 줍니다. 제목마다 카드 하나, 언어, 장르, 연도, 화질 필터와 해당 제목이 있는 소스를 표시합니다. 앱 데이터베이스에 색인을 만들어 디스크 공간을 사용합니다.",
-            "OPEN_LIBRARY": "라이브러리 열기"
+            "OPEN_LIBRARY": "라이브러리 열기",
+            "LIVE_BACKUP_STREAM": "라이브 채널용 예비 스트림",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "시청 중인 라이브 채널이 다른 어떤 Xtream 소스에 있는지 보여 주고, 스트림이 멈추면 그중 하나에서 이어서 볼 수 있습니다."
         },
         "EXPLORE": {
             "TITLE": "탐색",
@@ -1394,6 +1404,13 @@
             "TITLE": "브라우저 플레이어가 이 스트림을 디코딩하지 못했습니다",
             "DESCRIPTION": "재생은 시작되었지만 디코딩 중 미디어 파이프라인에서 오류가 발생했습니다. 외부 플레이어가 이 스트림을 더 잘 처리할 수 있습니다."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "스트림의 일부를 불러올 수 없습니다. 다른 소스를 선택하거나 나중에 다시 시도하세요.",
+        "HTTP_NOT_FOUND": "서버에서 이 스트림을 찾을 수 없습니다. 다른 소스를 선택하거나 나중에 다시 시도하세요.",
+        "HTTP_DENIED": "서버에서 이 스트림에 대한 접근을 거부했습니다. 이용 권한이 있는지 제공업체에 확인하세요.",
+        "HTTP_NETWORK_AUTH": "네트워크에 로그인해야 할 수 있습니다. 연결 상태를 확인하거나 제공업체에 문의하세요.",
+        "HTTP_RATE_LIMIT": "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+        "HTTP_SERVER": "스트리밍 서버에서 오류가 발생했습니다. 나중에 다시 시도하세요.",
+        "HTTP_REJECTED": "서버가 재생 요청을 거부했습니다. 제공업체에 문의하세요.",
         "NETWORK_ERROR": {
             "TITLE": "스트림을 불러올 수 없습니다",
             "DESCRIPTION": "플레이어에서 네트워크 또는 제공업체 로딩 오류를 보고했습니다. 스트림 URL, 헤더 또는 제공업체 상태를 확인하세요."
@@ -1462,7 +1479,11 @@
         "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. 내장 MPV로 재생할 수 있습니다.",
+            "TRY_BUILT_IN_PLAYER": "오디오가 디코딩되지 않습니다. 이 동영상에 소리가 있어야 한다면 웹 플레이어가 해당 오디오 형식(Dolby, DTS 등)을 재생하지 못하는 것 같습니다. 내장 플레이어는 재생할 수 있습니다.",
             "TRY_EXTERNAL": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. MPV 또는 VLC를 사용해 보세요.",
+            "TRY_SERVER_AUDIO": "디코딩되는 오디오가 없습니다. 브라우저 플레이어가 이 채널의 오디오 형식(Dolby, DTS 등)을 재생하지 못하는 것 같습니다. 서버에서 변환할 수 있습니다.",
+            "TURN_ON_SOUND": "소리 켜기",
+            "SERVER_AUDIO_FAILED": "서버가 소리를 변환하지 못했습니다.",
             "SWITCH_TO_EMBEDDED_MPV": "내장 MPV로 전환"
         }
     },
@@ -2050,6 +2071,11 @@
             "GLOBAL_SEARCH_SOURCE_FAILED": "{{playlist}}에서 검색하지 못했습니다.",
             "GLOBAL_SEARCH_MORE_VOD": "{{playlist}}의 검색 결과 더 보기",
             "GLOBAL_SEARCH_MORE_SERIES": "{{playlist}}의 시리즈 더 보기",
+            "GLOBAL_SEARCH_LOAD_SOURCES": "나머지 소스도 검색({{count}})",
+            "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "먼저 카탈로그를 내려받습니다.",
+            "ALL_TYPES": "모든 유형",
+            "TYPES": "콘텐츠 유형",
+            "OPTIONS": "검색 옵션",
             "GLOBAL_INITIAL_DESCRIPTION": "제목이나 채널 이름을 입력해 소스를 검색하세요.",
             "STALKER_INITIAL_DESCRIPTION": "영화나 시리즈 제목을 입력해 이 포털을 검색하세요.",
             "LOADING_MORE_RESULTS": "결과 더 불러오는 중..."
@@ -2202,6 +2228,22 @@
             "WAR": "전쟁",
             "MUSIC": "음악",
             "WESTERN": "서부"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "이 채널의 소스",
+            "MAIN": "기본 소스",
+            "SIMILAR": "비슷한 이름",
+            "SAME_PROVIDER": "같은 제공업체",
+            "PLAYING_FROM": "{{name}}에서 재생 중",
+            "TITLE": "이 채널의 다른 소스",
+            "SUBTITLE": "다른 재생목록에 있는 같은 채널입니다. 편성표, 즐겨찾기, 기록은 원래 채널에 남습니다.",
+            "FIND_WORKING": "작동하는 소스 찾기",
+            "FIND_WORKING_HINT": "다른 소스를 하나씩 시도합니다. 소스 수: {{count}}",
+            "SEARCH_AGAIN": "다시 찾기",
+            "NONE_PLAYED": "다른 소스 중 재생된 것이 없습니다. 시도한 소스 수: {{count}}",
+            "AUTO": "작동하는 소스 자동으로 찾기",
+            "AUTO_HINT": "스트림이 끊기면 확실히 같은 채널인 사본을 시도합니다.",
+            "SEARCHING": "소스 {{index}}/{{total}} 시도 중"
         }
     },
     "INFORMATION": "정보",
@@ -2532,6 +2574,7 @@
             "M3U": "M3U",
             "PROVIDER": "소스",
             "TYPE_LIVE": "라이브",
+            "FRAME_CAPTURED": "프레임 · {{when}}",
             "TYPE_MOVIE": "영화",
             "TYPE_SERIES": "시리즈",
             "SEASON_EPISODE_BADGE": "시즌{{season}} {{episode}}화",
@@ -2575,6 +2618,7 @@
             "RAIL_RECENT": "최근 본 항목",
             "RAIL_FAVORITES": "즐겨찾기",
             "RAIL_DOWNLOADS": "다운로드",
+            "TAB_BAR_MORE": "더 보기",
             "EXTERNAL_PLAYBACK_CLOSE": "플레이어 닫기",
             "EXTERNAL_PLAYBACK_DISMISS": "숨기기",
             "EXTERNAL_PLAYBACK_OPENING": "플레이어 여는 중…",
@@ -2940,6 +2984,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "다시 확인",
+        "XTREAM_ACCOUNT_ACTIVE": "계정이 활성 상태입니다. 스트림 이용 가능 여부는 별도로 확인합니다.",
+        "PLAYBACK_FAILED": "재생 실패",
+        "PLAYING": "재생 시작됨",
         "M3U_SCOPE": "개별 채널이 아닌 재생목록 URL만 확인합니다",
         "REASON": {
             "available": "사용 가능",
@@ -3250,6 +3297,18 @@
         "PAIR_SCAN": "'Connectivity(연결)' 메뉴에서 QR 아이콘을 눌러 이 코드를 스캔하십시오. 휴대폰 카메라로 코드를 스캔한 뒤, 열리는 링크를 IPTVnator 앱에서 실행하여 접속을 요청할 수도 있습니다. 두 기기 모두 동일한 네트워크에 연결되어 있어야 합니다."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "네트워크의 서버",
+        "FIND_HINT": "홈 네트워크에서 실행 중인 IPTVnator 서버를 찾습니다.",
+        "FIND": "네트워크에서 찾기",
+        "FINDING": "네트워크 검색 중…",
+        "FOUND_COUNT": "찾은 서버: {{count}}",
+        "FIND_EMPTY": "서버를 찾지 못했습니다. 서버가 실행 중이고 같은 네트워크에 있는지 확인하거나 주소를 입력하세요.",
+        "FIND_EMPTY_MAC": "macOS에서 로컬 네트워크 접근을 요청하면 허용한 후 다시 검색하세요.",
+        "FIND_ADDED": "이미 추가됨",
+        "FIND_MOVED": "{{address}} 주소로 저장되어 있지만 응답하지 않습니다.",
+        "FIND_TOKEN": "액세스 토큰이 필요합니다.",
+        "FIND_PAIRED_ONLY": "다른 컴퓨터의 IPTVnator입니다. 페어링된 브라우저와 Android 기기만 허용하므로 데스크톱 앱에서는 연결할 수 없습니다.",
+        "FIND_USE_ADDRESS": "이 주소 사용",
         "ACTIVE": "사용 중",
         "USE_LOCAL": "로컬 라이브러리 사용",
         "ADD": "서버 추가",
@@ -3744,6 +3803,9 @@
         "NEW_CATEGORIES_HIDDEN": "새 카테고리는 숨겨진 상태로 유지됩니다",
         "NEW_CATEGORIES_SHOWN": "새 카테고리가 표시됩니다",
         "HIDE_NEW_CATEGORIES": "새 카테고리 숨기기",
+        "HIDE_SEPARATORS": "구분용 항목 숨기기",
+        "SEPARATORS_HIDDEN": "구분용 항목은 숨겨진 상태로 유지됩니다",
+        "SEPARATORS_SHOWN": "구분용 항목이 표시됩니다",
         "HIDE_ALL": "모든 채널 숨기기",
         "SHOW_ALL": "모든 채널 표시",
         "HIDE_FOUND": "찾은 채널 숨기기",
@@ -3832,5 +3894,27 @@
         "COPY_NOT_CHECKED": "확인할 수 없음",
         "SUBTITLES": "자막: {{language}}",
         "SWITCHER_NOTE": "모든 소스를 함께"
+    },
+    "WHATS_NEW": {
+        "TITLE": "새로운 내용",
+        "CARD_HEADING": "IPTVnator {{version}}의 새로운 기능",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "다음",
+        "DONE": "완료",
+        "ALL_CHANGES": "모든 변경 사항",
+        "ALSO": "이 버전의 다른 변경 사항",
+        "FULL_NOTES": "전체 릴리스 노트",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "클릭 한 번으로 인트로 건너뛰기",
+            "SKIP_INTRO_TEXT": "오프닝이 나오는 동안 버튼이 표시됩니다. 버튼이나 S 키를 누르면 본편이 시작됩니다.",
+            "PASTE_SOURCE_TITLE": "붙여넣기 한 번으로 소스 추가",
+            "PASTE_SOURCE_TEXT": "제공업체가 보낸 메시지 전체를 복사해 붙여넣으세요. IPTVnator가 링크, 아이디, 비밀번호를 찾습니다.",
+            "COPIES_TITLE": "영화의 모든 사본 보기",
+            "COPIES_TEXT": "영화 페이지에 그 영화가 있는 소스와 화질이 표시됩니다. 하나를 골라 시청하세요.",
+            "THEMES_TITLE": "새로운 색상 테마 16개",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin 등 밝은 테마와 어두운 테마가 있습니다. 설정에서 고르세요.",
+            "ALSO_PICTURE": "플레이어의 밝기, 대비, 색상 슬라이더",
+            "ALSO_LANGUAGE": "플레이어가 오디오와 자막 언어를 기억"
+        }
     }
 }

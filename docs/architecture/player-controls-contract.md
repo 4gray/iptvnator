@@ -134,6 +134,28 @@ player chunk before initializing the player.
 
 ## Diagnostics And Recovery Ownership Boundary
 
+The player explains confirmed HTTP failures with localized copy. Web
+diagnostics keep their more specific license and segment explanations.
+Missing keys, segments and variant playlists are reported as unavailable
+parts of the stream.
+If Video.js reports only media error 4, the active VHS loader can supply
+the HTTP status for the same playlist URL before the first manifest loads.
+The renderer ignores the loader's message and response body.
+Embedded MPV uses the same explanations for bounded opening errors from
+libmpv. Retry and reconnect continue to own their respective actions.
+When a movie has other copies, a terminal embedded MPV error also offers
+**Try another source** beside Retry. It leads to the movie's
+[Where to watch section](./vod-multi-source.md#the-chip-in-the-player).
+
+`SourcePlaybackStatusService` holds only a playlist ID and the result of
+the current inline playback attempt for the Xtream switcher. Playback
+uses the resolved item's identity, including when playing an alternative
+source. Only the owning view contributes a result, cleared on teardown.
+Automatic format recovery and reconnect attempts do not publish terminal
+failures. This UI state is independent of the portal's health history.
+While Media3 takes over on Android, a pending handoff clears the previous
+web result and a failed handoff reports a failure for the owning source.
+
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains
 no stream URL or provider credentials. In Android TV Shell, the web player's
@@ -152,11 +174,20 @@ primary unless another source is the primary recommendation), so the screen
 never ends with only the copy utilities. A ranked retry shows no reason caption.
 The one fact under the description (HTTP status, else codecs, else container or
 MIME type) carries its detail label, and only the value is monospace.
+The panel sizes itself by the player box (container queries). In a player up to
+300px tall, such as the 16:9 inline player on a phone, it has to fit without
+scrolling: the title and the description keep two lines each, the fact and
+action captions stay in Technical details, and the actions are a row of compact
+buttons. Under 150px (the thumbnail docked beside the guide) only the title
+remains. A host that lays its own header over the player sets
+`--playback-diagnostic-inset-top` to that header's height (the inline player
+does, 48px), so the message starts under the title while Close stays on top.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
 The active Media3 handoff keeps the web failure visible after Back and can
-promote the external action if both engines fail.
+promote the external action if both engines fail. The source switcher uses
+the current Media3 result even when that web recovery panel stays visible.
 Android native launch and recovery availability requests use `createRandomId()`
 so they also work on plain HTTP home-network hosts.
 The external launch policy also applies to recovery actions in hosted libraries.
@@ -1472,6 +1503,16 @@ focus) or only a transfer inside the bar, which `focusout` ignores by design,
 so the pin cannot be cleared from focus events alone. Without
 this distinction the fullscreen button kept the controls on screen until a
 click on the viewport took focus away — and that click also paused playback.
+
+On a device whose primary input cannot hover (`(hover: none)`: a TV remote, a
+phone or tablet) keyboard focus never pins the bar. A remote's focus always
+rests on some control, so the pin would never release. Focus and key presses
+reveal the controls and restart the normal hide delay instead, and a key that
+reaches a control of the hidden bar only reveals it: the press is cancelled
+before it can activate the control. The Android player menu button follows the
+same rule through `AndroidPlaybackActions.revealPulse`; an open menu still
+keeps the controls on screen. The media query is read on every event, because
+an Android TV WebView can report a hovering pointer while it starts.
 
 The episode play button also releases focus after a pointer click so Space
 can pause inline playback. Keyboard and remote activations retain focus.

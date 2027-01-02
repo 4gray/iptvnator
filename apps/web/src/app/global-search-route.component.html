@@ -1,7 +1,11 @@
 <app-search-results
     [additionalResults]="additionalResults()"
     [additionalSearchPending]="searchingPlaylists()"
-    [additionalSearchFailed]="failedPlaylists().length > 0"
+    [additionalSearchFailed]="
+        failedPlaylists().length > 0 ||
+        failedXtreamSources().length > 0 ||
+        waitingXtreamSources() > 0
+    "
 >
     <ng-container global-search-prefix>
         <div #searchStatus tabindex="-1">
@@ -31,9 +35,71 @@
                     </button>
                 </div>
             }
+            @if (waitingXtreamSources() > 0) {
+                <div class="search-actions">
+                    <button
+                        type="button"
+                        mat-flat-button
+                        class="search-actions__load"
+                        data-test-id="global-search-load-sources"
+                        (click)="loadWaitingXtreamSources()"
+                    >
+                        {{
+                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_LOAD_SOURCES'
+                                | translate: { count: waitingXtreamSources() }
+                        }}
+                    </button>
+                    <span class="search-hint">
+                        {{
+                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_LOAD_SOURCES_HINT'
+                                | translate
+                        }}
+                    </span>
+                </div>
+            }
+            @for (group of failedXtreamSources(); track group.playlistId) {
+                <div class="search-actions">
+                    <span role="status">
+                        {{
+                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_SOURCE_FAILED'
+                                | translate: { playlist: group.playlistName }
+                        }}
+                    </span>
+                    <button
+                        type="button"
+                        mat-button
+                        (click)="
+                            searchStatus.focus(); retryXtream(group.playlistId)
+                        "
+                    >
+                        {{ 'PORTALS.GRID.RETRY' | translate }}
+                    </button>
+                </div>
+            }
         </div>
     </ng-container>
     <ng-container global-search-suffix>
+        @for (group of xtreamGroups(); track group.playlistId) {
+            @if (group.more && canOpenSourceSearch()) {
+                <div class="search-actions">
+                    <a
+                        mat-button
+                        [routerLink]="[
+                            '/workspace',
+                            'xtreams',
+                            group.playlistId,
+                            'search',
+                        ]"
+                        [queryParams]="{ q: term() }"
+                    >
+                        {{
+                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_MORE_VOD'
+                                | translate: { playlist: group.playlistName }
+                        }}
+                    </a>
+                </div>
+            }
+        }
         @for (group of groups(); track group.playlistId) {
             @if (group.more.length > 0) {
                 <div class="search-actions">

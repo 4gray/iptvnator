@@ -6,7 +6,10 @@ import type {
     ElectronBridgeXtreamDeferredLiveHistory,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
-import type { VodSourcePin } from '@iptvnator/shared/interfaces';
+import type {
+    LiveChannelCopiesRequest,
+    VodSourcePin,
+} from '@iptvnator/shared/interfaces';
 import {
     addFavorite,
     getAllGlobalFavorites,
@@ -39,6 +42,7 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
+import { findLiveChannelCopies } from '../database/operations/live-channel-copies.operations';
 import { matchLibraryTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -95,6 +99,12 @@ export const LIBRARY_OPERATIONS: WorkerOperationTable = {
             request: FindTitleSourcesRequest;
         };
         return findTitleSources(db, payload.request);
+    },
+    DB_FIND_LIVE_CHANNEL_COPIES: ({ db, message }) => {
+        const payload = message.payload as {
+            request: LiveChannelCopiesRequest;
+        };
+        return findLiveChannelCopies(db, payload.request);
     },
     DB_GET_VOD_SOURCE_PIN: ({ db, message }) => {
         const payload = message.payload as { matchKeys: string[] };

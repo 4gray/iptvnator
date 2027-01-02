@@ -14,18 +14,7 @@ import {
     type OperationControl,
     reportOperationProgress,
 } from './operation-control';
-
-/**
- * Rows per multi-row INSERT. Drizzle binds one parameter per column an
- * `XtreamContentValue` supplies (up to fourteen), so a statement carries
- * at most 1,400 parameters, well under SQLite's 32,766 limit.
- * A single statement for a whole 5,000-row commit would exceed it.
- */
-const INSERT_ROWS_PER_STATEMENT = 100;
-const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
-    1,
-    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
-);
+import { insertXtreamContentRows } from './xtream-content-rows';
 
 export type XtreamContentValue = {
     categoryId: number;
@@ -82,32 +71,13 @@ export async function writeXtreamContentValues(
     const total = values.length;
     let totalInserted = 0;
 
-    // One commit per CONTENT_ROWS_PER_TRANSACTION rows, made of
-    // statement-sized chunks: see catalog-deletion.ts for why a commit every
-    // 100 rows is the expensive part of a large import.
-    for (const statements of chunkValues(
-        chunkValues(values, INSERT_ROWS_PER_STATEMENT),
-        INSERT_STATEMENTS_PER_TRANSACTION
-    )) {
+    // One commit per CONTENT_ROWS_PER_TRANSACTION rows: see
+    // catalog-deletion.ts for why many small commits are the expensive part
+    // of a large import.
+    for (const rows of chunkValues(values, CONTENT_ROWS_PER_TRANSACTION)) {
         await checkpointOperation(control);
-        await db.transaction((tx) => {
-            for (const chunk of statements) {
-                tx.insert(schema.content)
-                    .values(chunk)
-                    .onConflictDoNothing({
-                        target: [
-                            schema.content.categoryId,
-                            schema.content.type,
-                            schema.content.xtreamId,
-                        ],
-                    })
-                    .run();
-            }
-        });
-        const inserted = statements.reduce(
-            (count, chunk) => count + chunk.length,
-            0
-        );
+        await db.transaction((tx) => insertXtreamContentRows(tx, rows));
+        const inserted = rows.length;
         totalInserted += inserted;
         await reportOperationProgress(control, {
             phase: 'saving-content',

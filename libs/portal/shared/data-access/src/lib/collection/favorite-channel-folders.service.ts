@@ -303,6 +303,48 @@ export class FavoriteChannelFoldersService {
         });
     }
 
+    /**
+     * A refresh gave household M3U favorites new addresses. Their folder
+     * keys hold a digest of the address, so the household document follows,
+     * whichever profile is active; a channel already filed under its new
+     * address keeps that folder.
+     */
+    moveM3uChannels(
+        playlistId: string,
+        moves: readonly { from: string; to: string }[]
+    ): Promise<void> {
+        return this.mutate(async (key) => {
+            const current = await this.read(key);
+            if (!current.pendingAdd && !Object.keys(current.assignments).length)
+                return;
+            const digest = await this.prepareDigest();
+            const keyOf = (streamUrl: string) =>
+                channelKey(
+                    { sourceType: 'm3u', playlistId, streamUrl },
+                    digest
+                );
+            const assignments = { ...current.assignments };
+            let pendingAdd = current.pendingAdd;
+            let changed = false;
+            for (const move of moves) {
+                const from = keyOf(move.from);
+                const to = keyOf(move.to);
+                if (!from || !to || from === to) continue;
+                if (pendingAdd === from) {
+                    pendingAdd = to;
+                    changed = true;
+                }
+                const folder = assignments[from];
+                if (folder === undefined) continue;
+                delete assignments[from];
+                assignments[to] ??= folder;
+                changed = true;
+            }
+            if (changed)
+                await this.commit(key, { ...current, assignments, pendingAdd });
+        }, STORAGE_KEY);
+    }
+
     private async membershipKeys(
         favorites: UnifiedFavoritesDataService,
         items: readonly UnifiedCollectionItem[],
@@ -341,9 +383,11 @@ export class FavoriteChannelFoldersService {
             throw new Error('Favorite folder no longer exists');
     }
 
-    private mutate<T>(action: (key: string) => Promise<T>): Promise<T> {
+    private mutate<T>(
+        action: (key: string) => Promise<T>,
         // One scope for the whole write, even if the device switches meanwhile.
-        const key = this.currentKey();
+        key = this.currentKey()
+    ): Promise<T> {
         return this.enqueue(() => {
             const lockName = this.qualified(key);
             const run = () => action(key);

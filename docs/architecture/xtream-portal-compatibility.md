@@ -120,7 +120,7 @@ early because rows exist:
   metadata stay attached. A row whose title changed loses the resolved
   metadata, as it did when the row was replaced. An item that moved to
   another category is a new row.
-- Up to 5,000 removed, changed and added rows of a type are read and written
+- Up to 10,000 removed, changed and added rows of a type are read and written
   in one transaction: a reader sees the old list or the new one and a failure
   leaves the old one. A larger difference is written in several commits with
   a cancellation checkpoint between them; the type's `importing` status
@@ -153,9 +153,19 @@ and added, so 1% touches 3,000 rows):
 At 1% the merge spends about a quarter each on reading the saved rows,
 comparing, writing and committing.
 `XtreamCatalogFetchService.all` asks for the categories and the content of one
-type together and takes the types in turn, because panels limit the
-connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
-= 'off'` restores one request at a time. Browser backup tests
+type together; `localStorage['iptvnator.xtreamParallelCatalogFetch'] = 'off'`
+restores one request at a time. Movies and series, the two long lists, are
+asked for together and live after them, so a refresh holds four requests at
+most, because panels limit the connections of an account
+(`localStorage['iptvnator.xtreamParallelSectionFetch'] = 'off'` takes the
+types in turn again). When the two sections fail together, or a saved one
+comes back empty, every type is asked in turn once all open requests have
+settled. If that succeeds, the source ID is kept in
+`localStorage['iptvnator.xtreamSectionsInTurn']` and the source is asked in
+turn from then on; if it fails as well, the refresh fails as before and
+nothing is kept. Measured on three real panels (one pass, lists of 12,000 to
+155,000 rows): 10.8 to 11.7 s in turn, 7.2 to 8.3 s with two sections
+together; the movie list alone takes 5 to 7 s. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices
 through `DatabaseService` on desktop. The browser stores changed provider IDs
@@ -1570,6 +1580,13 @@ selection (`stores/xtream-detail-metadata.ts`), since both detail routes bind
 `info` fields directly. A `get_vod_info` response made only of stand-ins
 therefore counts as sparse and gets the fallback page above.
 
+Episode fields get a stricter pass, for every `getSeriesInfo` caller:
+`services/xtream-series-episode-fields.ts` turns a `title`, `releasedate`,
+`plot`, `duration` or `movie_image` that is not a string (a number, `[]`,
+`{}`) into text or `''`. A text method called on such a value throws inside an
+episode row and stops the render pass there, so later rows appear one per
+pass (#2972). Strings, stand-ins included, stay as sent.
+
 ## Catch-Up Playback URLs
 
 Xtream-compatible portals differ on archive playback URL shape. IPTVnator
@@ -1597,6 +1614,11 @@ Electron probe API in the PWA), the request uses the REST MPEG-TS URL and
 nothing is persisted; that programme (playlist, formats, stream and start)
 answers with the fallback from memory for 60 s, then probes again, while
 other programmes of the playlist are still probed.
+
+Live TV, Favorites and Recently viewed pass `sourcePlaylistId` for the source
+switcher's playback status when opening an archive. The player can attribute
+the result without assigning the programme a live catalog identity or a
+history entry.
 
 Catch-up playback descriptors carry the playlist's `userAgent`, `referrer`
 (as `referer`) and `origin` like the live stream: the Live TV `playCatchup`

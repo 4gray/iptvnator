@@ -1,3 +1,5 @@
+@use '../../../../libs/ui/styles/app-controls' as controls;
+
 :host {
     display: contents;
 }
@@ -7,9 +9,20 @@
     color: var(--app-on-surface);
 }
 
+// Sits beside the button that loads the catalogs, or under it on a phone.
+.search-hint {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-md);
+}
+
 .search-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.25rem 0.5rem;
+    margin-bottom: var(--app-space-2);
+}
+
+.search-actions__load {
+    @include controls.secondary-button(sm);
 }

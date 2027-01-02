@@ -33,6 +33,7 @@ import {
 } from '@iptvnator/ui/components';
 import {
     CatalogGenreKey,
+    injectCatalogCategoriesDropdown,
     PortalCatalogFacade,
     PORTAL_CATALOG_DETAIL_COMPONENT,
     PORTAL_CATALOG_FACADE,
@@ -113,6 +114,9 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.host.nativeElement
     );
     readonly detailComponent = inject(PORTAL_CATALOG_DETAIL_COMPONENT);
+    readonly categoriesDropdown = injectCatalogCategoriesDropdown(
+        () => !this.selectedItem()
+    );
     readonly contentType = this.catalog.contentType;
     readonly selectedCategory = this.catalog.selectedCategory;
     readonly paginatedContent = this.catalog.paginatedContent;

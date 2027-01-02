@@ -1,0 +1,34 @@
+@if (inlineDetail().categoryId) {
+    <app-stalker-inline-detail
+        [playbackSessionKey]="playbackSessionKey()"
+        [categoryId]="inlineDetail().categoryId"
+        [seriesItem]="inlineDetail().seriesItem"
+        [isSeries]="inlineDetail().isSeries"
+        [vodDetailsItem]="inlineDetail().vodDetailsItem"
+        [isFavorite]="isSelectedVodFavorite()"
+        [playbackPosition]="selectedVodPlaybackPosition()"
+        [inlinePlayback]="inlinePlayback()"
+        [externalPlayback]="externalPlayback.activeSession()"
+        [isWatched]="playback.watchedToggle.isWatched()"
+        [watchedToggleBusy]="playback.watchedToggle.busy()"
+        [watchedToggleReady]="playback.positionLoaded()"
+        [playbackStartPending]="playback.playbackStartPending()"
+        (backClicked)="closeRequested.emit()"
+        (playClicked)="onVodPlay($event)"
+        (resumeClicked)="onVodResume($event)"
+        (favoriteToggled)="onVodFavoriteToggled($event)"
+        (watchedToggled)="playback.toggleSelectedVodWatched($event)"
+        (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+        (inlinePlaybackClosed)="closeInlinePlayer()"
+        (streamUrlCopied)="showCopyNotification()"
+        (inlineExternalFallbackRequested)="
+            handleExternalFallbackRequest($event)
+        "
+        (externalPlayRequested)="playback.vodDetailActions.openExternal($event)"
+        (resetProgressRequested)="
+            playback.vodDetailActions.resetProgress($event)
+        "
+    />
+} @else {
+    <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
+}

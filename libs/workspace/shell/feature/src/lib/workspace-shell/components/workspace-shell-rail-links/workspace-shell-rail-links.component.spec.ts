@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { WorkspaceShellRailLinksComponent } from './workspace-shell-rail-links.component';
 
 describe('WorkspaceShellRailLinksComponent', () => {
@@ -43,6 +44,57 @@ describe('WorkspaceShellRailLinksComponent', () => {
         expect(
             Array.from(current, (link) => link.getAttribute('aria-label'))
         ).toEqual(['Movies']);
+    });
+
+    it('names each icon below it only when labelled, with the short name where one exists', () => {
+        TestBed.configureTestingModule({
+            imports: [
+                WorkspaceShellRailLinksComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [provideRouter([])],
+        });
+        const fixture = TestBed.createComponent(
+            WorkspaceShellRailLinksComponent
+        );
+        fixture.componentRef.setInput('label', 'Main');
+        fixture.componentRef.setInput('links', [
+            {
+                icon: 'favorite',
+                tooltip: 'Global favorites',
+                path: ['/workspace/global-favorites'],
+            },
+            {
+                icon: 'history',
+                tooltip: 'Recently viewed',
+                path: ['/workspace/global-recent'],
+            },
+        ]);
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const labels = () =>
+            Array.from(element.querySelectorAll('.rail-link-label'), (label) =>
+                label.textContent?.trim()
+            );
+
+        expect(labels()).toEqual([]);
+
+        fixture.componentRef.setInput('labelled', true);
+        fixture.detectChanges();
+
+        // No translations are loaded: the short name shows as its key.
+        expect(labels()).toEqual([
+            'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
+            'PORTALS.SIDEBAR.RECENT',
+        ]);
+        // Screen readers keep the link's full name, once.
+        const first = element.querySelector('a');
+        expect(first?.getAttribute('aria-label')).toBe('Global favorites');
+        expect(
+            first
+                ?.querySelector('.rail-link-label')
+                ?.getAttribute('aria-hidden')
+        ).toBe('true');
     });
 
     it('marks the link of the open page and a link marked by its owner', async () => {

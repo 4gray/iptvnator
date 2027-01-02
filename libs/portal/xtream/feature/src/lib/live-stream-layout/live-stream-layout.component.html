@@ -208,6 +208,7 @@
                     [timelineSegments]="catchupTimelineSegments()"
                     [recordingMetadata]="recordingMetadata()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
+                    (playbackFailed)="liveBackup.onPlaybackFailed()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "
@@ -304,22 +305,18 @@
                         hideSingleSelectionIndicator
                         (change)="rootOverview.setViewMode($event.value)"
                     >
-                        <mat-button-toggle
-                            value="grid"
-                            data-view-mode="grid"
-                            [aria-label]="'PORTALS.GRID_VIEW' | translate"
-                        >
-                            <mat-icon>grid_view</mat-icon
-                            ><span>{{ 'PORTALS.GRID_VIEW' | translate }}</span>
-                        </mat-button-toggle>
-                        <mat-button-toggle
-                            value="list"
-                            data-view-mode="list"
-                            [aria-label]="'PORTALS.LIST_VIEW' | translate"
-                        >
-                            <mat-icon>view_list</mat-icon
-                            ><span>{{ 'PORTALS.LIST_VIEW' | translate }}</span>
-                        </mat-button-toggle>
+                        @for (mode of rootOverview.viewModes; track mode) {
+                            @let modeUi = rootOverview.viewModeUi[mode];
+                            <mat-button-toggle
+                                [value]="mode"
+                                [attr.data-view-mode]="mode"
+                                [aria-label]="modeUi.labelKey | translate"
+                            >
+                                <mat-icon>{{ modeUi.icon }}</mat-icon><span>{{
+                                    modeUi.labelKey | translate
+                                }}</span>
+                            </mat-button-toggle>
+                        }
                     </mat-button-toggle-group>
                 </div>
                 @let rootChannels = liveRootChannels();
@@ -443,7 +440,9 @@
             (returnToLive)="returnToLivePlayback()"
             (selectedDateChange)="epgPanel.selectDate($event)"
             (collapsedChange)="epgPanel.setCollapsed($event)"
-        />
+        >
+            <app-xtream-live-sources epgToolbarAction />
+        </app-live-epg-panel>
     </div>
 </ng-template>
 

@@ -33,3 +33,21 @@ export {
 } from './use-category-selection';
 
 export { CategoryPicker } from './category-picker';
+export { ContinueWatchingRail } from './continue-watching-rail';
+export { useActivitySnapshot } from './use-activity-snapshot';
+export { useResumePreview } from './use-resume-preview';
+export { sourceJob } from './source-action-intent';
+export {
+    previewStillOwned,
+    resolveSourcePreview,
+    type PreviewAction,
+} from './source-preview-action';
+export { useInitialResumeGate } from './use-initial-resume-gate';
+export { useResumeSourceWarmup } from './use-resume-source-warmup';
+export { selectedArtwork } from './use-activity-snapshot';
+export type { useUserData } from './user-data';
+export { useHomeBackgroundReady } from './use-tv-sharing';
+export {
+    useProfileResumePrefetch,
+    ProfileResumePrefetch,
+} from './profile-resume-prefetch';

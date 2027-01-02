@@ -50,7 +50,7 @@
         (pointerleave)="chrome.onPointerLeave()"
         (pointerdown)="chrome.onPointerDown()"
         (click)="chrome.onClick($event)"
-        (keydown)="chrome.onKeyDown()"
+        (keydown)="chrome.onKeyDown($event)"
         (focusin)="chrome.onFocusIn($event)"
         (focusout)="chrome.onFocusOut($event)"
     >
@@ -141,7 +141,7 @@
         (pointerleave)="chrome.onPointerLeave()"
         (pointerdown)="chrome.onPointerDown()"
         (click)="chrome.onClick($event)"
-        (keydown)="chrome.onKeyDown()"
+        (keydown)="chrome.onKeyDown($event)"
         (focusin)="chrome.onFocusIn($event)"
         (focusout)="chrome.onFocusOut($event)"
     >

@@ -1,4 +1,5 @@
-import { identity, type Media, type Source, type UserData } from './index';
+import type { Media, Source, UserData } from './models';
+import { identity } from './source-utils';
 
 export function availableChannel(
     item: Media,

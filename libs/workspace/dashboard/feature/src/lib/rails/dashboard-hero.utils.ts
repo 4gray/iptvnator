@@ -48,6 +48,11 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
     readonly progress: number | null;
     /** Title-derived hue (0-359): the live glow and the no-artwork gradient */
     readonly accentHue: number;
+    /**
+     * Live channel shown with a frame captured while it was watched: the
+     * frame is the backdrop and this says when it was taken.
+     */
+    readonly frameLabel: string | null;
     readonly primaryAction: DashboardHeroAction;
     readonly secondaryAction: DashboardHeroAction | null;
 }
@@ -128,4 +133,40 @@ export function dashboardHeroHue(text: string): number {
         hash = hash & hash;
     }
     return Math.abs(hash) % 360;
+}
+
+/** A finger's position on the hero, in viewport pixels. */
+export interface HeroTouchPoint {
+    readonly x: number;
+    readonly y: number;
+}
+
+const HERO_SWIPE_MIN_PX = 40;
+/** The screen edges belong to the system's back and forward gestures. */
+const HERO_SWIPE_EDGE_PX = 24;
+
+/**
+ * The slide step of a finished touch: 1 for a swipe toward the inline
+ * start (the next slide), -1 toward the inline end, 0 for a tap, a vertical
+ * scroll or a drag that began on a screen edge.
+ */
+export function heroSwipeStep(
+    start: HeroTouchPoint,
+    end: HeroTouchPoint,
+    viewportWidth: number,
+    rtl: boolean
+): -1 | 0 | 1 {
+    if (
+        start.x < HERO_SWIPE_EDGE_PX ||
+        start.x > viewportWidth - HERO_SWIPE_EDGE_PX
+    ) {
+        return 0;
+    }
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    if (Math.abs(dx) < HERO_SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) {
+        return 0;
+    }
+    const forward = rtl ? dx > 0 : dx < 0;
+    return forward ? 1 : -1;
 }

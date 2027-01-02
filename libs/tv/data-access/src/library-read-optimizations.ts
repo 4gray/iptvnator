@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 const TV_LIBRARY_READS_KILL_SWITCH =
     'iptvnator.tv.disableLibraryReadOptimizations';
 
@@ -6,7 +7,9 @@ export function tvLibraryReadOptimizations(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(TV_LIBRARY_READS_KILL_SWITCH) !== '1'
+            window.localStorage.getItem(
+                tvStorageKey(TV_LIBRARY_READS_KILL_SWITCH)
+            ) !== '1'
         );
     } catch {
         return true;

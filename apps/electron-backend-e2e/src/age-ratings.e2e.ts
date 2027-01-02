@@ -171,7 +171,10 @@ for (const upgradeFails of [false, true]) {
                     const drawerClose = page.locator(
                         '.drawer-open [data-test-id="context-drawer-close"]'
                     );
-                    if (await drawerClose.count()) await drawerClose.click();
+                    // The control is visually hidden until focused: use the keyboard.
+                    if (await drawerClose.count()) {
+                        await page.keyboard.press('Escape');
+                    }
                     await expect(
                         page.locator('mat-snack-bar-container')
                     ).toHaveCount(0);

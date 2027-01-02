@@ -9,6 +9,7 @@ import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
 import { SettingsStore } from '@iptvnator/services';
+import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { SportsGuideService } from '@iptvnator/services/sports';
 import {
@@ -161,6 +162,12 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         typeof window.electron?.dbSaveStalkerCatalogPage === 'function'
             ? 'ok'
             : 'unavailable',
+    /** The desktop app: copies are found in its SQLite catalog. */
+    'live-backup-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbFindLiveChannelCopies === 'function'
+            ? 'ok'
+            : 'unavailable',
     /** A Stalker portal to copy; each source is then started by hand. */
     'stalker-source': () => {
         const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
@@ -168,6 +175,18 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             (playlists() ?? []).some((playlist) => !!playlist.macAddress)
                 ? 'ok'
                 : 'missing';
+    },
+    /** The server this page talks to has FFmpeg and conversion switched on. */
+    'server-audio': () => {
+        const relay = inject(AUDIO_RELAY);
+        if (!relay) return () => 'unavailable';
+        const available = signal(false);
+        relay
+            .isAvailable()
+            .then((value) => available.set(value))
+            .catch(() => available.set(false));
+        // The user can install FFmpeg on the server: missing, not unavailable.
+        return () => (available() ? 'ok' : 'missing');
     },
     /** At least one movie or series was watched. */
     history: () => {

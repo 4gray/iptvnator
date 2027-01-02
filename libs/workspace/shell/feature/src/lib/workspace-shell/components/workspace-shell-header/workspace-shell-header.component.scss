@@ -3,6 +3,23 @@
 @use '../../../../../../../../ui/styles/hit-area';
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
 
+// The palette trigger shows the bolt icon in place of its shortcut label:
+// where the label costs too much width, or means nothing (no keyboard).
+@mixin command-trigger-as-icon {
+    .command-trigger {
+        min-width: 28px;
+        padding: 0 4px;
+    }
+
+    .command-trigger__shortcut {
+        display: none;
+    }
+
+    .command-trigger__icon {
+        display: inline-flex;
+    }
+}
+
 :host {
     display: block;
     min-width: 0;
@@ -471,6 +488,16 @@
         .search-chip {
             max-width: 150px;
         }
+
+        // A chip that only names the page ("Movies") left the input about
+        // 50px of a 234px field here; the rail, the page title and the
+        // placeholder already say where the search runs. A category scope
+        // stays, as the category alone: its chip is the control that clears
+        // it.
+        .search-chip--scope:not(.search-chip--dismissible),
+        .search-chip__section {
+            display: none;
+        }
     }
 
     // On Windows/Linux the "Ctrl+K" label is ~50px against macOS's "⌘K";
@@ -478,18 +505,7 @@
     // the input. The bolt icon takes its place; the tooltip keeps the
     // shortcut.
     :host-context(body.frameless-platform) .search-field {
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 }
 
@@ -519,6 +535,13 @@
         .search-chip {
             max-width: 116px;
             padding-inline: 8px;
+        }
+
+        // Beside the window controls the field is about 160px here, and a
+        // category chip was cut to its first letter. The catalog title
+        // names the category and changes it.
+        .search-chip--scope {
+            display: none;
         }
     }
 }
@@ -573,18 +596,7 @@
         // This button is the only pointer-driven way into the command
         // palette, so it stays; only its keyboard-shortcut label is swapped
         // for an icon that means something without a keyboard.
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 
     .header-actions-cluster {
@@ -608,4 +620,49 @@
 .header-shortcut.is-active {
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
+}
+
+// Touch phones: the tab bar replaces the rail, and this row is all the
+// chrome above the content.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    // Without Add source (see `addSourceInTabBar`) the cluster is often
+    // empty: it must not keep a gap that leaves the search field short of
+    // the edge.
+    .header-actions-cluster:not(
+        :has(:is(button, a, app-catalog-sync-indicator))
+    ) {
+        display: none;
+    }
+
+    // One navigation slot: Back stands where the drawer toggle stood, so
+    // the switcher does not shift between a list and its detail page.
+    .header-back {
+        margin-inline-start: 0;
+    }
+
+    // A route's shortcut button (the guide on Live TV) takes its width out
+    // of the search field, which then cannot show one word. The switcher's
+    // name can ellipsize, so it gives that width back.
+    // (The sidebar toggle is hidden at this width and costs nothing.)
+    .workspace-header:has(.header-shortcut:not(.header-sidebar-toggle))
+        .playlist-switcher {
+        flex-basis: 112px;
+    }
+
+    // As tall as the switcher beside it.
+    .search-field {
+        height: 38px;
+    }
+
+    .search-field input {
+        text-overflow: ellipsis;
+    }
+}
+
+// A touch screen of any width: "Ctrl+K" names a key nobody has at hand, and
+// on a tablet its width comes out of the search field.
+@media (pointer: coarse) {
+    .search-field {
+        @include command-trigger-as-icon;
+    }
 }

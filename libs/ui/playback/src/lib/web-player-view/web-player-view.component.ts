@@ -63,6 +63,7 @@ import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import { PlaybackRecoverySession } from './playback-recovery-session';
+import { ChannelFramePosterComponent } from '../channel-frame-poster/channel-frame-poster.component';
 import { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import { bindWebPlayerApplication } from './web-player-application-effect';
 import { createWebPlayerApplicationOwnership } from './web-player-application-ownership';
@@ -89,6 +90,7 @@ import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
     },
     imports: [
         AudioDecodeNoticeDirective,
+        ChannelFramePosterComponent,
         SecondStreamComponent,
         SecondStreamFloatingDirective,
         TranslatePipe,
@@ -118,8 +120,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      * the stage the fullscreen channel panel tracks, so the panel sits inside
      * the fullscreen element and survives the same remounts.
      */
-    readonly fullscreenSurface: HTMLElement = inject(ElementRef<HTMLElement>)
-        .nativeElement;
+    readonly fullscreenSurface = inject(ElementRef<HTMLElement>).nativeElement;
     private readonly embeddedMpvPlayer =
         viewChild<EmbeddedMpvPlayerComponent>('embeddedMpvPlayer');
     readonly channelPanelAvailable = createChannelPanelAvailability(
@@ -173,6 +174,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         null
     );
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
+    readonly revealSourceList = input<() => void>();
     /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
 
@@ -317,6 +319,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         selectedPlayer: this.selectedPlayer,
         reloadToken: this.reloadToken,
         playbackApplicationToken: this.playbackApplicationToken,
+        android: this.androidPlayback,
         embeddedPlayer: this.embeddedMpvPlayer,
         resolvedPlayback: this.resolvedPlayback,
         resolvedIsLive: this.resolvedIsLive,
@@ -427,8 +430,6 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     readonly handlePlaybackIssue = this.recoveryActions.handlePlaybackIssue;
     readonly handlePlaybackStarted = this.recoveryActions.handlePlaybackStarted;
-    readonly requestRecommendedPlayer =
-        this.recoveryActions.requestRecommendedPlayer;
     readonly retryPlayback = this.recoveryActions.retryPlayback;
 
     readonly startOver = this.recoveryActions.startOver;

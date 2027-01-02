@@ -74,8 +74,9 @@ never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 (Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
-`for-you-runtime` (For you) and `stalker-catalog-runtime`, `stalker-source`
-(local copy of Stalker catalogs).
+`for-you-runtime` (For you), `stalker-catalog-runtime`, `stalker-source`
+(local copy of Stalker catalogs), `live-backup-runtime` (backup stream) and
+`server-audio` (Sound converted on the server).
 
 ### A setting that becomes a lab
 
@@ -126,11 +127,83 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
+- Covers from watched channels (`channelFrames`, read through
+  `SettingsStore.channelFramesLab`): while it is on, the built-in web
+  players (Video.js, HTML5, ArtPlayer) and Embedded MPV's frame-copy engine
+  keep one scored frame of a watched
+  live channel per day in IndexedDB (`ChannelFramesService`, 50 MB, 30 days,
+  removed with its playlist). The Dashboard hero and channel rails show it
+  instead of the logo, the channel details dialog shows it as a banner, and
+  every player shows it dimmed under a spinner while a live channel starts
+  (`ChannelFramePosterComponent`, gone at the first playing picture or after
+  30 s, or at an engine's error panel). Rows of the fullscreen channel
+  panel and the multiview stream picker show a card with the frame on hover
+  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, a CDK
+  overlay so the virtual scroll viewport does not clip it; on
+  only under `CHANNEL_FRAME_PEEK`), and only for a known source: the panel
+  passes the playing channel's source, a picker row its own.
+  `injectChannelFrame` is the one lookup. It returns nothing while the lab
+  is off, and nothing from a source with any locked category while the
+  parental lock is closed: frames are keyed by channel name, and recents,
+  favourites and the player do not all carry a category the lock can check.
+  Nothing is captured while the lock is open. Frames are kept per profile:
+  a profile's keys carry its `profile:<id>` prefix, the household keeps the
+  plain keys, and a capture begun under one profile is dropped if the
+  profile changes before it is saved. Multiview companions are never
+  captured. Switching the lab off deletes the frames (the only clear action
+  in the web version); on the desktop Storage also clears them. The
+  frame-copy canvas is WebGL
+  without `preserveDrawingBuffer`, so it is read right after an animation
+  frame (`grabChannelFrameSource`); the player marks it `data-playing`
+  while the session plays. MPV's native-view engine and external players do
+  not capture yet.
+- Backup stream for live channels (`liveBackupStream`, desktop only, read
+  through `SettingsStore.liveBackupStreamLab` by `XtreamLiveBackup`): the
+  Xtream live layout asks `DB_FIND_LIVE_CHANNEL_COPIES`
+  (`live-channel-copies.operations.ts`) for the playing channel's copies
+  in the user's Xtream sources, its own source included (an HD and an SD
+  row are copies of each other). A copy is `reliable` by the same guide id,
+  or by the same name without language and quality labels
+  (`createCatalogLabelReader`, then `normalizeEpgNameFlexibly`, so numbers
+  stay: "Sport 1" is not "Sport 2") under the same language mark, and
+  `similar` when only the name agrees. Hidden categories, categories behind
+  a closed parental lock, M3U and Stalker sources take no part. The button
+  (`app-xtream-live-sources`) sits in the guide panel's toolbar
+  (`[epgToolbarAction]`), so it is outside the video and works with every
+  engine; it shows the number of sources, or the source's name while a copy
+  plays. Choosing a copy replaces only the stream fields of the playback
+  (`streamUrl`, `liveAutoTsUrl`, headers) through `XtreamLiveBackup.connect`:
+  the session key, `catalogIdentity`, guide, favourites and history stay the
+  original channel's, and archive playback is always the original's. The copy
+  is bound to the original stream URL, so any new tune or archive start ends
+  it. The panel is a CDK overlay with a fixed header, a scrolling list and
+  a footer. A search (`findWorking`) walks the copies one at a time and
+  stops on the first that reports `playbackStarted`; a copy that fails, or
+  shows nothing within `LIVE_COPY_START_TIMEOUT_MS`, gives way to the next.
+  Sources that played in this session go first and sources that failed go
+  last (`orderLiveCopies`). The search starts from the panel, from "Find a
+  working source" on the playback error screen
+  (the layout provides `PLAYBACK_SOURCE_SEARCH`, which the error screen reads), or by itself when
+  the stream fails and the lab option `liveBackupStreamOptions.autoSwitch`
+  is on (the default; the panel carries the switch). The automatic search
+  runs once per tuned channel and tries `reliable` copies only; the manual
+  one tries every copy. The web players report through the player view's events; Embedded MPV reports its session status to the same token (`connectEmbeddedMpvSourceSearch`) and offers the search on its own error overlay. External players take no part. A source named by
+  its URL is shown by host name only (`liveSourceLabel`), so a login in the
+  address never reaches the screen.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted
   web version. The desktop app always offers catch-up. While the lab is off,
   the guide's notice for a channel with an archive points to it.
+- Sound converted on the server (`serverAudio`, web version only, read
+  through `SettingsStore.serverAudioLab` by `WebPlayerAudioRelay`): when a
+  live channel plays without sound because the browser cannot decode Dolby
+  or DTS, the silent-audio notice offers "Turn on sound". The server then
+  relays the stream through FFmpeg, which converts only the sound. Its one
+  requirement, `server-audio`, is ready when the server reports FFmpeg
+  (`GET /stream/audio/status`) and `missing` until then. Routes, limits and what is relayed:
+  [pwa-self-hosted.md](pwa-self-hosted.md), "Audio conversion". Films and
+  plain HLS channels are not covered yet.
 
 ## The Explore lab
 

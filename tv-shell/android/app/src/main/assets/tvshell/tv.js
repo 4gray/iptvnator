@@ -606,6 +606,11 @@
         return el && el.closest ? el.closest('aside') : null;
     }
 
+    /** The outer left rail as a vertical column, when el sits inside it. */
+    function railColumn(el) {
+        return el && el.closest ? el.closest('aside.app-rail') : null;
+    }
+
     /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
     function nearestInBeam(dir, src, scope, exclude) {
         var list = candidates(scope, exclude, true);
@@ -894,6 +899,27 @@
                 }
             }
         }
+        // The outer left rail is a vertical column of shortcuts (sections, search, settings) with
+        // large gaps between its groups. Up/Down must walk the rail itself: a content rail that sits
+        // beside a gap is nearer by weighted distance, so without this Down from Search jumps right
+        // into a content row (e.g. Continue watching) instead of down the rail to Settings.
+        if (next && exclude && (dir === 'up' || dir === 'down')) {
+            var fromRail = railColumn(exclude);
+            if (fromRail && railColumn(next.el) !== fromRail) {
+                // Keep the viewport edge open in the travel direction so a shortcut rendered just
+                // past the fold still counts; otherwise the retry sees only on-screen rail items.
+                reach[dir === 'up' ? 'top' : 'bottom'] = window.innerHeight;
+                var withinRail;
+                try {
+                    withinRail = findNext(dir, src, fromRail, exclude);
+                } finally {
+                    reach.top = reach.bottom = 0;
+                }
+                // A rail target wins. With none in view, drop the content pick so move() scrolls
+                // the rail and looks again, instead of jumping sideways into content.
+                next = withinRail ? { el: withinRail.el } : null;
+            }
+        }
         // Channel list beside a preview player: keep the row's own actions reachable. When
         // Right leaves the row, prefer the picture over unrelated controls beside the list.
         // Left from that picture returns to the playing channel, not an overlay button in its
@@ -959,8 +985,8 @@
             }
         }
         // Settings with unsaved changes: the sticky Save bar is the end of the page. Down past
-        // the last control reaches Save changes (Left then gives Discard).
-        if (dir === 'down') {
+        // the last control reaches Save changes (Left then gives Discard). The rail is not the page.
+        if (dir === 'down' && !railColumn(exclude)) {
             var save = unsavedBarAction(scope, exclude);
             if (save) {
                 setFocus(save);
@@ -1181,7 +1207,14 @@
                 }
             }
             if (passThroughArrow(active, dir)) {
+                // Focus can rest on a slider of the bar after it hid: the first arrow only brings
+                // the bar back, like OK does, and must not seek or change the volume unseen.
+                var hiddenBar = active.closest('.player-controls__bar:not(.player-controls__bar--visible)');
                 revealPlayerControls(active);
+                if (hiddenBar) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
                 return;
             }
             event.preventDefault();

@@ -1,23 +1,21 @@
 import { findLibraryUploadMatch } from './library-upload-match';
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
-import { LibraryError, libraryErrorForStatus } from './library-error';
+import { LibraryError, libraryResponseError } from './library-error';
 import { readLibrarySources } from './library-read-sources';
-import type {
-    HistoryScope,
-    HistoryOperation,
+import {
+    HISTORY_SYNC_CAPABILITY,
+    type HistoryScope,
+    type HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
-import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
+import { personalSyncCapabilities } from './server-profile-sync-capabilities';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type {
-    Playlist,
-    ServerInstanceInfo,
-} from '@iptvnator/shared/interfaces';
+import type { Playlist } from '@iptvnator/shared/interfaces';
+import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
     type PersonalScope,
-    PROFILES_CAPABILITY,
     parseUnlockResponse,
     type ServerProfile,
     type ServerProfileList,
@@ -28,20 +26,32 @@ import type {
     TvAccessSession,
 } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
-import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
-import { validatedProfileList } from './validated-profile-list';
+import {
+    validatedProfileList,
+    verifiedProfileServer,
+    verifiedUnlockedProfile,
+} from './validated-profile-list';
+import {
+    rememberAuthenticatedPrefetchList,
+    rememberPrefetchSelection,
+    supportsResumePrefetch,
+} from './prefetch-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
+import { verifiedLibraryInstance } from './verified-library-instance';
+import { tvLibraryReadOptimizations } from './library-read-optimizations';
 
 export { LibraryError, isTransientLibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;
+    coalesceRead?: boolean;
 };
 export class ServerLibrary {
     readonly url: string;
+    private personalSyncInstance?: string;
     constructor(
         url: string,
         private token: string,
@@ -101,7 +111,7 @@ export class ServerLibrary {
             );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
-                throw libraryErrorForStatus(response.status);
+                throw await libraryResponseError(path, response);
             }
             init.readEtag?.(response.headers.get('etag'));
             return await response.json();
@@ -123,33 +133,18 @@ export class ServerLibrary {
         return (await this.inspect(signal)).instanceId;
     }
 
-    protected async inspect(signal: AbortSignal) {
+    protected async inspect(signal: AbortSignal, coalesceRead = false) {
         // Never send a saved token or write before verifying the public instance identity.
         const info = await this.request(
             '/instance',
             signal,
-            { credentials: 'omit' },
+            { credentials: 'omit', ...(coalesceRead ? { coalesceRead } : {}) },
             true
         );
-        if (
-            info?.service !== 'iptvnator' ||
-            info.apiVersion !== 1 ||
-            info.storage !== 'server' ||
-            typeof info.instanceId !== 'string' ||
-            !info.instanceId ||
-            !['none', 'token'].includes(info.auth)
-        )
-            throw new LibraryError(
-                'This server does not offer a compatible shared library.'
-            );
-        if (this.expectedInstance && info.instanceId !== this.expectedInstance)
-            throw new LibraryError(
-                'The server library has changed. Connect again to confirm the new library.'
-            );
-        this.expectedInstance = info.instanceId;
-        return info as ServerInstanceInfo & { instanceId: string };
+        const verified = verifiedLibraryInstance(info, this.expectedInstance);
+        this.expectedInstance = verified.instanceId;
+        return verified;
     }
-
     protected requireProfileRequest(signal: AbortSignal) {
         if (signal.aborted)
             throw new LibraryError('Profile request cancelled.');
@@ -163,16 +158,10 @@ export class ServerLibrary {
         this.requireProfileRequest(signal);
         const info = await this.inspect(signal);
         this.requireProfileRequest(signal);
-        if (
-            !Array.isArray(info.capabilities) ||
-            !info.capabilities.includes(PROFILES_CAPABILITY)
-        )
-            return false;
-        if (info.auth === 'token' && !this.token && !this.access)
-            throw new LibraryError(
-                'Server access denied. Check the library access token.'
-            );
-        return true;
+        this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
+            ? info.instanceId
+            : undefined;
+        return verifiedProfileServer(info, !!this.token || !!this.access);
     }
 
     protected async profileRequest(
@@ -206,8 +195,16 @@ export class ServerLibrary {
     async listProfiles(
         signal: AbortSignal
     ): Promise<ServerProfileList | undefined> {
-        if (!(await this.identifyProfiles(signal))) return undefined;
-        return this.readProfiles(signal);
+        const info = await this.identifyProfiles(signal);
+        if (!info) return undefined;
+        const list = await this.readProfiles(signal);
+        if (!supportsResumePrefetch(info.capabilities)) return list;
+        return rememberAuthenticatedPrefetchList(list, {
+            url: this.url,
+            instanceId: this.expectedInstance,
+            token: this.token,
+            access: this.access,
+        });
     }
     private async readProfiles(signal: AbortSignal) {
         return validatedProfileList(
@@ -223,17 +220,22 @@ export class ServerLibrary {
     async selectProfile(
         id: string,
         pin: string,
-        signal: AbortSignal
+        signal: AbortSignal,
+        verifyPersonalSync = false
     ): Promise<ServerProfile> {
-        const list = await this.listProfiles(signal);
+        // Native /profiles verifies the paired instance, token and capability itself.
+        // Discovery still inspects separately to distinguish older servers.
+        const native = this.canUseNativeTransport();
+        // A native profile check alone says nothing about personal sync.
+        const quickList = native && !verifyPersonalSync;
+        const list = await this.selectionProfileList(signal, quickList);
         const profile = list?.profiles.find((item) => item.id === id);
         if (!list?.enabled || !profile || profile.kids)
             throw new LibraryError('This profile is not available on this TV.');
         this.requireProfileRequest(signal);
-        if (!profile.hasPin) return profile;
+        if (!profile.hasPin) return rememberPrefetchSelection(profile, list);
         if (!/^[0-9]{4,8}$/.test(pin))
             throw new LibraryError('Enter the profile PIN (4 to 8 digits).');
-        const native = this.canUseNativeTransport();
         // Native libraryRequest rechecks exact server identity and profiles capability
         // immediately before each PIN/read; avoid a duplicate remote inspection.
         if (!native && !(await this.identifyProfiles(signal)))
@@ -250,31 +252,36 @@ export class ServerLibrary {
         if (!parseUnlockResponse(result))
             throw new LibraryError('Profile unlock failed.');
         // Never publish a selection after the household changed during the PIN request.
-        const current = await (native
-            ? this.readProfiles(signal)
-            : this.listProfiles(signal));
-        if (!current?.enabled || current.revision !== list.revision)
-            throw new LibraryError('Server profiles changed. Choose again.');
+        const current = await this.selectionProfileList(
+            signal,
+            quickList,
+            true
+        );
         this.requireProfileRequest(signal);
-        const selected = current.profiles.find((item) => item.id === id);
-        if (
-            !selected ||
-            selected.kids ||
-            !selected.hasPin ||
-            selected.scope !== profile.scope
-        )
-            throw new LibraryError('Server profiles changed. Choose again.');
-        return selected;
+        return verifiedUnlockedProfile(current, list.revision, profile);
     }
+    private selectionProfileList(
+        signal: AbortSignal,
+        quickList: boolean,
+        afterPin = false
+    ) {
+        return quickList && (afterPin || tvLibraryReadOptimizations())
+            ? this.readProfiles(signal)
+            : this.listProfiles(signal);
+    }
+
     protected canUseNativeTransport() {
         return needsNativePairing() || (!!this.access && hasLunaBus());
     }
     protected async supports(capability: string, signal: AbortSignal) {
         this.requireProfileRequest(signal);
-        const info = await this.inspect(signal);
+        const info = await this.inspect(signal, true);
         this.requireProfileRequest(signal);
         const capabilities = info.capabilities;
         return Array.isArray(capabilities) && capabilities.includes(capability);
+    }
+    supportsPersonalSync(instanceId: string) {
+        return !!instanceId && this.personalSyncInstance === instanceId;
     }
     supportsActivity(signal: AbortSignal) {
         return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
@@ -320,6 +327,7 @@ export class ServerLibrary {
         );
     }
 
+    // Personal history/activity verification must read the current source after its context.
     async activitySource(sourceId: string, signal: AbortSignal) {
         const document = (await this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId),
@@ -377,6 +385,9 @@ export class ServerLibrary {
             remoteBrowsing,
             (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
         );
+        this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
+            ? instanceId
+            : undefined;
         return {
             settings: {
                 url: this.url,

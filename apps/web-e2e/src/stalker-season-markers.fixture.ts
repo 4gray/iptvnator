@@ -42,6 +42,12 @@ export async function verifyStalkerSeasonMarkers(
             vote_count: 500,
             vote_average: 7,
             genres: [],
+            poster_path: '/show.jpg',
+            seasons: [
+                { season_number: 1, poster_path: '/show.jpg' },
+                { season_number: 2, poster_path: '/poster-2.jpg' },
+                { season_number: 3, poster_path: '/poster-3.jpg' },
+            ],
             credits: { cast: [], crew: [] },
         };
         if (url.pathname.endsWith('/search/tv')) {
@@ -134,6 +140,10 @@ export async function verifyStalkerSeasonMarkers(
         ).toBeVisible();
         await expect(page.getByTestId('series-quick-start')).toContainText(
             `S0${season}E01`
+        );
+        await expect(page.locator('.hero img.poster__image')).toHaveAttribute(
+            'src',
+            new RegExp(`/poster-${season}\\.jpg$`)
         );
         await expect(
             page.getByRole('heading', {
