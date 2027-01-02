@@ -22,6 +22,18 @@ describe('normalizeTitleKeys', () => {
         });
     });
 
+    it('strips a leading tag that follows a space or a bracket group', () => {
+        for (const title of [
+            ' EN | The Matrix',
+            '[4K] EN | The Matrix',
+            '(2021) EN - The Matrix',
+            '[4K] |EN| The Matrix',
+            '\u00a0EN | The Matrix',
+        ]) {
+            expect(normalizeTitleKeys(title).exact).toBe('the matrix');
+        }
+    });
+
     it('strips quality tags and bracket groups on both tiers', () => {
         expect(normalizeTitleKeys('The Matrix 1999 [4K] (Remastered)')).toEqual(
             {
