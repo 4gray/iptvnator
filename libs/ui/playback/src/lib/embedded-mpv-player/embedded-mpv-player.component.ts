@@ -1,3 +1,4 @@
+import { connectEmbeddedMpvSourceSearch } from './embedded-mpv-source-search';
 import {
     PlayerVideoFitStore,
     type VideoFitMode,
@@ -310,6 +311,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly isLiveEnded = computed(
         () => this.isLivePlayback() && this.session()?.status === 'ended'
     );
+    readonly sourceSearch = connectEmbeddedMpvSourceSearch(this);
     readonly showRecovery = computed(
         () => this.isErrored() || this.isReconnecting() || this.isLiveEnded()
     );

@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "Kitaplık, masaüstü uygulamasının kaydettiği katalogları okur.",
                 "LIBRARY_SOURCE": "Xtream veya Stalker kaynağı",
                 "LIBRARY_SOURCE_HINT": "Bir Xtream kaynağı ekleyin ve filmlerini ve dizilerini yüklemesine izin verin. Bir Stalker kaynağı, kataloğu yerel olarak kaydedildiğinde katılır (yerel Stalker katalogları deneyi). M3U kaynakları henüz Kitaplığa dahil değil.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Bir kanalın kopyaları masaüstü uygulamasının kaydettiği kataloglarda aranır.",
                 "SERVER_AUDIO": "Sunucunuzda FFmpeg",
                 "SERVER_AUDIO_HINT": "Docker imajında FFmpeg vardır. Başka bir sunucuda FFmpeg'i kurun ve sunucuyu yeniden başlatın."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Ayrıntıları gizle",
             "LIBRARY": "Kitaplık",
             "LIBRARY_DESCRIPTION": "Tüm Xtream kaynaklarınızdaki ve kataloğu kaydedilmiş Stalker kaynaklarındaki filmler ve diziler tek katalogda. Her başlık için bir kart, dil, tür, yıl ve kalite filtreleri ve başlığı içeren kaynaklar. Uygulama veritabanında disk alanı kaplayan bir dizin oluşturur.",
-            "OPEN_LIBRARY": "Kitaplığı aç"
+            "OPEN_LIBRARY": "Kitaplığı aç",
+            "LIVE_BACKUP_STREAM": "Canlı kanallar için yedek yayın",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "İzlediğiniz canlı kanalın başka hangi Xtream kaynaklarında olduğunu gösterir ve yayın durduğunda bunlardan biriyle devam etmenizi sağlar."
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -2225,6 +2228,22 @@
             "WAR": "Savaş",
             "MUSIC": "Müzik",
             "WESTERN": "Kovboy filmi"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Bu kanalın kaynakları",
+            "MAIN": "Ana kaynak",
+            "SIMILAR": "Benzer ad",
+            "SAME_PROVIDER": "Aynı sağlayıcı",
+            "PLAYING_FROM": "{{name}} kaynağından oynatılıyor",
+            "TITLE": "Bu kanalın diğer kaynakları",
+            "SUBTITLE": "Diğer oynatma listelerinizdeki aynı kanal. Yayın akışı, favoriler ve geçmiş özgün kanalda kalır.",
+            "FIND_WORKING": "Çalışan bir kaynak bul",
+            "FIND_WORKING_HINT": "Diğer kaynakları sırayla dener. Kaynak sayısı: {{count}}",
+            "SEARCH_AGAIN": "Yeniden ara",
+            "NONE_PLAYED": "Başka hiçbir kaynak oynamadı. Denenen kaynak sayısı: {{count}}",
+            "AUTO": "Çalışan kaynağı otomatik bul",
+            "AUTO_HINT": "Yayın kesildiğinde kesinlikle aynı kanal olan kopyaları dener.",
+            "SEARCHING": "Kaynak {{index}}/{{total}} deneniyor"
         }
     },
     "INFORMATION": "Bilgi",

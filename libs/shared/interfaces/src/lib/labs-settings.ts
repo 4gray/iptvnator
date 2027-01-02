@@ -21,6 +21,11 @@ export interface ExploreLabOptions {
     availableOnly: boolean;
 }
 
+interface LiveBackupStreamLabOptions {
+    /** Look for a working copy by itself when the live stream fails. */
+    autoSwitch: boolean;
+}
+
 /**
  * The stored shape: `<id>: boolean` per lab plus `<id>Options` for a lab
  * with options. Flat on purpose, so settings written before the registry
@@ -42,6 +47,9 @@ export interface LabsSettings {
     webCatchUp: boolean;
     /** Channel frames: covers kept from live channels while watched. */
     channelFrames: boolean;
+    /** Backup stream: a live channel's copies in the other sources. */
+    liveBackupStream: boolean;
+    liveBackupStreamOptions: LiveBackupStreamLabOptions;
     /** Sound converted on the server for streams the browser plays silent. */
     serverAudio: boolean;
 }
@@ -362,6 +370,31 @@ const CHANNEL_FRAMES_LAB: LabDefinition = {
 };
 
 /**
+ * Backup stream: the live player lists the other Xtream sources that carry
+ * the playing channel and can continue from one of them. Copies are found
+ * in the local catalog, so the desktop app only.
+ */
+const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
+    id: 'liveBackupStream',
+    icon: 'swap_horiz',
+    titleKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM',
+    descriptionKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM_DESCRIPTION',
+    requirements: [
+        {
+            check: 'live-backup-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.LIVE_BACKUP_RUNTIME_HINT`,
+        },
+    ],
+    searchKeywords: ['backup', 'failover', 'source', 'copy', 'live', 'stream'],
+    defaultOptions: { autoSwitch: true },
+    normalizeOptions: (value) => ({
+        autoSwitch: !isRecord(value) || value['autoSwitch'] !== false,
+    }),
+};
+
+/**
  * Sound converted on the server: a live stream whose sound the browser cannot
  * decode (AC-3, E-AC-3, DTS) is replayed through the server's FFmpeg relay,
  * which copies the picture and turns the sound into AAC. The desktop app has
@@ -401,6 +434,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
     CHANNEL_FRAMES_LAB,
+    LIVE_BACKUP_STREAM_LAB,
     SERVER_AUDIO_LAB,
 ];
 

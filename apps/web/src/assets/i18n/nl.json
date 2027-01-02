@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "De Bibliotheek leest de catalogi die de desktop-app heeft opgeslagen.",
                 "LIBRARY_SOURCE": "Xtream- of Stalker-bron",
                 "LIBRARY_SOURCE_HINT": "Voeg een Xtream-bron toe en laat die zijn films en series laden. Een Stalker-bron doet mee zodra de catalogus lokaal is opgeslagen (het experiment met lokale Stalker-catalogi). M3U-bronnen horen nog niet bij de Bibliotheek.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Kopieën van een zender worden gezocht in de catalogi die de desktop-app opslaat.",
                 "SERVER_AUDIO": "FFmpeg op je server",
                 "SERVER_AUDIO_HINT": "De Docker-image bevat FFmpeg. Installeer op een andere server FFmpeg en start de server opnieuw."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Details verbergen",
             "LIBRARY": "Bibliotheek",
             "LIBRARY_DESCRIPTION": "Films en series van al je Xtream-bronnen en van Stalker-bronnen met een opgeslagen catalogus als één catalogus. Eén kaart per titel, met filters op taal, genre, jaar en kwaliteit, en de bronnen die hem hebben. Bouwt een index in de app-database, die extra schijfruimte kost.",
-            "OPEN_LIBRARY": "Bibliotheek openen"
+            "OPEN_LIBRARY": "Bibliotheek openen",
+            "LIVE_BACKUP_STREAM": "Reservestream voor live zenders",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Toont welke andere Xtream-bronnen de live zender hebben waar je naar kijkt en laat je vanaf een daarvan verder kijken als de stream stopt."
         },
         "EXPLORE": {
             "TITLE": "Verkennen",
@@ -2225,6 +2228,22 @@
             "WAR": "Oorlog",
             "MUSIC": "Muziek",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Bronnen van deze zender",
+            "MAIN": "Hoofdbron",
+            "SIMILAR": "Vergelijkbare naam",
+            "SAME_PROVIDER": "Zelfde aanbieder",
+            "PLAYING_FROM": "Speelt af via {{name}}",
+            "TITLE": "Andere bronnen voor dit kanaal",
+            "SUBTITLE": "Hetzelfde kanaal in je andere afspeellijsten. De gids, favorieten en geschiedenis blijven bij het oorspronkelijke kanaal.",
+            "FIND_WORKING": "Werkende bron zoeken",
+            "FIND_WORKING_HINT": "Probeert de andere bronnen één voor één. Bronnen: {{count}}",
+            "SEARCH_AGAIN": "Opnieuw zoeken",
+            "NONE_PLAYED": "Geen andere bron speelde af. Geprobeerde bronnen: {{count}}",
+            "AUTO": "Automatisch een werkende bron zoeken",
+            "AUTO_HINT": "Als de stream uitvalt, worden de kopieën geprobeerd die zeker hetzelfde kanaal zijn.",
+            "SEARCHING": "Bron {{index}} van {{total}} wordt geprobeerd"
         }
     },
     "INFORMATION": "Informatie",

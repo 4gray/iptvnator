@@ -75,8 +75,8 @@ never disagree. Specs provide a fake reader.
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 (Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
 `for-you-runtime` (For you), `stalker-catalog-runtime`, `stalker-source`
-(local copy of Stalker catalogs) and `server-audio` (Sound converted on the
-server).
+(local copy of Stalker catalogs), `live-backup-runtime` (backup stream) and
+`server-audio` (Sound converted on the server).
 
 ### A setting that becomes a lab
 
@@ -157,6 +157,39 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   frame (`grabChannelFrameSource`); the player marks it `data-playing`
   while the session plays. MPV's native-view engine and external players do
   not capture yet.
+- Backup stream for live channels (`liveBackupStream`, desktop only, read
+  through `SettingsStore.liveBackupStreamLab` by `XtreamLiveBackup`): the
+  Xtream live layout asks `DB_FIND_LIVE_CHANNEL_COPIES`
+  (`live-channel-copies.operations.ts`) for the playing channel's copies
+  in the user's Xtream sources, its own source included (an HD and an SD
+  row are copies of each other). A copy is `reliable` by the same guide id,
+  or by the same name without language and quality labels
+  (`createCatalogLabelReader`, then `normalizeEpgNameFlexibly`, so numbers
+  stay: "Sport 1" is not "Sport 2") under the same language mark, and
+  `similar` when only the name agrees. Hidden categories, categories behind
+  a closed parental lock, M3U and Stalker sources take no part. The button
+  (`app-xtream-live-sources`) sits in the guide panel's toolbar
+  (`[epgToolbarAction]`), so it is outside the video and works with every
+  engine; it shows the number of sources, or the source's name while a copy
+  plays. Choosing a copy replaces only the stream fields of the playback
+  (`streamUrl`, `liveAutoTsUrl`, headers) through `XtreamLiveBackup.connect`:
+  the session key, `catalogIdentity`, guide, favourites and history stay the
+  original channel's, and archive playback is always the original's. The copy
+  is bound to the original stream URL, so any new tune or archive start ends
+  it. The panel is a CDK overlay with a fixed header, a scrolling list and
+  a footer. A search (`findWorking`) walks the copies one at a time and
+  stops on the first that reports `playbackStarted`; a copy that fails, or
+  shows nothing within `LIVE_COPY_START_TIMEOUT_MS`, gives way to the next.
+  Sources that played in this session go first and sources that failed go
+  last (`orderLiveCopies`). The search starts from the panel, from "Find a
+  working source" on the playback error screen
+  (the layout provides `PLAYBACK_SOURCE_SEARCH`, which the error screen reads), or by itself when
+  the stream fails and the lab option `liveBackupStreamOptions.autoSwitch`
+  is on (the default; the panel carries the switch). The automatic search
+  runs once per tuned channel and tries `reliable` copies only; the manual
+  one tries every copy. The web players report through the player view's events; Embedded MPV reports its session status to the same token (`connectEmbeddedMpvSourceSearch`) and offers the search on its own error overlay. External players take no part. A source named by
+  its URL is shown by host name only (`liveSourceLabel`), so a login in the
+  address never reaches the screen.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

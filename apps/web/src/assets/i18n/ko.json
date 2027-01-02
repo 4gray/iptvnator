@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "라이브러리는 데스크톱 앱이 저장한 카탈로그를 읽습니다.",
                 "LIBRARY_SOURCE": "Xtream 또는 Stalker 소스",
                 "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다.",
+                "LIVE_BACKUP_RUNTIME_HINT": "채널의 사본은 데스크톱 앱이 저장한 카탈로그에서 찾습니다.",
                 "SERVER_AUDIO": "서버의 FFmpeg",
                 "SERVER_AUDIO_HINT": "Docker 이미지에는 FFmpeg가 들어 있습니다. 다른 서버에서는 FFmpeg를 설치하고 서버를 다시 시작하세요."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "세부 정보 숨기기",
             "LIBRARY": "라이브러리",
             "LIBRARY_DESCRIPTION": "모든 Xtream 소스와 카탈로그가 저장된 Stalker 소스의 영화와 시리즈를 하나의 카탈로그로 보여 줍니다. 제목마다 카드 하나, 언어, 장르, 연도, 화질 필터와 해당 제목이 있는 소스를 표시합니다. 앱 데이터베이스에 색인을 만들어 디스크 공간을 사용합니다.",
-            "OPEN_LIBRARY": "라이브러리 열기"
+            "OPEN_LIBRARY": "라이브러리 열기",
+            "LIVE_BACKUP_STREAM": "라이브 채널용 예비 스트림",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "시청 중인 라이브 채널이 다른 어떤 Xtream 소스에 있는지 보여 주고, 스트림이 멈추면 그중 하나에서 이어서 볼 수 있습니다."
         },
         "EXPLORE": {
             "TITLE": "탐색",
@@ -2225,6 +2228,22 @@
             "WAR": "전쟁",
             "MUSIC": "음악",
             "WESTERN": "서부"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "이 채널의 소스",
+            "MAIN": "기본 소스",
+            "SIMILAR": "비슷한 이름",
+            "SAME_PROVIDER": "같은 제공업체",
+            "PLAYING_FROM": "{{name}}에서 재생 중",
+            "TITLE": "이 채널의 다른 소스",
+            "SUBTITLE": "다른 재생목록에 있는 같은 채널입니다. 편성표, 즐겨찾기, 기록은 원래 채널에 남습니다.",
+            "FIND_WORKING": "작동하는 소스 찾기",
+            "FIND_WORKING_HINT": "다른 소스를 하나씩 시도합니다. 소스 수: {{count}}",
+            "SEARCH_AGAIN": "다시 찾기",
+            "NONE_PLAYED": "다른 소스 중 재생된 것이 없습니다. 시도한 소스 수: {{count}}",
+            "AUTO": "작동하는 소스 자동으로 찾기",
+            "AUTO_HINT": "스트림이 끊기면 확실히 같은 채널인 사본을 시도합니다.",
+            "SEARCHING": "소스 {{index}}/{{total}} 시도 중"
         }
     },
     "INFORMATION": "정보",

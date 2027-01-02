@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "ライブラリはデスクトップアプリが保存したカタログを読み込みます。",
                 "LIBRARY_SOURCE": "Xtream または Stalker ソース",
                 "LIBRARY_SOURCE_HINT": "Xtream ソースを追加し、映画とシリーズを読み込ませてください。Stalker ソースは、カタログをローカルに保存すると対象になります（Stalker カタログのローカルコピーの実験機能）。M3U のソースはまだライブラリの対象外です。",
+                "LIVE_BACKUP_RUNTIME_HINT": "チャンネルのコピーは、デスクトップアプリが保存したカタログから検索されます。",
                 "SERVER_AUDIO": "サーバー上の FFmpeg",
                 "SERVER_AUDIO_HINT": "Docker イメージには FFmpeg が含まれています。ほかのサーバーでは FFmpeg をインストールしてサーバーを再起動してください。"
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "詳細を隠す",
             "LIBRARY": "ライブラリ",
             "LIBRARY_DESCRIPTION": "すべての Xtream ソースと、カタログを保存した Stalker ソースの映画とシリーズを 1 つのカタログにまとめます。タイトルごとに 1 枚のカードで、言語、ジャンル、年、画質のフィルターと、そのタイトルを持つソースを表示します。アプリのデータベースにインデックスを作成するため、ディスク容量を使います。",
-            "OPEN_LIBRARY": "ライブラリを開く"
+            "OPEN_LIBRARY": "ライブラリを開く",
+            "LIVE_BACKUP_STREAM": "ライブチャンネルの予備ストリーム",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "視聴中のライブチャンネルがほかのどの Xtream ソースにあるかを表示し、ストリームが止まったときにそのいずれかから続けて視聴できます。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2225,6 +2228,22 @@
             "WAR": "戦争",
             "MUSIC": "音楽",
             "WESTERN": "西部劇"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "このチャンネルのソース",
+            "MAIN": "メインのソース",
+            "SIMILAR": "似た名前",
+            "SAME_PROVIDER": "同じプロバイダー",
+            "PLAYING_FROM": "{{name}} から再生中",
+            "TITLE": "このチャンネルの他のソース",
+            "SUBTITLE": "他のプレイリストにある同じチャンネルです。番組表、お気に入り、履歴は元のチャンネルに残ります。",
+            "FIND_WORKING": "再生できるソースを探す",
+            "FIND_WORKING_HINT": "他のソースを順番に試します。ソース数: {{count}}",
+            "SEARCH_AGAIN": "もう一度探す",
+            "NONE_PLAYED": "他のソースはどれも再生できませんでした。試したソース数: {{count}}",
+            "AUTO": "再生できるソースを自動で探す",
+            "AUTO_HINT": "ストリームが止まったとき、確実に同じチャンネルのコピーを試します。",
+            "SEARCHING": "ソース {{index}}/{{total}} を試しています"
         }
     },
     "INFORMATION": "情報",

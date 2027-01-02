@@ -157,6 +157,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     storageRevealDataDirectory: 'STORAGE_REVEAL_DATA_DIRECTORY',
     dbMatchTitles: 'DB_MATCH_TITLES',
     dbFindTitleSources: 'DB_FIND_TITLE_SOURCES',
+    dbFindLiveChannelCopies: 'DB_FIND_LIVE_CHANNEL_COPIES',
     dbGetVodSourcePin: 'DB_GET_VOD_SOURCE_PIN',
     dbListVodSourcePins: 'DB_LIST_VOD_SOURCE_PINS',
     dbClearVodSourcePinsForPlaylist: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',

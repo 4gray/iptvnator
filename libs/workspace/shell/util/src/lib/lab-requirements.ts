@@ -162,6 +162,12 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         typeof window.electron?.dbSaveStalkerCatalogPage === 'function'
             ? 'ok'
             : 'unavailable',
+    /** The desktop app: copies are found in its SQLite catalog. */
+    'live-backup-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbFindLiveChannelCopies === 'function'
+            ? 'ok'
+            : 'unavailable',
     /** A Stalker portal to copy; each source is then started by hand. */
     'stalker-source': () => {
         const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);

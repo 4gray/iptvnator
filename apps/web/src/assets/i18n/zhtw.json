@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "媒體庫會讀取桌面應用程式儲存的目錄。",
                 "LIBRARY_SOURCE": "Xtream 或 Stalker 來源",
                 "LIBRARY_SOURCE_HINT": "新增一個 Xtream 來源並讓它載入電影和影集。Stalker 來源在其目錄儲存到本機後即可加入（Stalker 目錄本機副本實驗功能）。M3U 來源暫不包含在媒體庫中。",
+                "LIVE_BACKUP_RUNTIME_HINT": "頻道的副本會在桌面應用程式儲存的目錄中尋找。",
                 "SERVER_AUDIO": "伺服器上的 FFmpeg",
                 "SERVER_AUDIO_HINT": "Docker 映像檔已包含 FFmpeg。在其他伺服器上，請安裝 FFmpeg 並重新啟動伺服器。"
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "隱藏詳細資料",
             "LIBRARY": "媒體庫",
             "LIBRARY_DESCRIPTION": "將所有 Xtream 來源和已儲存目錄的 Stalker 來源的電影和影集合併為一個目錄。每個標題一張卡片，可依語言、類型、年份和畫質篩選，並顯示擁有該標題的來源。會在應用程式資料庫中建立索引，佔用額外磁碟空間。",
-            "OPEN_LIBRARY": "開啟媒體庫"
+            "OPEN_LIBRARY": "開啟媒體庫",
+            "LIVE_BACKUP_STREAM": "直播頻道的備用串流",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "顯示你正在觀看的直播頻道還存在於哪些其他 Xtream 來源中，並在串流停止時讓你從其中一個繼續觀看。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2225,6 +2228,22 @@
             "WAR": "戰爭",
             "MUSIC": "音樂",
             "WESTERN": "西部"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "此頻道的來源",
+            "MAIN": "主要來源",
+            "SIMILAR": "名稱相似",
+            "SAME_PROVIDER": "同一供應商",
+            "PLAYING_FROM": "正在從 {{name}} 播放",
+            "TITLE": "此頻道的其他來源",
+            "SUBTITLE": "您其他播放清單中的同一頻道。節目表、收藏和歷史記錄仍保留在原頻道。",
+            "FIND_WORKING": "尋找可用的來源",
+            "FIND_WORKING_HINT": "逐一嘗試其他來源。來源數：{{count}}",
+            "SEARCH_AGAIN": "重新尋找",
+            "NONE_PLAYED": "其他來源都無法播放。已嘗試的來源數：{{count}}",
+            "AUTO": "自動尋找可用的來源",
+            "AUTO_HINT": "播放失敗時，嘗試確定為同一頻道的副本。",
+            "SEARCHING": "正在嘗試第 {{index}} 個來源，共 {{total}} 個"
         }
     },
     "INFORMATION": "資訊",

@@ -40,6 +40,8 @@ describe('normalizeLabsSettings', () => {
             stalkerCatalog: false,
             webCatchUp: false,
             channelFrames: false,
+            liveBackupStream: false,
+            liveBackupStreamOptions: { autoSwitch: true },
             serverAudio: false,
         });
         // A lab without options keeps only its switch.

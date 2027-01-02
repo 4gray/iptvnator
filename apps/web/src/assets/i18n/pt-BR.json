@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos salvos pelo app de desktop.",
                 "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
                 "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca.",
+                "LIVE_BACKUP_RUNTIME_HINT": "As cópias de um canal são procuradas nos catálogos salvos pelo aplicativo de desktop.",
                 "SERVER_AUDIO": "FFmpeg no seu servidor",
                 "SERVER_AUDIO_HINT": "A imagem Docker inclui o FFmpeg. Em outro servidor, instale o FFmpeg e reinicie o servidor."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Ocultar detalhes",
             "LIBRARY": "Biblioteca",
             "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo salvo em um só catálogo. Um cartão por título, com filtros por idioma, gênero, ano e qualidade, e as fontes que o têm. Cria um índice no banco de dados do app, que ocupa espaço em disco.",
-            "OPEN_LIBRARY": "Abrir Biblioteca"
+            "OPEN_LIBRARY": "Abrir Biblioteca",
+            "LIVE_BACKUP_STREAM": "Fluxo reserva para canais ao vivo",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Mostra quais outras fontes Xtream têm o canal ao vivo que você está assistindo e permite continuar por uma delas quando o fluxo para."
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2225,6 +2228,22 @@
             "WAR": "Guerra",
             "MUSIC": "Música",
             "WESTERN": "Faroeste"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Fontes deste canal",
+            "MAIN": "Fonte principal",
+            "SIMILAR": "Nome parecido",
+            "SAME_PROVIDER": "Mesmo provedor",
+            "PLAYING_FROM": "Reproduzindo de {{name}}",
+            "TITLE": "Outras fontes deste canal",
+            "SUBTITLE": "O mesmo canal nas suas outras playlists. O guia, os favoritos e o histórico ficam com o canal original.",
+            "FIND_WORKING": "Encontrar uma fonte que funcione",
+            "FIND_WORKING_HINT": "Testa as outras fontes uma a uma. Fontes: {{count}}",
+            "SEARCH_AGAIN": "Buscar novamente",
+            "NONE_PLAYED": "Nenhuma outra fonte funcionou. Fontes testadas: {{count}}",
+            "AUTO": "Encontrar automaticamente uma fonte que funcione",
+            "AUTO_HINT": "Quando a transmissão falha, testa as cópias que são com certeza o mesmo canal.",
+            "SEARCHING": "Testando a fonte {{index}} de {{total}}"
         }
     },
     "INFORMATION": "Informação",

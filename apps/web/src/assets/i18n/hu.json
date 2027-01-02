@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "A Médiatár az asztali alkalmazás által mentett katalógusokat olvassa.",
                 "LIBRARY_SOURCE": "Xtream- vagy Stalker-forrás",
                 "LIBRARY_SOURCE_HINT": "Adjon hozzá egy Xtream-forrást, és hagyja betölteni a filmeket és sorozatokat. Egy Stalker-forrás akkor vesz részt, ha a katalógusa helyben el van mentve (a helyi Stalker-katalógusok kísérlete). Az M3U-források még nem részei a Médiatárnak.",
+                "LIVE_BACKUP_RUNTIME_HINT": "A csatorna másolatait az asztali alkalmazás által mentett katalógusokban keresi.",
                 "SERVER_AUDIO": "FFmpeg a szervereden",
                 "SERVER_AUDIO_HINT": "A Docker-kép tartalmazza az FFmpeget. Más szerveren telepítsd az FFmpeget, és indítsd újra a szervert."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Részletek elrejtése",
             "LIBRARY": "Médiatár",
             "LIBRARY_DESCRIPTION": "Az összes Xtream-forrás és a mentett katalógusú Stalker-források filmjei és sorozatai egy katalógusban. Címenként egy kártya, nyelv, műfaj, év és minőség szerinti szűrőkkel, és a forrásokkal, ahol megvan. Indexet épít az alkalmazás adatbázisában, ami lemezterületet foglal.",
-            "OPEN_LIBRARY": "Médiatár megnyitása"
+            "OPEN_LIBRARY": "Médiatár megnyitása",
+            "LIVE_BACKUP_STREAM": "Tartalék adás élő csatornákhoz",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Megmutatja, mely más Xtream-források tartalmazzák az éppen nézett élő csatornát, és lehetővé teszi, hogy az egyikről folytassa, ha az adás megáll."
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
@@ -2225,6 +2228,22 @@
             "WAR": "Háborús",
             "MUSIC": "Zenei",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "A csatorna forrásai",
+            "MAIN": "Fő forrás",
+            "SIMILAR": "Hasonló név",
+            "SAME_PROVIDER": "Ugyanaz a szolgáltató",
+            "PLAYING_FROM": "Lejátszás innen: {{name}}",
+            "TITLE": "A csatorna más forrásai",
+            "SUBTITLE": "Ugyanaz a csatorna a többi lejátszási listádban. A műsorújság, a kedvencek és az előzmények az eredeti csatornánál maradnak.",
+            "FIND_WORKING": "Működő forrás keresése",
+            "FIND_WORKING_HINT": "Sorban kipróbálja a többi forrást. Források: {{count}}",
+            "SEARCH_AGAIN": "Keresés újra",
+            "NONE_PLAYED": "Egyik másik forrás sem indult el. Kipróbált források: {{count}}",
+            "AUTO": "Működő forrás automatikus keresése",
+            "AUTO_HINT": "Ha az adás megszakad, azokat a másolatokat próbálja, amelyek biztosan ugyanaz a csatorna.",
+            "SEARCHING": "{{index}}. forrás próbája ({{total}} közül)"
         }
     },
     "INFORMATION": "Információk",

@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "Die Mediathek liest die Kataloge, die die Desktop-App gespeichert hat.",
                 "LIBRARY_SOURCE": "Xtream- oder Stalker-Quelle",
                 "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Kopien eines Senders werden in den Katalogen gesucht, die die Desktop-App speichert.",
                 "SERVER_AUDIO": "FFmpeg auf deinem Server",
                 "SERVER_AUDIO_HINT": "Das Docker-Image enthält FFmpeg. Auf einem anderen Server installiere FFmpeg und starte den Server neu."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Details ausblenden",
             "LIBRARY": "Mediathek",
             "LIBRARY_DESCRIPTION": "Filme und Serien all deiner Xtream-Quellen und der Stalker-Quellen mit gespeichertem Katalog als ein Katalog. Eine Karte pro Titel, mit Filtern nach Sprache, Genre, Jahr und Qualität und den Quellen, die ihn haben. Legt einen Index in der App-Datenbank an, der zusätzlichen Speicherplatz belegt.",
-            "OPEN_LIBRARY": "Mediathek öffnen"
+            "OPEN_LIBRARY": "Mediathek öffnen",
+            "LIVE_BACKUP_STREAM": "Ersatzstream für Live-Sender",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Zeigt, welche anderen Xtream-Quellen den laufenden Live-Sender führen, und lässt Sie von einer davon weiterschauen, wenn der Stream stoppt."
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -2225,6 +2228,22 @@
             "WAR": "Krieg",
             "MUSIC": "Musik",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Quellen dieses Senders",
+            "MAIN": "Hauptquelle",
+            "SIMILAR": "Ähnlicher Name",
+            "SAME_PROVIDER": "Gleicher Anbieter",
+            "PLAYING_FROM": "Läuft über {{name}}",
+            "TITLE": "Andere Quellen für diesen Sender",
+            "SUBTITLE": "Derselbe Sender in deinen anderen Playlists. Programm, Favoriten und Verlauf bleiben beim ursprünglichen Sender.",
+            "FIND_WORKING": "Funktionierende Quelle finden",
+            "FIND_WORKING_HINT": "Probiert die anderen Quellen nacheinander. Quellen: {{count}}",
+            "SEARCH_AGAIN": "Erneut suchen",
+            "NONE_PLAYED": "Keine andere Quelle lief. Geprüfte Quellen: {{count}}",
+            "AUTO": "Funktionierende Quelle automatisch finden",
+            "AUTO_HINT": "Bei einem Streamfehler werden die Kopien probiert, die sicher derselbe Sender sind.",
+            "SEARCHING": "Quelle {{index}} von {{total}} wird probiert"
         }
     },
     "INFORMATION": "Information",

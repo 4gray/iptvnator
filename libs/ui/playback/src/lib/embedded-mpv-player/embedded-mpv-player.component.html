@@ -53,8 +53,14 @@
                     [showSources]="
                         isErrored() && !isReconnecting() && !!revealSourceList()
                     "
+                    [searchOffer]="
+                        isReconnecting()
+                            ? null
+                            : (sourceSearch?.searchOffer() ?? null)
+                    "
                     (retryRequested)="retry()"
                     (sourcesRequested)="tryAnotherSource()"
+                    (searchRequested)="sourceSearch?.findWorking()"
                 />
             </div>
         } @else if (isLoading() && !stalled()) {

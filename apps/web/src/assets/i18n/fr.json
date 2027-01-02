@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "La Médiathèque lit les catalogues enregistrés par l'application de bureau.",
                 "LIBRARY_SOURCE": "Source Xtream ou Stalker",
                 "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Une source Stalker participe une fois son catalogue enregistré localement (l'expérience des catalogues Stalker locaux). Les sources M3U ne font pas encore partie de la Médiathèque.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Les copies d'une chaîne sont recherchées dans les catalogues enregistrés par l'application de bureau.",
                 "SERVER_AUDIO": "FFmpeg sur votre serveur",
                 "SERVER_AUDIO_HINT": "L'image Docker contient FFmpeg. Sur un autre serveur, installez FFmpeg et redémarrez le serveur."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Masquer les détails",
             "LIBRARY": "Médiathèque",
             "LIBRARY_DESCRIPTION": "Les films et séries de toutes vos sources Xtream et des sources Stalker au catalogue enregistré en un seul catalogue. Une carte par titre, avec des filtres par langue, genre, année et qualité, et les sources qui le proposent. Crée un index dans la base de l'application, qui occupe de l'espace disque.",
-            "OPEN_LIBRARY": "Ouvrir la Médiathèque"
+            "OPEN_LIBRARY": "Ouvrir la Médiathèque",
+            "LIVE_BACKUP_STREAM": "Flux de secours pour les chaînes en direct",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Indique quelles autres sources Xtream proposent la chaîne en direct que vous regardez et permet de continuer depuis l'une d'elles quand le flux s'arrête."
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -2225,6 +2228,22 @@
             "WAR": "Guerre",
             "MUSIC": "Musique",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Sources de cette chaîne",
+            "MAIN": "Source principale",
+            "SIMILAR": "Nom similaire",
+            "SAME_PROVIDER": "Même fournisseur",
+            "PLAYING_FROM": "Lecture depuis {{name}}",
+            "TITLE": "Autres sources pour cette chaîne",
+            "SUBTITLE": "La même chaîne dans vos autres playlists. Le guide, les favoris et l'historique restent avec la chaîne d'origine.",
+            "FIND_WORKING": "Trouver une source qui fonctionne",
+            "FIND_WORKING_HINT": "Essaie les autres sources une par une. Sources : {{count}}",
+            "SEARCH_AGAIN": "Chercher à nouveau",
+            "NONE_PLAYED": "Aucune autre source n'a fonctionné. Sources essayées : {{count}}",
+            "AUTO": "Trouver automatiquement une source qui fonctionne",
+            "AUTO_HINT": "Quand le flux échoue, essaie les copies qui sont à coup sûr la même chaîne.",
+            "SEARCHING": "Essai de la source {{index}} sur {{total}}"
         }
     },
     "INFORMATION": "Information",

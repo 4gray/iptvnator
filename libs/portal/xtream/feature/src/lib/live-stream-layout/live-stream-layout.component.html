@@ -208,6 +208,7 @@
                     [timelineSegments]="catchupTimelineSegments()"
                     [recordingMetadata]="recordingMetadata()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
+                    (playbackFailed)="liveBackup.onPlaybackFailed()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "
@@ -439,7 +440,9 @@
             (returnToLive)="returnToLivePlayback()"
             (selectedDateChange)="epgPanel.selectDate($event)"
             (collapsedChange)="epgPanel.setCollapsed($event)"
-        />
+        >
+            <app-xtream-live-sources epgToolbarAction />
+        </app-live-epg-panel>
     </div>
 </ng-template>
 

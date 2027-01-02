@@ -1,0 +1,259 @@
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: inline-flex;
+    // The count never shrinks; a source's name gives way to the channel's.
+    flex: 0 1 auto;
+    min-width: 56px;
+    max-width: 180px;
+}
+
+.live-sources-chip {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    cursor: pointer;
+    font: inherit;
+    @include controls.native-secondary-button(sm);
+
+    mat-icon {
+        flex: none;
+        font-size: 14px;
+        width: 1em;
+        height: 1em;
+    }
+}
+
+// Playing from a copy is a state the viewer should be able to see at a
+// glance, so the button wears the selection colour while it lasts. The same
+// look ties the button to its open panel.
+.live-sources-chip--copy,
+.live-sources-chip--open {
+    background: color-mix(in srgb, var(--app-selection-color) 16%, transparent);
+    color: var(--app-selection-text-color);
+}
+
+.live-sources-chip__text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+// The panel. The overlay's flexible bounding box caps its height; the list
+// is the one part that scrolls, under a header that stays.
+.live-sources {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    max-height: 100%;
+    min-height: 0;
+    padding: var(--app-space-2);
+    border-radius: var(--app-radius-2xl);
+    background: var(--app-widget-bg, #161a22);
+    outline: 1px solid var(--app-line-strong);
+    color: var(--app-on-surface);
+    font-size: var(--app-text-sm);
+    box-shadow: var(--app-elev-5);
+}
+
+.live-sources__header {
+    flex: none;
+    padding: var(--app-space-2) var(--app-space-2) var(--app-space-2-5);
+}
+
+.live-sources__title {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.live-sources__hint {
+    margin: var(--app-space-1) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.4;
+}
+
+.live-sources__list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+    min-height: 88px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.live-source {
+    appearance: none;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    min-height: 48px;
+    padding: var(--app-space-1-5) var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-lg);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible {
+        background: color-mix(in srgb, var(--app-on-surface) 6%, transparent);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &:disabled {
+        cursor: progress;
+        opacity: 0.6;
+    }
+}
+
+.live-source--on {
+    background: color-mix(in srgb, var(--app-selection-color) 14%, transparent);
+}
+
+// Radio mark: a ring, filled for the source that is playing.
+.live-source__mark {
+    box-sizing: border-box;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--app-eyebrow-color);
+    border-radius: 50%;
+
+    .live-source--on & {
+        border: 5px solid var(--app-selection-color);
+    }
+}
+
+.live-source__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.live-source__name {
+    overflow: hidden;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.live-source__note {
+    overflow: hidden;
+    color: var(--app-eyebrow-color);
+    font-size: var(--app-text-2xs);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.live-source__tag {
+    flex: none;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-on-surface) 8%, transparent);
+    color: var(--app-body-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+}
+
+.live-sources__footer {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-1);
+    padding: var(--app-space-2-5) var(--app-space-2) var(--app-space-1);
+    border-top: 1px solid var(--app-widget-border);
+}
+
+.live-sources__find {
+    @include controls.native-secondary-button;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-2);
+    cursor: pointer;
+    font: inherit;
+
+    mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+}
+
+.live-sources__auto {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    cursor: pointer;
+}
+
+.live-sources__auto-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.live-sources__auto-hint {
+    color: var(--app-eyebrow-color);
+    font-size: var(--app-text-2xs);
+}
+
+// The pane carries the position class, outside this component's scoping. The
+// overlay's `minHeight` is for the flip calculation only; as an inline style
+// it would stretch a short panel.
+::ng-deep .live-sources-pop--above,
+::ng-deep .live-sources-pop--below {
+    min-height: 0 !important;
+}
+
+// Pointer tail toward the button: a rotated square in the panel's own
+// surface and outline.
+::ng-deep .live-sources-pop--above .live-sources::after,
+::ng-deep .live-sources-pop--below .live-sources::after {
+    content: '';
+    position: absolute;
+    right: 22px;
+    width: 11px;
+    height: 11px;
+    background: var(--app-widget-bg, #161a22);
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+::ng-deep .live-sources-pop--below .live-sources::after {
+    top: -6px;
+    border-top: 1px solid var(--app-line-strong);
+    border-left: 1px solid var(--app-line-strong);
+}
+
+::ng-deep .live-sources-pop--above .live-sources::after {
+    bottom: -6px;
+    border-right: 1px solid var(--app-line-strong);
+    border-bottom: 1px solid var(--app-line-strong);
+}

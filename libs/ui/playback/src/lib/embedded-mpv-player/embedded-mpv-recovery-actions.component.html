@@ -1,3 +1,20 @@
+@if (searchOffer(); as offer) {
+    <button
+        mat-flat-button
+        class="embedded-mpv-player__sources"
+        type="button"
+        data-test-id="playback-find-source"
+        (click)="searchRequested.emit()"
+    >
+        <mat-icon>travel_explore</mat-icon>
+        <span>{{
+            (offer.exhausted
+                ? 'PORTALS.LIVE_BACKUP.SEARCH_AGAIN'
+                : 'PORTALS.LIVE_BACKUP.FIND_WORKING'
+            ) | translate
+        }}</span>
+    </button>
+}
 <button
     mat-flat-button
     class="embedded-mpv-player__retry"

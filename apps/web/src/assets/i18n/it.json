@@ -1146,6 +1146,7 @@
                 "LIBRARY_RUNTIME_HINT": "La Libreria legge i cataloghi salvati dall'app desktop.",
                 "LIBRARY_SOURCE": "Sorgente Xtream o Stalker",
                 "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Una sorgente Stalker partecipa quando il suo catalogo è salvato in locale (l'esperimento dei cataloghi Stalker locali). Le sorgenti M3U non fanno ancora parte della Libreria.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Le copie di un canale vengono cercate nei cataloghi salvati dall'app desktop.",
                 "SERVER_AUDIO": "FFmpeg sul tuo server",
                 "SERVER_AUDIO_HINT": "L'immagine Docker include FFmpeg. Su un altro server, installa FFmpeg e riavvia il server."
             },
@@ -1161,7 +1162,9 @@
             "HIDE_DETAILS": "Nascondi dettagli",
             "LIBRARY": "Libreria",
             "LIBRARY_DESCRIPTION": "I film e le serie di tutte le tue sorgenti Xtream e delle sorgenti Stalker con catalogo salvato in un unico catalogo. Una scheda per titolo, con filtri per lingua, genere, anno e qualità, e le sorgenti che lo contengono. Crea un indice nel database dell'app, che occupa spazio su disco.",
-            "OPEN_LIBRARY": "Apri Libreria"
+            "OPEN_LIBRARY": "Apri Libreria",
+            "LIVE_BACKUP_STREAM": "Flusso di riserva per i canali live",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Mostra quali altre sorgenti Xtream hanno il canale live che stai guardando e permette di continuare da una di esse quando il flusso si ferma."
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -2225,6 +2228,22 @@
             "WAR": "Guerra",
             "MUSIC": "Musica",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Sorgenti di questo canale",
+            "MAIN": "Sorgente principale",
+            "SIMILAR": "Nome simile",
+            "SAME_PROVIDER": "Stesso fornitore",
+            "PLAYING_FROM": "In riproduzione da {{name}}",
+            "TITLE": "Altre sorgenti per questo canale",
+            "SUBTITLE": "Lo stesso canale nelle tue altre playlist. Guida, preferiti e cronologia restano con il canale originale.",
+            "FIND_WORKING": "Trova una sorgente funzionante",
+            "FIND_WORKING_HINT": "Prova le altre sorgenti una alla volta. Sorgenti: {{count}}",
+            "SEARCH_AGAIN": "Cerca di nuovo",
+            "NONE_PLAYED": "Nessun'altra sorgente ha funzionato. Sorgenti provate: {{count}}",
+            "AUTO": "Trova automaticamente una sorgente funzionante",
+            "AUTO_HINT": "Quando il flusso si interrompe, prova le copie che sono sicuramente lo stesso canale.",
+            "SEARCHING": "Prova della sorgente {{index}} di {{total}}"
         }
     },
     "INFORMATION": "Informazioni",
