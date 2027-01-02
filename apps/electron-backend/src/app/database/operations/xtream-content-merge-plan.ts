@@ -31,7 +31,7 @@ type ContentMergeInsert = XtreamContentValue & {
 };
 
 /** `[row id, genre, raw category ID]`, the last two as they have to be. */
-export type ContentMergeDetail = [number, string | null, string | null];
+type ContentMergeDetail = [number, string | null, string | null];
 
 export interface ContentMergePlan {
     /** Row IDs of items the provider no longer lists. */
