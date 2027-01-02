@@ -27,6 +27,12 @@ does not add a new server API or certify codecs, device authorization, or
 the native provider service on older webOS; older service runtimes may need
 a separate home-server setup.
 
+Chromium 53 has no `BigInt`. The TV build replaces only the pinned
+`@noble/hashes/sha2.js` initialization block with its precomputed 32-bit
+words. If an upgrade changes that block, review it before updating the pin.
+The TV tests compare all six SHA-2 variants with Node, and the legacy
+browser test starts the built app with `BigInt` unavailable.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
