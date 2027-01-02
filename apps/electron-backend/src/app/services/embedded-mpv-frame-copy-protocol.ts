@@ -166,6 +166,8 @@ export interface HelperEventTarget {
     readonly id: string;
     snapshot: NativeEmbeddedMpvSessionSnapshot;
     frameSource: EmbeddedMpvFrameSource | null;
+    /** The helper's last `color-space` event; unset means sRGB. */
+    colorSpace?: EmbeddedMpvFrameSource['colorSpace'];
 }
 
 export interface HelperEventHandlers {
@@ -174,6 +176,26 @@ export interface HelperEventHandlers {
         sessionId: string,
         source: EmbeddedMpvFrameSource
     ) => void;
+}
+
+/**
+ * The helper switched its output gamut for the current source. Frames and
+ * canvas tag must agree, so the frame source is announced again.
+ */
+function applyColorSpace(
+    session: HelperEventTarget,
+    colorSpace: EmbeddedMpvFrameSource['colorSpace'],
+    handlers: HelperEventHandlers
+): void {
+    session.colorSpace = colorSpace;
+    if (!session.frameSource) return;
+    const { colorSpace: _previous, ...rest } = session.frameSource;
+    const source: EmbeddedMpvFrameSource = {
+        ...rest,
+        ...(colorSpace ? { colorSpace } : {}),
+    };
+    session.frameSource = source;
+    handlers.onFrameSourceChanged(session.id, source);
 }
 
 /** Apply one decoded helper stdout event to the session. */
@@ -198,11 +220,21 @@ export function applyHelperEvent(
                 height: Number(event.height ?? 0),
                 generation: Number(event.generation ?? 0),
                 readerPath: handlers.resolveReaderPath(),
+                ...(session.colorSpace
+                    ? { colorSpace: session.colorSpace }
+                    : {}),
             };
             session.frameSource = source;
             handlers.onFrameSourceChanged(session.id, source);
             break;
         }
+        case 'color-space':
+            applyColorSpace(
+                session,
+                event.value === 'display-p3' ? 'display-p3' : undefined,
+                handlers
+            );
+            break;
         case 'fatal':
             session.snapshot.status = 'error';
             session.snapshot.error = String(

@@ -61,6 +61,7 @@ export interface EmbeddedMpvFrameCopyAdapterOptions {
 interface FrameCopyRuntimeSession {
     id: string;
     readonly liveHlsOptions: readonly string[];
+    colorSpace?: EmbeddedMpvFrameSource['colorSpace'];
     acknowledgements: EmbeddedMpvCommandAck;
     child: ChildProcessWithoutNullStreams;
     snapshot: NativeEmbeddedMpvSessionSnapshot;
@@ -114,6 +115,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             helperLaunchFileSystem: this.options.helperLaunchFileSystem,
             helperPath,
             initialVolume,
+            mpvOptions: extraOptions,
             renderAtVideoSize: renderAtVideoSize === true,
             resolveRuntimeMode: this.options.resolveRuntimeMode,
             scale: this.options.getScaleFactor(),

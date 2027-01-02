@@ -17,7 +17,10 @@ jest.mock('child_process', () => ({
 }));
 
 import type { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
-import { frameCopyHwdecArgs } from './embedded-mpv-frame-copy-spawn';
+import {
+    frameCopyHwdecArgs,
+    frameCopyWideGamutArgs,
+} from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
 import {
     createFrameCopyAdapter,
@@ -168,6 +171,8 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             '--volume',
             '0.8',
             '--mpv-options-stdin',
+            // Host dependent: macOS adds the wide-gamut switch.
+            ...frameCopyWideGamutArgs(process.platform),
         ]);
         expect(child.stdin.written[0]).toBe('mpv-options\n');
     });
@@ -209,25 +214,22 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         [undefined, false],
         ['1', true],
         ['0', false],
-    ] as const)(
-        'deferred publish env %s -> flag %s',
-        (value, expected) => {
-            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
-            if (value === undefined) {
-                delete process.env[key];
-            } else {
-                process.env[key] = value;
-            }
-            try {
-                createSession();
-            } finally {
-                delete process.env[key];
-            }
-            expect(
-                spawnMock.mock.calls[0][1].includes('--deferred-publish')
-            ).toBe(expected);
+    ] as const)('deferred publish env %s -> flag %s', (value, expected) => {
+        const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+        if (value === undefined) {
+            delete process.env[key];
+        } else {
+            process.env[key] = value;
         }
-    );
+        try {
+            createSession();
+        } finally {
+            delete process.env[key];
+        }
+        expect(spawnMock.mock.calls[0][1].includes('--deferred-publish')).toBe(
+            expected
+        );
+    });
 
     it.each([
         ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],

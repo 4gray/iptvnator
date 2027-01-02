@@ -17,6 +17,7 @@
  *   iptvnator_mpv_helper --shm-base /impv-<id> --width 1280 --height 720
  *                        [--volume 0..1] [--hwdec auto]
  *                        [--mpv-options-stdin] [--render-at-video-size]
+ *                        [--wide-gamut display-p3]
  */
 #include <mpv/client.h>
 
@@ -166,6 +167,12 @@ struct HelperState {
      * scales the frame up. Subtitles are rasterised into the frame, so a
      * selected track renders at viewport size to keep them sharp. */
     bool renderAtVideoSize = false;
+    /* `--wide-gamut <primaries>`: render sources whose primaries exceed
+     * BT.709 into this gamut (the renderer canvas is tagged to match, see
+     * the `color-space` event). BT.709 sources keep mpv's default output,
+     * which an sRGB canvas shows without a gamut conversion. Empty = off. */
+    std::string wideGamutPrimaries;
+    bool wideGamutActive = false;
 
     std::atomic<bool> running{true};
 };
@@ -503,6 +510,28 @@ bool parseTrackSelection(const char* value, int64_t& out) {
 
 /* ---- mpv event loop (status semantics ported from embedded_mpv.mm) ------ */
 
+/* BT.601 primaries sit next to BT.709; only genuinely wider sources gain
+ * from a wide-gamut target. */
+bool isWideGamutPrimaries(const std::string& primaries) {
+    return !primaries.empty() && primaries != "bt.709" &&
+           primaries != "bt.470m" && primaries.rfind("bt.601", 0) != 0;
+}
+
+void applySourcePrimaries(const std::string& primaries) {
+    if (g_state.wideGamutPrimaries.empty()) return;
+    const bool wide = isWideGamutPrimaries(primaries);
+    if (wide == g_state.wideGamutActive) return;
+    g_state.wideGamutActive = wide;
+    const char* target = wide ? g_state.wideGamutPrimaries.c_str() : "auto";
+    /* Async: this runs on the event thread and must not wait for the core. */
+    mpv_set_property_async(g_state.mpv, 0, "target-prim", MPV_FORMAT_STRING,
+                           &target);
+    emitLine(JsonWriter()
+                 .str("event", "color-space")
+                 .str("value", wide ? g_state.wideGamutPrimaries : "srgb")
+                 .finish());
+}
+
 void handlePropertyChange(const mpv_event_property& property) {
     const std::string name = property.name ? property.name : "";
     SnapshotState& s = g_state.snapshot;
@@ -607,6 +636,11 @@ void handlePropertyChange(const mpv_event_property& property) {
         if (decoder == s.hardwareDecoder) return;
         s.hardwareDecoder = decoder;
         std::fprintf(stderr, "hwdec-current: %s\n", decoder.c_str());
+    } else if (name == "video-params/primaries" &&
+               property.format == MPV_FORMAT_STRING && property.data) {
+        const char* value = *static_cast<char**>(property.data);
+        applySourcePrimaries(value ? value : "");
+        return;
     } else if ((name == "video-format" || name == "audio-codec-name" ||
                 name == "audio-params/channels" || name == "file-format") &&
                property.format == MPV_FORMAT_STRING && property.data) {
@@ -1003,6 +1037,7 @@ struct HelperArgs {
     bool runtimeProbe = false;
     bool renderAtVideoSize = false;
     bool deferredPublish = false;
+    std::string wideGamut; /* target primaries for wide-gamut sources */
 };
 
 HelperArgs parseArgs(int argc, char** argv) {
@@ -1022,6 +1057,7 @@ HelperArgs parseArgs(int argc, char** argv) {
         else if (arg == "--runtime-probe") args.runtimeProbe = true;
         else if (arg == "--render-at-video-size") args.renderAtVideoSize = true;
         else if (arg == "--deferred-publish") args.deferredPublish = true;
+        else if (arg == "--wide-gamut") args.wideGamut = next();
     }
     args.width = std::max(16, args.width);
     args.height = std::max(16, args.height);
@@ -1292,6 +1328,9 @@ int main(int argc, char** argv) {
     mpv_observe_property(g_state.mpv, 25, "chapter-list", MPV_FORMAT_NODE);
     /* "no" means software decoding, the costliest way to play a stream. */
     mpv_observe_property(g_state.mpv, 26, "hwdec-current", MPV_FORMAT_STRING);
+    /* Decides the wide-gamut target per source (`--wide-gamut`). */
+    mpv_observe_property(g_state.mpv, 27, "video-params/primaries",
+                         MPV_FORMAT_STRING);
 
     g_state.pipeline.onGenerationChanged = [](const std::string& name,
                                               int width, int height,
@@ -1312,6 +1351,7 @@ int main(int argc, char** argv) {
     g_state.viewportWidth = args.width;
     g_state.viewportHeight = args.height;
     g_state.renderAtVideoSize = args.renderAtVideoSize;
+    g_state.wideGamutPrimaries = args.wideGamut;
     g_state.pipeline.setDeferredPublish(args.deferredPublish);
 
     std::string startError;
