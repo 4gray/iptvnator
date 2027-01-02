@@ -37,6 +37,13 @@ export const ABOUT_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         fallbackId: 'version',
     },
     {
+        id: 'whats-new',
+        section: 'about',
+        labelKey: 'WHATS_NEW.TITLE',
+        keywords: ['new', 'changes', 'release', 'changelog', 'novelties'],
+        fallbackId: 'version',
+    },
+    {
         id: 'tmdb-credits',
         section: 'about',
         labelKey: 'SETTINGS.TMDB_CREDITS',

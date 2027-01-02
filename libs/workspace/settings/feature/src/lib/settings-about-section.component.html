@@ -407,6 +407,19 @@
         </div>
     </section>
 
+    @if (whatsNewVersion(); as installed) {
+        <section
+            class="settings-section"
+            data-setting-id="whats-new"
+            tabindex="-1"
+        >
+            <div class="settings-section__header">
+                <h2>{{ 'WHATS_NEW.TITLE' | translate }}</h2>
+            </div>
+            <app-whats-new-section [version]="installed" />
+        </section>
+    }
+
     <section class="settings-section">
         <div class="settings-section__header">
             <h2>{{ 'SETTINGS.COMMUNITY' | translate }}</h2>

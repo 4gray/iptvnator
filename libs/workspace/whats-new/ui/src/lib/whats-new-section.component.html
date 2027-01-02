@@ -1,0 +1,55 @@
+@if (release(); as current) {
+    @if (releases().length > 1) {
+        <div
+            class="versions"
+            role="group"
+            [attr.aria-label]="'SETTINGS.VERSION' | translate"
+        >
+            @for (item of releases(); track item.version) {
+                <button
+                    type="button"
+                    class="versions__item"
+                    [class.versions__item--selected]="item === current"
+                    [attr.aria-pressed]="item === current"
+                    (click)="release.set(item)"
+                >
+                    {{ item.version }}
+                </button>
+            }
+        </div>
+    }
+
+    <ul class="cards">
+        @for (card of cards(); track card.id) {
+            <li class="card" data-test-id="whats-new-section-card">
+                <app-whats-new-art class="card__art" [art]="card.art" />
+                <div class="card__text">
+                    <h3>{{ card.titleKey | translate }}</h3>
+                    <p>{{ card.textKey | translate }}</p>
+                </div>
+            </li>
+        }
+    </ul>
+
+    <div class="more">
+        @if (alsoKeys().length) {
+            <div>
+                <h3>{{ 'WHATS_NEW.ALSO' | translate }}</h3>
+                <ul>
+                    @for (key of alsoKeys(); track key) {
+                        <li>{{ key | translate }}</li>
+                    }
+                </ul>
+            </div>
+        }
+        <button
+            mat-flat-button
+            type="button"
+            class="more__notes"
+            (click)="openNotes()"
+            data-test-id="whats-new-section-notes"
+        >
+            {{ 'WHATS_NEW.FULL_NOTES' | translate }}
+        </button>
+    </div>
+}

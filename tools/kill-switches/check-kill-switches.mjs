@@ -31,6 +31,8 @@ const PRODUCTION_PATHSPECS = [
     ':!**/testing/*',
     ':!**/test-stubs/*',
     'tv-shell/android/app/src/main/assets/tvshell/*.js',
+    'apps/tv-webos-service/*.cjs',
+    ':!apps/tv-webos-service/*.test.cjs',
 ];
 
 const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;

@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { revealInScroller } from '@iptvnator/tv/ui';
 
 /**
- * Media id behind a Home card's focus key: the id itself for Continue
- * watching, `["home", rail, id]` on the other rails.
+ * Keep the logical key on Continue watching. Unwrap the media id from
+ * `["home", rail, id]` on the other rails.
  */
 function cardId(key: string): string {
     try {

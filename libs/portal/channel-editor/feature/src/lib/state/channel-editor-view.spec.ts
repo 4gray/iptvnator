@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { emptyChannelVisibility } from '@iptvnator/shared/interfaces';
+import { PHONE_VIEWPORT_QUERY } from '@iptvnator/ui/breakpoints';
 import { editorCatalog } from '../testing/editor-catalog.fixture';
 import { ChannelEditorView } from './channel-editor-view';
 import { ChannelEditorStore } from './channel-editor.store';
@@ -146,5 +147,28 @@ describe('ChannelEditorView', () => {
         expect(view.displayName('UK: Alpha HD')).toBe('UK: Alpha HD');
         view.cleanNames.set(true);
         expect(view.displayName('UK: Alpha HD')).toBe('Alpha');
+    });
+
+    it('opens as the board, and as the list on a phone', () => {
+        expect(view.layout()).toBe('board');
+
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query === PHONE_VIEWPORT_QUERY,
+        })) as unknown as typeof window.matchMedia;
+        try {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    ChannelEditorStore,
+                    ChannelEditorView,
+                    { provide: ChannelVisibilityService, useValue: {} },
+                    { provide: NotificationService, useValue: {} },
+                ],
+            });
+            expect(TestBed.inject(ChannelEditorView).layout()).toBe('list');
+        } finally {
+            window.matchMedia = original;
+        }
     });
 });

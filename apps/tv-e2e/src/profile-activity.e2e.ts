@@ -16,6 +16,7 @@ import {
     xtream,
     moreAction,
     backFromPlayback,
+    cardAction,
 } from './helpers';
 
 const server = tvOrigins.library;
@@ -707,4 +708,95 @@ test('a server-committed begin reply held during profile switch cannot publish i
     expect(
         (await rows(request, 'shared'))[0].state.resume.positionSeconds
     ).toBe(4);
+});
+// Hold only the synthetic full read so the preview's independent first page is observable.
+test('library read rollback waits for full activity without requesting compact pages', async ({
+    page,
+}) => {
+    await page.addInitScript(() =>
+        localStorage.setItem(
+            'iptvnator.tv.disableLibraryReadOptimizations',
+            '1'
+        )
+    );
+    await connect(page);
+    await choose(page, robin);
+    let previews = 0;
+    page.on('request', (request) => {
+        if (new URL(request.url()).pathname.endsWith('/resume-preview'))
+            previews++;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const full = page.waitForRequest('**/v1/activity/sources/*/items?*');
+    await page.route('**/v1/activity/sources/*/items?*', async (route) => {
+        await gate;
+        await route.continue();
+    });
+    const row = page
+        .locator('.resume-card')
+        .filter({ hasText: 'Synthetic remote movie' });
+    try {
+        await enable(page, robin, false);
+        await full;
+        await nav(page, 'Home');
+        await expect(row).toHaveCount(0);
+    } finally {
+        release();
+    }
+    await expect(row).toBeVisible();
+    expect(previews).toBe(0);
+});
+
+test('selected compact resume arrives before full activity and preserves local state', async ({
+    page,
+}, testInfo) => {
+    await connect(page);
+    await choose(page, robin);
+    const previewScopes: string[] = [];
+    let releaseFull!: () => void;
+    const fullGate = new Promise<void>((resolve) => {
+        releaseFull = resolve;
+    });
+    await page.route('**/v1/activity/sources/*/items?*', async (route) => {
+        await fullGate;
+        await route.continue();
+    });
+    page.on('response', (response) => {
+        const url = new URL(response.url());
+        if (response.ok() && url.pathname.endsWith('/resume-preview'))
+            previewScopes.push(url.searchParams.get('scope') || 'shared');
+    });
+    try {
+        await enable(page, robin, false);
+        await nav(page, 'Home');
+        const row = page
+            .locator('.resume-card')
+            .filter({ hasText: 'Synthetic remote movie' });
+        await expect(row).toBeVisible();
+        expect(previewScopes).toEqual([robin.scope]);
+        expect((await state(page, robin))?.positions).toEqual({});
+        expect((await state(page, robin))?.history).toEqual([]);
+        await page.screenshot({
+            path: testInfo.outputPath('compact-resume-home.png'),
+        });
+        await cardAction(page, row);
+        await expect
+            .poll(() =>
+                page
+                    .locator('video')
+                    .evaluate(
+                        (video: HTMLVideoElement) =>
+                            !video.seeking && video.currentTime >= 8
+                    )
+            )
+            .toBe(true);
+        await backFromPlayback(page);
+    } finally {
+        releaseFull();
+    }
+    await settings(page);
+    await expect(activity(page).getByRole('status')).toHaveText(
+        'Server progress received'
+    );
 });

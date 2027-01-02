@@ -76,6 +76,21 @@ describe('StandbyViewComponent', () => {
         expect(host.querySelectorAll('.standby__ring')).toHaveLength(3);
     });
 
+    it('drops a drawing that fails to load and tries the next one', () => {
+        const image = () =>
+            host.querySelector<HTMLImageElement>('.standby__mascot-image');
+        image()?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(image()).toBeNull();
+        expect(host.querySelector('.standby__waves')).not.toBeNull();
+
+        fixture.componentInstance.mascot.set('favorites');
+        fixture.detectChanges();
+        expect(image()?.getAttribute('src')).toBe(
+            'assets/images/mascot/favorites.webp'
+        );
+    });
+
     it('centres a long block on request', () => {
         const view = host.querySelector('app-standby-view');
         expect(view?.classList).not.toContain('app-standby-view--center');

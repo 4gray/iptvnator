@@ -34,7 +34,7 @@
         </button>
     </header>
 
-    <label class="switcher__search">
+    <label class="switcher__search" [hidden]="noSources()">
         <mat-icon aria-hidden="true">search</mat-icon>
         <input
             appImeInput
@@ -146,13 +146,23 @@
             }
         </div>
     </div>
-    @if (!options().length) {
+    @if (noSources()) {
+        <app-state-view
+            class="switcher__no-sources"
+            size="panel"
+            icon="playlist_add"
+            [heading]="'HOME.PLAYLISTS.NO_SOURCES_YET' | translate"
+            [actionLabel]="'WORKSPACE.SHELL.ADD_PLAYLIST' | translate"
+            actionIcon="add"
+            (action)="addPlaylist()"
+        />
+    } @else if (!options().length) {
         <p class="switcher__empty" role="status">
             {{ 'WORKSPACE.SWITCHER.NO_MATCHES' | translate }}
         </p>
     }
 
-    <footer class="switcher__footer">
+    <footer class="switcher__footer" [hidden]="noSources()">
         <span class="switcher__hints" aria-hidden="true">
             <kbd>↑↓</kbd>{{ 'WORKSPACE.SWITCHER.HINT_SELECT' | translate }}
             <kbd>↵</kbd>{{ 'WORKSPACE.SWITCHER.HINT_OPEN' | translate }}

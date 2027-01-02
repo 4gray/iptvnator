@@ -1,0 +1,69 @@
+<section
+    class="whats-new"
+    aria-labelledby="whats-new-heading"
+    data-test-id="whats-new-card"
+>
+    <header class="whats-new__header">
+        <h2 class="whats-new__heading" id="whats-new-heading">
+            {{ 'WHATS_NEW.CARD_HEADING' | translate: { version: version() } }}
+        </h2>
+        <button
+            mat-icon-button
+            type="button"
+            class="whats-new__close"
+            [attr.aria-label]="'CLOSE' | translate"
+            (click)="closed.emit()"
+            data-test-id="whats-new-close"
+        >
+            <mat-icon>close</mat-icon>
+        </button>
+    </header>
+
+    @if (card(); as current) {
+        <app-whats-new-art class="whats-new__art" [art]="current.art" />
+        <div class="whats-new__body" aria-live="polite">
+            <h3 data-test-id="whats-new-title">
+                {{ current.titleKey | translate }}
+            </h3>
+            <p>{{ current.textKey | translate }}</p>
+        </div>
+    }
+
+    <footer class="whats-new__footer">
+        @if (cards().length > 1) {
+            <span
+                class="whats-new__dots"
+                role="img"
+                [attr.aria-label]="
+                    'WHATS_NEW.STEP'
+                        | translate
+                            : { current: step() + 1, total: cards().length }
+                "
+            >
+                @for (item of cards(); track item.id) {
+                    <span
+                        [class.whats-new__dot--current]="$index === step()"
+                    ></span>
+                }
+            </span>
+        }
+        <button
+            mat-button
+            type="button"
+            class="whats-new__all"
+            (click)="showAll()"
+            data-test-id="whats-new-all"
+        >
+            {{ 'WHATS_NEW.ALL_CHANGES' | translate }}
+        </button>
+        <button
+            mat-flat-button
+            type="button"
+            class="whats-new__next"
+            (click)="next()"
+            data-test-id="whats-new-next"
+        >
+            {{ (last() ? 'WHATS_NEW.DONE' : 'WHATS_NEW.NEXT') | translate }}
+        </button>
+    </footer>
+</section>

@@ -37,6 +37,36 @@ const tick: Extract<ActivityOperation, { kind: 'checkpoint' }> = {
     sequence: 1,
     resume: { positionSeconds: 25, durationSeconds: 100 },
 };
+
+function verifyProfileActivity(
+    server: SqliteActivityServerStore,
+    kids: ActivityAddress
+) {
+    const source = {
+        sourceId: 'source',
+        provider: 'xtream' as const,
+        sourceIncarnation: 'first',
+    };
+    assert.equal(server.list('nas', source, '', kids.scope).entries.length, 0);
+    server.apply(kids, { ...begin, operationId: 'kids-begin' });
+    server.apply(kids, { ...tick, operationId: 'kids-tick' });
+    const preview = (scope: ActivityAddress['scope']) =>
+        server.resumePreview('nas', source, '"synthetic"', scope, 1);
+    assert.deepEqual(preview(kids.scope).entries, [
+        { address: kids, state: server.read(kids) },
+    ]);
+    assert.deepEqual(preview(address.scope).entries, []);
+    server.apply(kids, {
+        kind: 'reset',
+        operationId: 'kids-reset',
+        deviceId: 'phone',
+        expectedRevision: 2,
+    });
+    assert.deepEqual(preview(kids.scope).entries, []);
+    assert.equal(server.list('nas', source, '', kids.scope).entries.length, 1);
+    assert.equal(server.read(address).revision, 4);
+}
+
 async function main() {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-activity-'));
     const path = join(directory, 'activity.db');
@@ -227,11 +257,6 @@ async function main() {
             ...address,
             scope: 'profile:11111111-1111-4111-8111-111111111111',
         };
-        const source = {
-            sourceId: 'source',
-            provider: 'xtream' as const,
-            sourceIncarnation: 'first',
-        };
         await local.mutate(kids, () => ({
             state: emptyActivityState(),
             pending: [],
@@ -243,16 +268,7 @@ async function main() {
             ['profile:11111111-1111-4111-8111-111111111111', 'shared']
         );
         assert.deepEqual((await local.read(kids))?.state, emptyActivityState());
-        assert.equal(
-            server.list('nas', source, '', kids.scope).entries.length,
-            0
-        );
-        server.apply(kids, { ...begin, operationId: 'kids-begin' });
-        assert.equal(
-            server.list('nas', source, '', kids.scope).entries.length,
-            1
-        );
-        assert.equal(server.read(address).revision, 4);
+        verifyProfileActivity(server, kids);
         for (const { name, rows } of legacy) {
             assert.deepEqual(
                 database

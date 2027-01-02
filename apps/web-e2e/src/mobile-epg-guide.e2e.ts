@@ -6,8 +6,8 @@ import {
 
 /**
  * The programme guide on a touch phone: no keyboard hints, no zoom slider,
- * and a channel column narrow enough to leave the programmes most of the
- * width.
+ * the two fields on one row, and a channel column narrow enough to leave the
+ * programmes most of the width.
  */
 test.use({
     viewport: { width: 390, height: 844 },
@@ -25,7 +25,7 @@ test.skip(
 test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', async ({
     page,
     pwaMocks,
-}) => {
+}, testInfo) => {
     await interceptPwaProviderRequests(page);
     await page.goto('/');
     await addXtreamPortal(page, 'Phone Guide Portal', pwaMocks);
@@ -55,6 +55,27 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
     await expect(page.locator('.now-playing__close kbd')).toBeHidden();
     await expect(guide.locator('.epg-guide-row__num').first()).toBeHidden();
 
+    // The two fields share a row, and the switch shows its label: no
+    // tooltip names it on a touch screen.
+    const fields = guide.locator('.guide-toolbar__input');
+    await expect(fields).toHaveCount(2);
+    const [filterBox, searchBox] = [
+        await fields.nth(0).boundingBox(),
+        await fields.nth(1).boundingBox(),
+    ];
+    expect(searchBox!.y).toBe(filterBox!.y);
+    expect(filterBox!.width).toBeGreaterThan(140);
+    expect(searchBox!.x + searchBox!.width).toBeLessThanOrEqual(390);
+    const toggle = await guide.locator('.guide-toolbar__toggle').boundingBox();
+    expect(toggle!.y + toggle!.height).toBeLessThanOrEqual(filterBox!.y);
+    await expect(guide.locator('.guide-toolbar__toggle span')).toBeInViewport();
+    // A channel name may take two lines of its 132px column.
+    await expect(guide.locator('.epg-guide-row__name b').first()).toHaveCSS(
+        'white-space',
+        'normal'
+    );
+    await page.screenshot({ path: testInfo.outputPath('phone-guide.png') });
+
     const cell = await guide
         .locator('.epg-guide-row__channel-cell')
         .first()
@@ -71,4 +92,12 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
     await expect.poll(cellWidth).toBe(232);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(cellWidth).toBe(132);
+
+    // A landscape phone keeps the toolbar on one scrolling row, where the
+    // fields hold their own widths instead of sharing what is left.
+    await page.setViewportSize({ width: 568, height: 320 });
+    const fieldWidth = (index: number) =>
+        fields.nth(index).evaluate((el) => el.getBoundingClientRect().width);
+    await expect.poll(() => fieldWidth(0)).toBeGreaterThanOrEqual(120);
+    await expect.poll(() => fieldWidth(1)).toBeGreaterThanOrEqual(120);
 });

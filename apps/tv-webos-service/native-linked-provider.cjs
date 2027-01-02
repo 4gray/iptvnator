@@ -89,11 +89,26 @@ function registerLinkedProvider(service,appId,store,transport,lookup){
             var remaining=deadline-Date.now();
             if(remaining<=0)return answer(new Error('Native provider request timed out.'));
             if (op.target.host) headers.Host = op.target.host;
-            try{message.cancelLibrary=send(op.target,path,method,headers,body,max,remaining,function(error,result){
+            var cancelled=false,deferred,stopTransport;
+            message.cancelLibrary=function(){
+                if(cancelled||finished)return;
+                cancelled=true;
+                clearImmediate(deferred);
+                if(stopTransport)stopTransport();
+                answer(new Error('Native provider request cancelled.'));
+            };
+            try{stopTransport=send(op.target,path,method,headers,body,max,remaining,function(error,result){
+                if(cancelled||finished)return;
                 if(error)return answer(error);
                 if(result.status<200||result.status>=300)return answer(null,result);
-                try{callback(result);}catch(_){answer(new Error('Linked provider account changed or metadata is invalid.'));}
-            });}catch(_){answer(new Error('Native provider connection failed.'));}
+                // Node releases a completed response's keep-alive socket after
+                // the end callback. Let the agent reclaim it before chaining.
+                deferred=setImmediate(function(){
+                    if(cancelled||finished)return;
+                    if(Date.now()>=deadline)return answer(new Error('Native provider request timed out.'));
+                    try{callback(result);}catch(_){answer(new Error('Linked provider account changed or metadata is invalid.'));}
+                });
+            },true);}catch(_){answer(new Error('Native provider connection failed.'));}
         }
         function identity(next){
             var identityHeaders={Accept:'application/json'};

@@ -330,3 +330,39 @@ app-dialog-shell.app-dialog--browse {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+// Phone: a form, a list or a picker (`dialogSize('md' | 'lg')`) is a
+// full-screen dialog. The pane's width and limits are the opener's inline
+// styles, hence `!important`. The header keeps clear of the status bar and
+// the footer of the home indicator; the body takes the space between them
+// and is the only scroller. A confirmation (`sm`) stays a centred window.
+@include bp.width-below(phone) {
+    .cdk-overlay-pane.app-dialog-pane--phone-full {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+
+        .mat-mdc-dialog-surface {
+            border: 0;
+            border-radius: 0;
+        }
+
+        .mat-mdc-dialog-surface :has(app-dialog-shell),
+        app-dialog-shell {
+            flex: 1 1 auto;
+        }
+
+        app-dialog-shell {
+            max-height: none;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .app-dialog__header ~ .app-dialog__close {
+            top: calc(
+                var(--app-dialog-close-top, 14px) + env(safe-area-inset-top)
+            );
+        }
+    }
+}

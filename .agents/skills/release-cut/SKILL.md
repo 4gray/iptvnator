@@ -26,7 +26,8 @@ pnpm run i18n:check
 
 ## Generate
 
-1. Set `package.json.version`.
+1. Set `package.json.version`. Minor release: check its [What's new cards](../../../docs/architecture/release-pipeline.md#whats-new-cards)
+   (`pnpm nx test workspace-whats-new-ui`).
 2. Run `pnpm run release:notes:changelog`; review the updated changelog and
    `tools/release/release-index.json`. Check it with `pnpm run release:index:check`.
 3. Minor release: run `pnpm run release:notes:blog` and finish every editorial
