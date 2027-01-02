@@ -14,6 +14,7 @@ import { focusIfFocusLost } from './focus-handoff';
 import { isLiveSidebarShortcut } from './keyboard';
 import { injectLiveCompactViewport } from './live-compact-viewport';
 import { PortalRailSection } from './navigation/portal-rail-links';
+import { injectRemoteLayer } from './remote-layer';
 
 /**
  * Sections whose categories rail belongs to a live layout and folds with its
@@ -96,13 +97,20 @@ export class CatalogCategoriesFoldService {
         }
     });
 
+    private readonly remoteLayer = injectRemoteLayer();
+
     /**
      * A mouse-driven window in the compact band. A touch tablet there goes
      * by its stored choice: it already starts folded, and a pinned rail
-     * must last across a restart.
+     * must last across a restart. So does a TV, whose large interface size
+     * is a 960px viewport: the remote walks the rail and the posters as two
+     * columns.
      */
     private readonly compactWindow = computed(
-        () => this.compactViewport() && !this.touchTablet()
+        () =>
+            this.compactViewport() &&
+            !this.touchTablet() &&
+            !this.remoteLayer()
     );
 
     readonly folded = computed(() => {

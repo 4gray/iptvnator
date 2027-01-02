@@ -1050,8 +1050,10 @@ and operates a timeline programme from the keyboard.
   over a player. With it the rail's hide chevron works on those views too
   (`canBeHidden`) and hands the focus to the handle.
   In a mouse-driven window of the compact desktop band (see UI-67 below;
-  a touch tablet there keeps its stored choice) the catalog rail is folded
-  whatever is stored: beside it a 900px window had two posters in a row and
+  a touch tablet there keeps its stored choice, and so does a page driven
+  by a TV remote, `injectRemoteLayer`: the TV shell's large interface size
+  is a 960px viewport, and `tv-shell/tests/tv-remote.mjs` walks the rail and
+  the posters as two columns) the catalog rail is folded whatever is stored: beside it a 900px window had two posters in a row and
   a title's player 511px. The fold is derived, not stored. The dropdown's
   "show categories panel", `Cmd/Ctrl+B` and the restore handle show the rail
   there until it is hidden again or the viewport leaves and re-enters the

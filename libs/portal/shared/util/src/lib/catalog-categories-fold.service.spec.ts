@@ -9,6 +9,7 @@ import {
 } from './catalog-categories-fold.service';
 import { LIVE_CATEGORIES_POPOVER } from './live-categories-popover.token';
 import { LIVE_COMPACT_VIEWPORT_QUERY } from './live-compact-viewport';
+import { REMOTE_LAYER_CLASS } from './remote-layer';
 
 /**
  * A `matchMedia` for the queries of the fold: `wide` (past the phone
@@ -150,6 +151,28 @@ describe('CatalogCategoriesFoldService', () => {
         expect(localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)).toBe(
             'hidden'
         );
+    });
+
+    it('leaves a remote-driven TV in the band to its stored choice', async () => {
+        const root = document.documentElement;
+        root.classList.add(REMOTE_LAYER_CLASS);
+        try {
+            media = stubMatchMedia({ ...DESKTOP, compact: true });
+            const fold = TestBed.inject(CatalogCategoriesFoldService);
+            expect(fold.folded()).toBe(false);
+            fold.hide();
+            expect(
+                localStorage.getItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY)
+            ).toBe('hidden');
+            fold.show();
+
+            // The couch mode switches off: the window is a small one again.
+            root.classList.remove(REMOTE_LAYER_CLASS);
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(fold.folded()).toBe(true);
+        } finally {
+            root.classList.remove(REMOTE_LAYER_CLASS);
+        }
     });
 
     it('leaves a touch tablet in the band to its stored choice', () => {
