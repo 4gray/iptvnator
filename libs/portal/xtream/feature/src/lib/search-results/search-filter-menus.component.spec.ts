@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    injectPhoneViewport,
+    injectViewportBelow,
     SearchFilterMenuChange,
     SearchFilterMenuItem,
     SearchFilterMenusComponent,
@@ -91,13 +91,15 @@ describe('SearchFilterMenusComponent', () => {
     });
 });
 
-describe('injectPhoneViewport', () => {
+describe('injectViewportBelow', () => {
     const original = window.matchMedia;
     afterEach(() => (window.matchMedia = original));
 
     it('is false where there is no matchMedia', () => {
         window.matchMedia = undefined as unknown as typeof window.matchMedia;
-        const phone = TestBed.runInInjectionContext(injectPhoneViewport);
+        const phone = TestBed.runInInjectionContext(() =>
+            injectViewportBelow('phone')
+        );
         expect(phone()).toBe(false);
     });
 
@@ -111,7 +113,9 @@ describe('injectPhoneViewport', () => {
         };
         window.matchMedia = (() =>
             query) as unknown as typeof window.matchMedia;
-        const phone = TestBed.runInInjectionContext(injectPhoneViewport);
+        const phone = TestBed.runInInjectionContext(() =>
+            injectViewportBelow('phone')
+        );
         expect(phone()).toBe(true);
 
         query.matches = false;

@@ -14,8 +14,9 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
-    PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,
+    ViewportWidth,
+    widthBelow,
 } from '@iptvnator/ui/breakpoints';
 
 export interface SearchFilterMenuItem {
@@ -29,9 +30,9 @@ export interface SearchFilterMenuChange {
     readonly value: boolean;
 }
 
-/** Whether the window is phone wide; follows rotation and resizing. */
-export function injectPhoneViewport(): Signal<boolean> {
-    const query = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+/** Whether the window is narrower than `width`; follows resizing. */
+export function injectViewportBelow(width: ViewportWidth): Signal<boolean> {
+    const query = viewportMediaQuery(widthBelow(width));
     const matches = signal(query?.matches ?? false);
     if (query) {
         const onChange = () => matches.set(query.matches);
@@ -44,9 +45,9 @@ export function injectPhoneViewport(): Signal<boolean> {
 }
 
 /**
- * The search filters of a phone: the content types behind one button that
- * names the choice, the rarely changed options behind an icon. The row of
- * checkboxes they replace took a third of the screen.
+ * The search filters of a narrow window: the content types behind one button
+ * that names the choice, the rarely changed options behind an icon. The rows
+ * of checkboxes they replace took a third of a phone screen.
  */
 @Component({
     selector: 'app-search-filter-menus',

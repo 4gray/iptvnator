@@ -31,7 +31,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
-    injectPhoneViewport,
+    injectViewportBelow,
     SearchFilterMenuItem,
     SearchFilterMenusComponent,
 } from './search-filter-menus.component';
@@ -543,8 +543,14 @@ export class SearchResultsComponent implements AfterViewInit {
         });
     }
 
-    /** A phone swaps the rows of checkboxes for two menus. */
-    readonly compactFilters = injectPhoneViewport();
+    /**
+     * Where the checkboxes no longer fit beside the title, two menus take
+     * their place: on a phone, and for the global search's five checkboxes
+     * in any window narrower than a desktop one.
+     */
+    readonly compactFilters = injectViewportBelow(
+        this.isGlobalSearch ? 'desktop' : 'phone'
+    );
     readonly filterMenuTypes = computed<SearchFilterMenuItem[]>(() =>
         this.filterConfig.map(({ key, translationKey }) => ({
             key,

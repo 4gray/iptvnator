@@ -3,6 +3,8 @@ type: fix
 area: ui
 ---
 
-On a phone the search page no longer spends a third of the screen on
-checkboxes: the content types sit in one menu next to the title, and the
-"Visible categories only" and "Group results by source" options in a second.
+The search pages use less room for their filters. The global search keeps
+its checkboxes on the title row instead of two rows below it, and in a
+narrow window or on a phone they fold into two menus: the content types next
+to the title, the "Visible categories only" and "Group results by source"
+options behind an options button.

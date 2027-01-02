@@ -33,7 +33,7 @@
 >
     <!-- Type filters -->
     <ng-container filters>
-        @if (!isGlobalSearch && !compactFilters()) {
+        @if (!compactFilters()) {
             @for (filter of filterConfig; track filter.key) {
                 <mat-checkbox
                     [ngModel]="filters()[filter.key]"
@@ -53,54 +53,21 @@
                 (typeChange)="updateFilter($any($event.key), $event.value)"
                 (optionChange)="updateOption($event.key, $event.value)"
             />
-        } @else if (!isGlobalSearch) {
+        } @else {
             <mat-checkbox
                 [ngModel]="excludeHidden()"
                 (ngModelChange)="toggleExcludeHidden($event)"
             >
                 {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
             </mat-checkbox>
-        }
-    </ng-container>
-
-    <ng-container subheader>
-        @if (isGlobalSearch && !compactFilters()) {
-            <div class="global-search-subheader">
-                <div class="global-search-controls">
-                    <div class="global-search-filters">
-                        @for (filter of filterConfig; track filter.key) {
-                            <mat-checkbox
-                                [ngModel]="filters()[filter.key]"
-                                (ngModelChange)="
-                                    updateFilter(filter.key, $event)
-                                "
-                            >
-                                {{ filter.translationKey | translate }}
-                            </mat-checkbox>
-                        }
-                    </div>
-                    <div class="global-search-options">
-                        <mat-checkbox
-                            [ngModel]="excludeHidden()"
-                            (ngModelChange)="toggleExcludeHidden($event)"
-                        >
-                            {{
-                                'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY'
-                                    | translate
-                            }}
-                        </mat-checkbox>
-                        <mat-checkbox
-                            [ngModel]="groupByPlaylist()"
-                            (ngModelChange)="toggleGroupByPlaylist($event)"
-                        >
-                            {{
-                                'PORTALS.SEARCH_VIEW.GROUP_BY_PLAYLIST'
-                                    | translate
-                            }}
-                        </mat-checkbox>
-                    </div>
-                </div>
-            </div>
+            @if (isGlobalSearch) {
+                <mat-checkbox
+                    [ngModel]="groupByPlaylist()"
+                    (ngModelChange)="toggleGroupByPlaylist($event)"
+                >
+                    {{ 'PORTALS.SEARCH_VIEW.GROUP_BY_PLAYLIST' | translate }}
+                </mat-checkbox>
+            }
         }
     </ng-container>
 
