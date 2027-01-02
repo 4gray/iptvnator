@@ -30,14 +30,33 @@ export function mpvStreamFailed(
         : reconnectAttempt > RECONNECTS_BEFORE_SEARCH;
 }
 
+/** What the bridge reads from the Embedded MPV player. */
+export interface EmbeddedMpvSearchHost {
+    readonly isPlaying: Signal<boolean>;
+    readonly isErrored: Signal<boolean>;
+    readonly isLiveEnded: Signal<boolean>;
+    readonly reconnectInfo: Signal<{ attempt: number } | null>;
+    readonly multiviewSlot: Signal<number>;
+}
+
+function mpvSearchState(
+    player: EmbeddedMpvSearchHost
+): 'playing' | 'failed' | 'other' {
+    if (player.isPlaying()) return 'playing';
+    const lost = mpvStreamFailed(
+        player.reconnectInfo()?.attempt,
+        player.isErrored() || player.isLiveEnded()
+    );
+    return lost ? 'failed' : 'other';
+}
+
 /**
  * Tells the page's source search what Embedded MPV does with the stream, so
  * a search for a copy that plays works with this engine too. Only the main
  * player reports: a multiview tile plays another channel.
  */
 export function connectEmbeddedMpvSourceSearch(
-    state: Signal<'playing' | 'failed' | 'other'>,
-    isMain: () => boolean
+    player: EmbeddedMpvSearchHost
 ): PlaybackSourceSearch | null {
     const search = inject(PLAYBACK_SOURCE_SEARCH, { optional: true });
     if (!search) {
@@ -46,7 +65,7 @@ export function connectEmbeddedMpvSourceSearch(
     let last = 'other';
     let pending: ReturnType<typeof setTimeout> | null = null;
     effect(() => {
-        const next = state();
+        const next = mpvSearchState(player);
         if (next === last) {
             return;
         }
@@ -54,7 +73,7 @@ export function connectEmbeddedMpvSourceSearch(
         last = next;
         if (pending) clearTimeout(pending);
         pending = null;
-        if (next === 'other' || !untracked(isMain)) {
+        if (next === 'other' || untracked(player.multiviewSlot) !== 1) {
             return;
         }
         if (next === 'playing') {

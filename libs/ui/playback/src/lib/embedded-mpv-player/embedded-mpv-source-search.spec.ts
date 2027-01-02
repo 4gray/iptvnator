@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PLAYBACK_SOURCE_SEARCH } from '../playback-diagnostic-panel/playback-source-search';
 import {
@@ -27,7 +27,13 @@ describe('connectEmbeddedMpvSourceSearch', () => {
                 : [],
         });
         const search = TestBed.runInInjectionContext(() =>
-            connectEmbeddedMpvSourceSearch(state, () => isMain)
+            connectEmbeddedMpvSourceSearch({
+                isPlaying: computed(() => state() === 'playing'),
+                isErrored: computed(() => state() === 'failed'),
+                isLiveEnded: signal(false),
+                reconnectInfo: signal(null),
+                multiviewSlot: signal(isMain ? 1 : 2),
+            })
         );
         const set = (next: 'playing' | 'failed' | 'other') => {
             state.set(next);

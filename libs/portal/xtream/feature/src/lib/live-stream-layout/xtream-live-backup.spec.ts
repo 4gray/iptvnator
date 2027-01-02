@@ -38,6 +38,7 @@ describe('XtreamLiveBackup', () => {
     const find = jest.fn();
     const base = signal<ResolvedPortalPlayback | null>(null);
     const lockVersion = signal(0);
+    const updateSettings = jest.fn();
     let backup: XtreamLiveBackup;
     let playback: ReturnType<XtreamLiveBackup['connect']>;
 
@@ -52,6 +53,7 @@ describe('XtreamLiveBackup', () => {
         options.set({ autoSwitch: true });
         base.set(null);
         find.mockReset().mockResolvedValue([copy]);
+        updateSettings.mockReset().mockResolvedValue(undefined);
         window.electron = {
             dbFindLiveChannelCopies: find,
         } as unknown as typeof window.electron;
@@ -65,6 +67,7 @@ describe('XtreamLiveBackup', () => {
                         resolvedLabs: () => ({
                             liveBackupStreamOptions: options(),
                         }),
+                        updateSettings,
                     },
                 },
                 {
@@ -180,6 +183,42 @@ describe('XtreamLiveBackup', () => {
         await settle();
 
         expect(backup.activeCopy()?.copy.playlistId).toBe(copy.playlistId);
+    });
+
+    it('saves the automatic switch and restores it when the save fails', async () => {
+        backup.setAutoSwitch(false);
+        expect(updateSettings).toHaveBeenCalledWith({
+            labs: { liveBackupStreamOptions: { autoSwitch: false } },
+        });
+
+        updateSettings.mockReset().mockRejectedValueOnce(new Error('disk'));
+        backup.setAutoSwitch(false);
+        await settle();
+        expect(updateSettings).toHaveBeenLastCalledWith({
+            labs: { liveBackupStreamOptions: { autoSwitch: true } },
+        });
+    });
+
+    it('gives up on a copy that shows nothing in time', async () => {
+        find.mockResolvedValue([copy, { ...copy, playlistId: 'pier' }]);
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+        backup.findWorking();
+        await settle();
+        expect(backup.activeCopy()?.copy.playlistId).toBe('north');
+
+        jest.useFakeTimers();
+        try {
+            // The watchdog was armed on real timers; arm it again on fake ones.
+            backup.findWorking();
+            await jest.advanceTimersByTimeAsync(0);
+            await jest.advanceTimersByTimeAsync(LIVE_COPY_START_TIMEOUT_MS);
+            await jest.advanceTimersByTimeAsync(0);
+        } finally {
+            jest.useRealTimers();
+        }
+        await settle();
+        expect(backup.activeCopy()?.copy.playlistId).toBe('pier');
     });
 
     it('looks for nothing while the lab is off or the runtime has no catalog', async () => {
