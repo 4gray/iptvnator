@@ -164,7 +164,9 @@ export class XtreamCatalogFetchService {
             if (!fetched.has(type)) fetched.set(type, await section(type));
         // Only a panel that answers in turn what it failed together.
         if (refused) rememberInTurnSource(playlist._id);
-        const catalogs = types.flatMap((type) => fetched.get(type) ?? []);
+        const catalogs = types.map(
+            (type) => fetched.get(type) as FetchedXtreamCatalog
+        );
         if (await saved?.isUnchanged?.(catalogs))
             throw new XtreamCatalogUnchangedError();
         return catalogs;
