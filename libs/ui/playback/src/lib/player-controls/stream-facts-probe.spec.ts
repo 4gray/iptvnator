@@ -66,7 +66,7 @@ describe('stream facts probe', () => {
             stats({
                 width: 1920,
                 height: 1080,
-                fps: null,
+                fps: 44.7,
                 nominalFps: 50,
                 videoCodec: 'h264',
                 audioCodec: 'aac',
@@ -98,6 +98,12 @@ describe('stream facts probe', () => {
     });
 
     it('hands over nothing when the engine knows nothing or fails', () => {
+        const estimate = setup(() => stats({ height: 720, fps: 22.5 }));
+        expect(readStreamFacts(estimate.controller)?.fps).toBe(25);
+        TestBed.resetTestingModule();
+        const odd = setup(() => stats({ height: 720, fps: 12.4 }));
+        expect(readStreamFacts(odd.controller)?.fps).toBe(12);
+        TestBed.resetTestingModule();
         const empty = setup(() => stats({ width: 0, fps: Number.NaN }));
         expect(readStreamFacts(empty.controller)).toBeNull();
         const broken = {

@@ -14,6 +14,19 @@ const finite = (value: number | null | undefined): number | null =>
         ? value
         : null;
 
+const BROADCAST_FPS = [25, 30, 50, 60];
+
+/**
+ * An engine may only estimate the rate, and the estimate runs low (22.5 for
+ * a 25 fps channel), so a value just under a broadcast rate is stored as
+ * that rate.
+ */
+function standardFps(fps: number | null): number | null {
+    if (fps === null) return null;
+    const rate = BROADCAST_FPS.find((standard) => standard >= fps * 0.98);
+    return rate && (rate - fps) / rate <= 0.15 ? rate : Math.round(fps);
+}
+
 /** A stats read is diagnostic only and must never break playback. */
 function sampleStats(controller: PlayerController): Partial<PlayerStreamStats> {
     try {
@@ -45,7 +58,7 @@ export function readStreamFacts(
     const facts: StreamPassportFacts = {
         width: finite(stats.width),
         height: finite(stats.height),
-        fps: finite(stats.fps) ?? finite(stats.nominalFps),
+        fps: standardFps(finite(stats.nominalFps) ?? finite(stats.fps)),
         videoCodec: stats.videoCodec || null,
         audioCodec: stats.audioCodec || null,
         audioLanguages: audioLanguages(controller),

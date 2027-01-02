@@ -11,6 +11,7 @@ describe('connectEmbeddedMpvSourceSearch', () => {
     const setup = (isMain = true, provide = true) => {
         const calls: string[] = [];
         const state = signal<'playing' | 'failed' | 'other'>('other');
+        const reconnect = signal<{ attempt: number } | null>(null);
         TestBed.configureTestingModule({
             providers: provide
                 ? [
@@ -21,6 +22,7 @@ describe('connectEmbeddedMpvSourceSearch', () => {
                               findWorking: () => calls.push('find'),
                               onPlaybackStarted: () => calls.push('started'),
                               onPlaybackFailed: () => calls.push('failed'),
+                              onStreamDropped: () => calls.push('dropped'),
                           },
                       },
                   ]
@@ -31,7 +33,7 @@ describe('connectEmbeddedMpvSourceSearch', () => {
                 isPlaying: computed(() => state() === 'playing'),
                 isErrored: computed(() => state() === 'failed'),
                 isLiveEnded: signal(false),
-                reconnectInfo: signal(null),
+                reconnectInfo: reconnect,
                 multiviewSlot: signal(isMain ? 1 : 2),
                 sharedControls: {
                     state: signal({ status: 'idle', audioTracks: [] }),
@@ -42,7 +44,11 @@ describe('connectEmbeddedMpvSourceSearch', () => {
             state.set(next);
             TestBed.tick();
         };
-        return { calls, search, set };
+        const retry = (attempt: number | null) => {
+            reconnect.set(attempt === null ? null : { attempt });
+            TestBed.tick();
+        };
+        return { calls, retry, search, set };
     };
 
     it('reports each change of the stream once', () => {
@@ -62,13 +68,36 @@ describe('connectEmbeddedMpvSourceSearch', () => {
         set('failed');
         set('other');
         vi.advanceTimersByTime(EMBEDDED_MPV_DROP_GRACE_MS);
-        expect(calls).toEqual(['started']);
+        expect(calls).toEqual(['started', 'dropped']);
 
         set('playing');
         set('failed');
         vi.advanceTimersByTime(EMBEDDED_MPV_DROP_GRACE_MS);
-        expect(calls).toEqual(['started', 'started', 'failed']);
+        expect(calls).toEqual([
+            'started',
+            'dropped',
+            'started',
+            'dropped',
+            'failed',
+        ]);
         vi.useRealTimers();
+    });
+
+    it('reports a break the engine repairs by itself', () => {
+        const { calls, retry, set } = setup();
+        set('playing');
+        // The engine goes through loading into its first reconnects.
+        set('other');
+        retry(1);
+        retry(2);
+        retry(null);
+        set('playing');
+        expect(calls).toEqual(['started', 'dropped', 'started']);
+
+        set('other');
+        retry(1);
+        retry(3);
+        expect(calls.slice(3)).toEqual(['dropped', 'failed']);
     });
 
     it('stays silent for a multiview tile', () => {

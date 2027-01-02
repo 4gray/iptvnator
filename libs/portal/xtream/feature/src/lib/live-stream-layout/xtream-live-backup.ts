@@ -252,7 +252,9 @@ export class XtreamLiveBackup {
     findWorking(reliableOnly = false): void {
         const baseUrl = this.ownUrl();
         if (!baseUrl || this.copies().length === 0) return;
-        this.tried = new Set();
+        // The copy that is on is not tried again: the viewer asks for another.
+        const on = this.activeKey();
+        this.tried = new Set(on ? [on] : []);
         this.exhaustedFor.set('');
         this.searching.set(null);
         void this.tryNext(baseUrl, reliableOnly);

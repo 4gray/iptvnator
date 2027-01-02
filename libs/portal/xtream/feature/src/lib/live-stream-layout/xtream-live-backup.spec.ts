@@ -323,26 +323,25 @@ describe('XtreamLiveBackup', () => {
         expect(liveSourceLabel('http://')).toBe('http://');
     });
 
-    it('gives up on a copy that shows nothing in time', async () => {
+    it('searches past the copy that is on and gives up on a silent one', async () => {
         find.mockResolvedValue([copy, { ...copy, playlistId: 'pier' }]);
         base.set(live(1, 'http://harbor.test/live/1.m3u8'));
         await settle();
-        backup.findWorking();
-        await settle();
+        await backup.choose(copy);
         expect(backup.activeCopy()?.copy.playlistId).toBe('north');
 
         jest.useFakeTimers();
         try {
-            // The watchdog was armed on real timers; arm it again on fake ones.
             backup.findWorking();
             await jest.advanceTimersByTimeAsync(0);
+            expect(backup.activeCopy()?.copy.playlistId).toBe('pier');
             await jest.advanceTimersByTimeAsync(LIVE_COPY_START_TIMEOUT_MS);
             await jest.advanceTimersByTimeAsync(0);
         } finally {
             jest.useRealTimers();
         }
         await settle();
-        expect(backup.activeCopy()?.copy.playlistId).toBe('pier');
+        expect(backup.activeCopy()).toBeNull();
     });
 
     it('looks for nothing while the lab is off or the runtime has no catalog', async () => {

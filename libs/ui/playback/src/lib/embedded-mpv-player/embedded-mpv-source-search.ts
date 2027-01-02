@@ -44,13 +44,14 @@ export interface EmbeddedMpvSearchHost {
 
 function mpvSearchState(
     player: EmbeddedMpvSearchHost
-): 'playing' | 'failed' | 'other' {
+): 'playing' | 'failed' | 'reconnecting' | 'other' {
     if (player.isPlaying()) return 'playing';
+    const attempt = player.reconnectInfo()?.attempt;
     const lost = mpvStreamFailed(
-        player.reconnectInfo()?.attempt,
+        attempt,
         player.isErrored() || player.isLiveEnded()
     );
-    return lost ? 'failed' : 'other';
+    return lost ? 'failed' : attempt === undefined ? 'other' : 'reconnecting';
 }
 
 /**
@@ -70,6 +71,8 @@ export function connectEmbeddedMpvSourceSearch(
         () => player.multiviewSlot() === 1
     );
     let last = 'other';
+    /** The stream has played since its last reported break. */
+    let played = false;
     let pending: ReturnType<typeof setTimeout> | null = null;
     effect(() => {
         const next = mpvSearchState(player);
@@ -83,10 +86,20 @@ export function connectEmbeddedMpvSourceSearch(
         if (next === 'other' || untracked(player.multiviewSlot) !== 1) {
             return;
         }
+        // A break counts for the stream's passport even when the engine
+        // brings the stream back by itself.
+        if (next === 'playing') {
+            played = true;
+        } else if (played) {
+            played = false;
+            untracked(() => search.onStreamDropped?.());
+        }
+        if (next === 'reconnecting') {
+            return;
+        }
         if (next === 'playing') {
             untracked(() => search.onPlaybackStarted());
         } else if (wasPlaying) {
-            untracked(() => search.onStreamDropped?.());
             // A stream that played and dropped usually comes back: the
             // engine's own reconnect gets its chance before a search.
             pending = setTimeout(
