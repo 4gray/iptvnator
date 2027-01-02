@@ -22,98 +22,95 @@ const refresh = (
 
 const storage = (value: string | null) => ({ getItem: () => value });
 
+/** A page of titles that all carry one date; later pages use older ones. */
+const page = (date = '2026-01-04 10:00:00', count = 14) =>
+    Array.from({ length: count }, () => ({ added: date }));
+
+const fastSync = (overrides: Partial<StalkerCatalogTypeState> = {}) =>
+    createStalkerCatalogFastSync(refresh(overrides), NOW, storage(null));
+
 describe('createStalkerCatalogFastSync', () => {
     it('ends after two known pages when the copy plus the new titles is the catalog', () => {
-        const fast = createStalkerCatalogFastSync(
-            refresh(),
-            NOW,
-            storage(null)
-        );
+        const fast = fastSync();
 
         expect(fast.pacing).toEqual({});
         // 4 new titles, then a page that mixes new and known ones
-        expect(fast.afterPage(14, 10, { total: 104 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 104 })).toBeUndefined();
+        expect(fast.afterPage(page(), 10, { total: 104 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 104 })).toBeUndefined();
         expect(fast.caughtUp).toBe(false);
-        expect(fast.afterPage(14, 14, { total: 104 })).toBe('stop');
+        expect(fast.afterPage(page(), 14, { total: 104 })).toBe('stop');
         expect(fast.caughtUp).toBe(true);
     });
 
-    it('ends early on a portal that counts titles its list never delivers', () => {
-        // The last pass stored 4,996 of the 5,000 titles the portal counts
-        const state = refresh({ stored: 4_996, total: 5_000 });
-        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+    it('needs the known pages in a row', () => {
+        const fast = fastSync();
 
-        expect(fast.afterPage(14, 11, { total: 5_003 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 5_003 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 5_003 })).toBe('stop');
-        expect(fast.caughtUp).toBe(true);
+        expect(fast.afterPage(page(), 14, { total: 101 })).toBeUndefined();
+        expect(fast.afterPage(page(), 13, { total: 101 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 101 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 101 })).toBe('stop');
     });
 
     it('ends early when the portal has removed titles, and keeps them for the full pass', () => {
         // 4 new titles and 5 removed ones since the last pass
-        const state = refresh({ stored: 4_996, total: 5_000 });
-        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+        const fast = fastSync({ stored: 5_000 });
 
-        expect(fast.afterPage(14, 10, { total: 4_999 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 4_999 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 4_999 })).toBe('stop');
+        expect(fast.afterPage(page(), 10, { total: 4_999 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 4_999 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 4_999 })).toBe('stop');
         expect(fast.caughtUp).toBe(true);
     });
 
-    it('ends early over a copy that still holds removed titles', () => {
-        const state = refresh({ stored: 5_004, total: 4_999 });
-        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+    it('ends early on a portal that counts titles before its list delivers them', () => {
+        const fast = fastSync({ stored: 5_000 });
 
-        fast.afterPage(14, 12, { total: 5_001 });
-        fast.afterPage(14, 14, { total: 5_001 });
-        expect(fast.afterPage(14, 14, { total: 5_001 })).toBe('stop');
+        fast.afterPage(page('2026-01-04 10:00:00'), 14, { total: 5_004 });
+        expect(
+            fast.afterPage(page('2026-01-03 10:00:00'), 14, { total: 5_004 })
+        ).toBe('stop');
     });
 
     it.each([
-        ['a new title further down', { stored: 4_996, total: 5_000 }, 5_001],
-        ['a copy far short of its count', { stored: 90, total: 120 }, 120],
-        ['too many removed titles', { stored: 5_000, total: 5_000 }, 4_900],
-    ])('reads %s to its end', (_name, overrides, total) => {
-        const fast = createStalkerCatalogFastSync(
-            refresh(overrides),
-            NOW,
-            storage(null)
-        );
+        ['goes back in time', [page('2026-01-03 10:00:00'), page()]],
+        [
+            'carries no dates',
+            [
+                [{}, {}],
+                [{}, {}],
+            ],
+        ],
+    ])(
+        'reads a portal with a higher count to its end when its list %s',
+        (_name, pages) => {
+            const fast = fastSync({ stored: 5_000 });
 
-        fast.afterPage(14, 14, { total });
-        expect(fast.afterPage(14, 14, { total })).toBeUndefined();
-        expect(fast.caughtUp).toBe(false);
-    });
+            fast.afterPage(pages[0], pages[0].length, { total: 5_004 });
+            expect(
+                fast.afterPage(pages[1], pages[1].length, { total: 5_004 })
+            ).toBeUndefined();
+            expect(fast.caughtUp).toBe(false);
+        }
+    );
 
-    it('needs the known pages in a row', () => {
-        const fast = createStalkerCatalogFastSync(
-            refresh(),
-            NOW,
-            storage(null)
-        );
+    it('still ends early over removed titles when the list is not newest first', () => {
+        const fast = fastSync({ stored: 5_000 });
 
-        expect(fast.afterPage(14, 14, { total: 101 })).toBeUndefined();
-        expect(fast.afterPage(14, 13, { total: 101 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 101 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 101 })).toBe('stop');
+        fast.afterPage(page('2026-01-03 10:00:00'), 14, { total: 4_998 });
+        expect(fast.afterPage(page(), 14, { total: 4_998 })).toBe('stop');
     });
 
     it.each([
-        ['a new title further down', 101],
+        ['too many removed titles', 4_900],
+        ['far more titles than the copy holds', 5_100],
         ['an unknown total', null],
     ])('decides for a full pass once on %s', (_name, total) => {
-        const fast = createStalkerCatalogFastSync(
-            refresh(),
-            NOW,
-            storage(null)
-        );
+        const fast = fastSync({ stored: 5_000 });
 
-        fast.afterPage(14, 14, { total });
-        expect(fast.afterPage(14, 14, { total })).toBeUndefined();
+        fast.afterPage(page(), 14, { total });
+        expect(fast.afterPage(page(), 14, { total })).toBeUndefined();
         // A count that fits later does not reopen the question
-        expect(fast.afterPage(14, 14, { total: 100 })).toBeUndefined();
-        expect(fast.afterPage(14, 14, { total: 100 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 5_000 })).toBeUndefined();
+        expect(fast.afterPage(page(), 14, { total: 5_000 })).toBeUndefined();
         expect(fast.caughtUp).toBe(false);
     });
 
@@ -126,14 +123,10 @@ describe('createStalkerCatalogFastSync', () => {
         ],
         ['an unreadable date', { completedAt: 'soon' }],
     ])('reads %s to its end', (_name, overrides) => {
-        const fast = createStalkerCatalogFastSync(
-            refresh(overrides),
-            NOW,
-            storage(null)
-        );
+        const fast = fastSync(overrides);
 
-        fast.afterPage(14, 14, { total: 100 });
-        expect(fast.afterPage(14, 14, { total: 100 })).toBeUndefined();
+        fast.afterPage(page(), 14, { total: 100 });
+        expect(fast.afterPage(page(), 14, { total: 100 })).toBeUndefined();
     });
 
     it('goes back to the fixed pause and the full pass with the kill switch off', () => {
@@ -144,7 +137,7 @@ describe('createStalkerCatalogFastSync', () => {
             STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY
         );
         expect(fast.pacing).toEqual({ minDelayMs: Number.POSITIVE_INFINITY });
-        fast.afterPage(14, 14, { total: 100 });
-        expect(fast.afterPage(14, 14, { total: 100 })).toBeUndefined();
+        fast.afterPage(page(), 14, { total: 100 });
+        expect(fast.afterPage(page(), 14, { total: 100 })).toBeUndefined();
     });
 });

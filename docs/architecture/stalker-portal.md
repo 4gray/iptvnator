@@ -1774,27 +1774,26 @@ radio use the portal for browsing.
   A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
   read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
   a page an earlier pass had stored, and after two pages in a row of known
-  titles the pass ends unless the portal's `total_items` promises more new
-  titles than the pass has met. The count is compared with the stored
-  `total` of the last pass, not with the size of the copy alone, because
-  portals count titles their list never delivers (a repeated id, a hidden
-  title) and a complete copy then stays a few titles short for good. A lower
-  count means removed titles: portals replace titles daily, so the refresh
-  still ends early and the removed titles stay in the copy until the next
-  full pass, which also comes at once when more than 1% of the count (and
-  more than 10 titles) is waiting to be removed.
-  It is then saved with `keepUnseen`, which
-  moves the unseen titles into the pass instead of deleting them and leaves
-  `completed_at` at the last FULL pass (the state's `checkedAt`, its
-  `updated_at`, is what the sync panel shows for a finished copy). A higher
-  count (a portal that does not order by date), no total at all, a refresh continued after an interruption and a refresh more than
-  seven days after the last full pass run to the end as a full pass; the
-  weekly one also picks up titles the portal renamed or moved without
-  changing their date. Kill switch: `localStorage`
+  titles the pass ends when the portal's `total_items` is within 1% (or 10
+  titles) of the copy plus the new titles. The count cannot be held to the
+  title: portals replace titles daily, so it often goes down while new ones
+  arrive, and some count a title a day or two before their list delivers it.
+  A lower count means removed titles, which stay in the copy until the next
+  full pass. A higher count is accepted only while every page of the pass
+  arrived newest first by `added`; a portal that does not order by date may
+  hold a new title anywhere and is read to its end. The pass is then saved
+  with `keepUnseen`, which moves the unseen titles into the pass instead of
+  deleting them and leaves `completed_at` at the last FULL pass (the state's
+  `checkedAt`, its `updated_at`, is what the sync panel shows for a finished
+  copy). A count further off, no total at all, a refresh continued after an
+  interruption and a refresh more than seven days after the last full pass
+  run to the end as a full pass; the weekly one also drops the removed
+  titles and picks up titles the portal renamed or moved without changing
+  their date. Kill switch: `localStorage`
   `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
   and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
-  removed exactly as many titles as it added outside the first pages keeps
-  the removed ones until a later full pass.
+  removed at least as many titles as it added outside the first pages misses
+  those new titles until a later full pass.
 - **Checks.** Every pass over a copy that was read in full once is a check
   (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
   sync service tells it how many titles of each stored page the copy did not
