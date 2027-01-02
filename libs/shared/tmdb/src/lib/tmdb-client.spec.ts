@@ -9,6 +9,7 @@ const movie = {
     id: 603,
     title: 'The Matrix',
     release_dates: { results: [] },
+    images: { logos: [] },
     release_date: '1999-03-30',
     overview: 'Overview',
     original_language: 'en',
@@ -55,6 +56,7 @@ it('retries an English provider title in English when localized and original nam
             overview: 'Russian plot',
             original_language: 'ru',
             content_ratings: { results: [] },
+            images: { logos: [] },
         });
     });
     const api = new TmdbApiClient();
@@ -125,6 +127,7 @@ it.each([200, 404, 503])(
             title: 'Synthetic Original',
             release_date: '1998-01-01',
             release_dates: { results: [] },
+            images: { logos: [] },
         };
         const replacement = {
             ...original,
@@ -185,6 +188,7 @@ it('refreshes detail metadata only when its cached poster matches the failed URL
         title: 'Synthetic Poster',
         poster_path: '/synthetic-old.jpg',
         release_dates: { results: [] },
+        images: { logos: [] },
     };
     const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
     const fetch = vi
@@ -221,6 +225,7 @@ it('refreshes cached posterless details when a card retries', async () => {
         title: 'Synthetic Poster',
         poster_path: null,
         release_dates: { results: [] },
+        images: { logos: [] },
     };
     const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
     const fetch = vi
@@ -254,6 +259,7 @@ it.each([
             title: 'Synthetic Replacement',
             release_date: '2025-01-01',
             release_dates: { results: [] },
+            images: { logos: [] },
         };
         const removed = { ...replacement, id: 910011 };
         const contradicted = {
@@ -325,6 +331,7 @@ it.each([false, true])(
             ...removed,
             id: 910012,
             release_dates: { results: [] },
+            images: { logos: [] },
         };
         const cache = new TmdbMemoryCache();
         if (cachedMiss) {

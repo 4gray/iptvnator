@@ -464,7 +464,12 @@ from `--app-content-bg`. The hero keeps `min(520px, 60vh)` of stage for a
 as a 4:3 band of its own above the title (`--hero-art-height`, the title starts
 over its fading lower part) and the kind label is hidden, so the title,
 chips, description and the action row stay on the first screen. The primary
-action takes the width the icon actions leave in that row. The shell gives it a 140px `--hero-tail` and pulls the first
+action takes the width the icon actions leave in that row. With TMDB on, the
+title's logo (`logoUrl`, from the details payload's `images.logos`) is drawn
+above the text title in the dark themes only: logos are light lettering made
+for dark artwork. The text title stays as a smaller caption under it, because
+the logo may be lettered in another language, and a logo that fails to load
+is removed. The shell gives it a 140px `--hero-tail` and pulls the first
 section up over it, so the artwork continues under that section's heading and
 the vertical scrim ends on the exact page surface there, never as a band at
 the hero's edge. Without one, or when the provider sends the poster as the

@@ -10,7 +10,7 @@ import {
     XtreamSerieInfo,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { tmdbBackdropUrl, tmdbPosterUrl } from './tmdb-config';
+import { tmdbBackdropUrl, tmdbLogoUrl, tmdbPosterUrl } from './tmdb-config';
 import {
     castNames,
     creatorNames,
@@ -118,6 +118,12 @@ function mergedBackdrops(
         : provider;
 }
 
+/** The title logo, when TMDB has one in a language the page can use */
+function logoField(details: TmdbDetails): { tmdb_logo?: string } {
+    const logo = tmdbLogoUrl(details);
+    return logo ? { tmdb_logo: logo } : {};
+}
+
 function prefer(tmdbValue: string | null | undefined, providerValue: string) {
     return tmdbValue?.trim() ? tmdbValue : providerValue;
 }
@@ -171,6 +177,7 @@ export function mergeVodInfoWithTmdb(
         ...(recommendations.length > 0
             ? { tmdb_recommendations: recommendations }
             : {}),
+        ...logoField(details),
         ...(tmdbGenres.length > 0 ? { tmdb_genres: tmdbGenres } : {}),
         ...(tmdbCountries.length > 0 ? { tmdb_countries: tmdbCountries } : {}),
     };
@@ -216,6 +223,7 @@ export function mergeSerieInfoWithTmdb(
         ...(recommendations.length > 0
             ? { tmdb_recommendations: recommendations }
             : {}),
+        ...logoField(details),
         ...(tmdbGenres.length > 0 ? { tmdb_genres: tmdbGenres } : {}),
         ...(tmdbCountries.length > 0 ? { tmdb_countries: tmdbCountries } : {}),
     };
@@ -284,6 +292,7 @@ export function mergeStalkerInfoWithTmdb(
         ...(recommendations.length > 0
             ? { tmdb_recommendations: recommendations }
             : {}),
+        ...logoField(details),
         ...(tmdbGenres.length > 0 ? { tmdb_genres: tmdbGenres } : {}),
         ...(tmdbCountries.length > 0 ? { tmdb_countries: tmdbCountries } : {}),
         // Lets the shared detail view route Discover clicks to the media

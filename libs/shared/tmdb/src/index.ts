@@ -11,3 +11,4 @@ export * from './lib/tmdb-memory-cache';
 export * from './lib/tmdb-episode-title';
 export * from './lib/tmdb-person';
 export * from './lib/tmdb-person-client';
+export * from './lib/tmdb-logo';

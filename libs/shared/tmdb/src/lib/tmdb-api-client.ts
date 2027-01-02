@@ -21,6 +21,16 @@ import {
  * definitive verdict (404 — this id does not exist) apart from a
  * transient one (401/429/5xx, offline), which must stay retryable.
  */
+/**
+ * Languages of the appended images: the request language, English and
+ * pictures without lettering. Without the filter TMDB returns only images
+ * in the request language, and most titles have an English logo at best.
+ */
+function imageLanguages(language: string): string {
+    const [code] = language.toLowerCase().split('-');
+    return [...new Set([code, 'en', 'null'])].join(',');
+}
+
 export class TmdbApiError extends Error {
     constructor(
         readonly status: number,
@@ -99,7 +109,8 @@ export class TmdbApiClient {
             {
                 language,
                 append_to_response:
-                    'credits,videos,recommendations,release_dates',
+                    'credits,videos,recommendations,release_dates,images',
+                include_image_language: imageLanguages(language),
             },
             apiKey
         );
@@ -118,7 +129,8 @@ export class TmdbApiClient {
                 // a TV id is documented as the LATEST SEASON only, so both
                 // are needed to reconstruct the real cast (see tmdb-merge)
                 append_to_response:
-                    'credits,aggregate_credits,videos,recommendations,content_ratings',
+                    'credits,aggregate_credits,videos,recommendations,content_ratings,images',
+                include_image_language: imageLanguages(language),
             },
             apiKey
         );

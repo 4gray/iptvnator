@@ -272,7 +272,13 @@ export class TmdbMetadataClient {
                         mediaType === 'movie'
                             ? 'release_dates'
                             : 'content_ratings';
-                    if (Object.prototype.hasOwnProperty.call(parsed, field))
+                    // Rows cached before a capability was requested (age
+                    // ratings, then the title logo) are upgraded in place.
+                    if (
+                        [field, 'images'].every((key) =>
+                            Object.prototype.hasOwnProperty.call(parsed, key)
+                        )
+                    )
                         return parsed;
                     legacy = parsed;
                 }
