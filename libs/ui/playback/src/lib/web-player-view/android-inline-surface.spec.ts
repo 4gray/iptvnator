@@ -97,4 +97,69 @@ describe('AndroidInlineSurface', () => {
         expect(surface.style.backgroundColor).toBe('rgb(0, 0, 0)');
         expect(document.body.style.backgroundColor).toBe('rgb(18, 52, 86)');
     });
+    it('posts the rectangle again only after the player moved', () => {
+        shell.iptvnatorAndroidInlinePlayback = 'over';
+        const frames: FrameRequestCallback[] = [];
+        const request = vi
+            .spyOn(window, 'requestAnimationFrame')
+            .mockImplementation((callback) => frames.push(callback));
+        const inline = create();
+        inline.open('a', surface, true);
+
+        frames.shift()?.(0);
+        expect(posted).toEqual([]);
+
+        surface.getBoundingClientRect = () =>
+            ({
+                left: 10,
+                top: 60,
+                width: 320,
+                height: 180,
+                bottom: 240,
+            }) as DOMRect;
+        frames.shift()?.(16);
+        expect(posted).toEqual([
+            [
+                'nativeBounds',
+                'a',
+                [10, 60, 320, 180, window.innerWidth, '#000000'],
+            ],
+        ]);
+
+        inline.stop();
+        frames.shift()?.(32);
+        expect(posted).toHaveLength(1);
+        request.mockRestore();
+    });
+
+    it('keeps the strip of Android actions clear of the video in over mode', () => {
+        shell.iptvnatorAndroidInlinePlayback = 'over';
+        const actions = document.createElement('div');
+        actions.className = 'web-player-android-actions';
+        actions.getBoundingClientRect = () => ({ bottom: 52 }) as DOMRect;
+        surface.append(actions);
+        expect(create().open('a', surface, true)?.slice(0, 4)).toEqual([
+            10, 60, 320, 140,
+        ]);
+    });
+
+    it('ends the layer and continues once its result arrived', () => {
+        shell.iptvnatorAndroidInlinePlayback = 'under';
+        const inline = create();
+        const done = vi.fn();
+        expect(inline.finish(done)).toBe(false);
+
+        inline.open('a', surface, true);
+        expect(inline.finish(done)).toBe(true);
+        expect(posted).toEqual([['finishNative', 'a']]);
+        window.dispatchEvent(new Event('iptvnator:android-playback-result'));
+        expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a page without any background as black', () => {
+        shell.iptvnatorAndroidInlinePlayback = 'under';
+        document.body.style.backgroundColor = 'rgba(0, 0, 0, 0)';
+        surface.style.backgroundColor = '';
+        expect(create().open('a', surface, true)?.[5]).toBe('#000000');
+    });
 });
