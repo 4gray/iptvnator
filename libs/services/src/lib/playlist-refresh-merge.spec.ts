@@ -43,6 +43,44 @@ describe('canonical playlist refresh merge', () => {
     });
 });
 
+it('moves favorites and history to the refreshed address of their channel', () => {
+    const item = (token: string) => ({
+        name: 'Synthetic News',
+        url: `https://stream.example.test/news.m3u8?token=${token}`,
+        group: { title: 'News' },
+    });
+    const before = {
+        _id: 'm3u',
+        url: 'https://provider.test/list',
+        favorites: [item('old').url],
+        recentlyViewed: [
+            {
+                source: 'm3u',
+                id: item('old').url,
+                url: item('old').url,
+                title: 'Synthetic News',
+                group_title: 'News',
+                category_id: 'live',
+                added_at: '2027-01-01T00:00:00.000Z',
+            },
+        ],
+        playlist: { items: [item('old')] },
+    } as unknown as Playlist;
+    const refreshed = {
+        ...before,
+        favorites: [],
+        recentlyViewed: [],
+        playlist: { items: [item('new')] },
+    } as unknown as Playlist;
+
+    const merged = mergeRefreshedPlaylist(before, refreshed, 'm3u');
+
+    expect(merged.favorites).toEqual([item('new').url]);
+    expect(merged.recentlyViewed).toEqual([
+        expect.objectContaining({ id: item('new').url, url: item('new').url }),
+    ]);
+});
+
 it('preserves EPG opt-out across refreshed headers while retaining manual sources', () => {
     const before = {
         _id: 'm3u',
