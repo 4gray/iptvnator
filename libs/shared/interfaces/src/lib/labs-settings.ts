@@ -374,17 +374,6 @@ const CHANNEL_FRAMES_LAB: LabDefinition = {
  * the playing channel and can continue from one of them. Copies are found
  * in the local catalog, so the desktop app only.
  */
-const DEFAULT_LIVE_BACKUP_STREAM_OPTIONS: LiveBackupStreamLabOptions = {
-    autoSwitch: true,
-};
-
-function normalizeLiveBackupStreamOptions(
-    value: unknown
-): LiveBackupStreamLabOptions {
-    const options = isRecord(value) ? value : {};
-    return { autoSwitch: options['autoSwitch'] !== false };
-}
-
 const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
     id: 'liveBackupStream',
     icon: 'swap_horiz',
@@ -399,8 +388,10 @@ const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
         },
     ],
     searchKeywords: ['backup', 'failover', 'source', 'copy', 'live', 'stream'],
-    defaultOptions: DEFAULT_LIVE_BACKUP_STREAM_OPTIONS,
-    normalizeOptions: normalizeLiveBackupStreamOptions,
+    defaultOptions: { autoSwitch: true },
+    normalizeOptions: (value) => ({
+        autoSwitch: !isRecord(value) || value['autoSwitch'] !== false,
+    }),
 };
 
 /**
