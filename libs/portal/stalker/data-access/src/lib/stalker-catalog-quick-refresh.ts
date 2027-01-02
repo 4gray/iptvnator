@@ -31,7 +31,7 @@ const FULL_PASS_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
  *   full pass: a week after the last one at the latest, and at once when
  *   more than `MAX_DRIFT_SHARE` of the count is waiting to be removed.
  * - A higher count is only accepted from a portal that has delivered every
- *   page of this pass newest first. One that does not order by date may hold
+ *   page of this pass newest first, with dates that fall along the way. One that does not order by date may hold
  *   a new title anywhere, and is read to its end as before.
  * - No count at all is read to its end too.
  *
@@ -129,6 +129,7 @@ export function createStalkerCatalogFastSync(
     let knownPages = 0;
     let caughtUp = false;
     let isNewestFirst = true;
+    let firstDate: string | null = null;
     let lastDate: string | null = null;
     return {
         // A floor above every ceiling is the fixed pause of the old crawl.
@@ -142,6 +143,8 @@ export function createStalkerCatalogFastSync(
             }
             lastDate = isNewestFirst ? lastDateInOrder(rows, lastDate) : null;
             isNewestFirst = lastDate !== null;
+            firstDate ??=
+                typeof rows[0]?.added === 'string' ? rows[0].added : null;
             added += rows.length - known;
             knownPages =
                 rows.length > 0 && known === rows.length ? knownPages + 1 : 0;
@@ -150,7 +153,9 @@ export function createStalkerCatalogFastSync(
             }
             // Decided once: a count that does not fit means a full pass.
             isOpen = false;
-            caughtUp = fits(state, added, total, isNewestFirst);
+            // One date on every row orders nothing: the dates have to fall.
+            const isDated = isNewestFirst && lastDate !== firstDate;
+            caughtUp = fits(state, added, total, isDated);
             return caughtUp ? 'stop' : undefined;
         },
     };

@@ -1780,7 +1780,7 @@ radio use the portal for browsing.
   arrive, and some count a title a day or two before their list delivers it.
   A lower count means removed titles, which stay in the copy until the next
   full pass. A higher count is accepted only while every page of the pass
-  arrived newest first by `added`; a portal that does not order by date may
+  arrived newest first by `added` with dates that fall along the way; a portal that does not order by date may
   hold a new title anywhere and is read to its end, also when the count has
   grown over the stored `total` of the last pass by more than the new titles
   met (removed titles still in the copy would otherwise hide that). The pass is then saved

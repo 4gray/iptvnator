@@ -72,6 +72,7 @@ describe('createStalkerCatalogFastSync', () => {
 
     it.each([
         ['goes back in time', [page('2026-01-03 10:00:00'), page()]],
+        ['carries one date on every title', [page(), page()]],
         [
             'carries no dates',
             [
