@@ -85,6 +85,8 @@ export class ActivitySyncClient {
     readonly contextVersions = new Map<string, ActivityContextVersion>();
     readonly actions = new ActivityActionFence();
     readonly contexts = new Map<string, ActivitySourceContext>();
+    /** Only complete, successful pulls can publish a mirrored server view. */
+    readonly completeRefreshes = new Set<string>();
     readonly aliases = new Map<string, PlaybackPositionData>();
     readonly sessions = new Map<
         string,
@@ -109,6 +111,16 @@ export class ActivitySyncClient {
             pending: () => store.pending(),
             mutate: (address, update) =>
                 this.mutations.track(store.mutate(address, update)),
+            beginReceive: store.beginReceive?.bind(store),
+            observeReceive: store.observeReceive?.bind(store),
+            finishReceive: (id) =>
+                store.finishReceive?.(id) ?? Promise.resolve(),
+            receive: (address, update) =>
+                this.mutations.track(
+                    store.receive
+                        ? store.receive(address, update)
+                        : store.mutate(address, update)
+                ),
         };
         this.scope = options.scope ?? DEFAULT_PERSONAL_SCOPE;
         for (const context of options.contexts ?? [])

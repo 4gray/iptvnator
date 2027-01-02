@@ -43,6 +43,7 @@ export class TvHistoryWriter {
     private transport: TvHistoryTransport;
     private store: HistoryStore;
     private refreshing?: Promise<HistorySnapshot['sources']>;
+    private readonly verifiedSources = new Map<string, string>();
     private cancel = () => this.abort.abort();
     constructor(
         private options: Options,
@@ -103,6 +104,10 @@ export class TvHistoryWriter {
         return (
             this.owns() &&
             this.transport.hasContext(source) &&
+            (!this.store.requiresVerifiedSnapshot ||
+                this.verifiedSources.get(source.libraryId!) ===
+                    this.client.contexts.get(source.libraryId!)
+                        ?.sourceIncarnation) &&
             !!this.client.contexts.get(source.libraryId!) &&
             !!this.options
                 .current()
@@ -127,8 +132,8 @@ export class TvHistoryWriter {
                 local.save(progress, async () => {
                     if (!touched) {
                         pending ??= this.touch(source, progress)
-                            .then(() => {
-                                touched = true;
+                            .then((committed) => {
+                                touched = committed === true;
                             })
                             .finally(() => {
                                 pending = undefined;
@@ -152,13 +157,24 @@ export class TvHistoryWriter {
         if (!item) return;
         const reference = await mediaFavoriteReference(item, source);
         if (!reference || !this.ready(source)) return;
-        await this.client.command(source.libraryId!, {
-            kind: 'touch',
-            reference,
-            snapshot: mediaFavoriteSnapshot(item, reference),
-            viewedAt: progress.updated,
-        });
+        try {
+            await this.client.command(source.libraryId!, {
+                kind: 'touch',
+                reference,
+                snapshot: mediaFavoriteSnapshot(item, reference),
+                viewedAt: progress.updated,
+            });
+        } catch (error) {
+            if (
+                this.owns() &&
+                error instanceof DOMException &&
+                error.name === 'QuotaExceededError'
+            )
+                this.options.status('local-only');
+            throw error;
+        }
         if (this.owns()) this.options.status('pending');
+        return true;
     }
     async remove(item: Media) {
         const source = this.source(item);
@@ -193,6 +209,10 @@ export class TvHistoryWriter {
                 const scope = await this.client.refresh(source.libraryId!);
                 if (!this.transport.hasContext(source)) continue;
                 await this.options.remember(this.transport.contextBindings());
+                this.verifiedSources.set(
+                    source.libraryId!,
+                    scope.sourceIncarnation
+                );
                 if (!this.ready(source)) continue;
                 try {
                     await this.client.flush(source.libraryId!);

@@ -8,54 +8,24 @@ import {
     TvHistoryWriter,
     tvHistoryStore,
 } from '@iptvnator/tv/data-access';
-import {
-    initialData,
-    type Source,
-    type HistoryReadConsent,
-} from '@iptvnator/tv/util';
+import { initialData, type HistoryReadConsent } from '@iptvnator/tv/util';
 import { type PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     emptyHistoryRecord,
     emptyHistoryState,
-    type HistoryScope,
-    type HistoryOperation,
     type HistoryRecord,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { a, aId, b, signal } from './profile-runtime-fixture';
 import { fakeIndexedDb } from './fake-idb';
+import { history, memory } from './native-personal-outbox-fixture';
 
-type LinkedSource = Source & { libraryId: string };
-const sources: LinkedSource[] = ['first', 'second'].map((id) => ({
-    id: `local-${id}`,
-    libraryId: `server-${id}`,
-    name: `Synthetic ${id}`,
-    provider: 'xtream',
-    url: 'https://provider.test/',
-    username: 'synthetic-user',
-    password: 'synthetic-password',
-}));
-const binding = (source: LinkedSource) => ({
-    localId: source.id,
-    sourceId: source.libraryId,
-    sourceIncarnation: `inc-${source.id}`,
-});
-const historyScope = (
-    source: LinkedSource,
-    personalScope: PersonalScope
-): HistoryScope => ({
-    ...binding(source),
-    instanceId: 'synthetic-instance',
-    provider: 'xtream',
-    ...(personalScope === 'shared' ? {} : { personalScope }),
-});
-const operation: HistoryOperation = {
-    kind: 'touch',
-    operationId: 'synthetic-operation',
-    deviceId: 'synthetic-device',
-    baseRevision: 0,
-    reference: { provider: 'xtream', kind: 'movie', id: '101' },
-    viewedAt: 10,
-};
+import {
+    type LinkedSource,
+    sources,
+    binding,
+    historyScope,
+    operation,
+} from './history-refusal-fixture';
 const rawDetail = 'synthetic-private-response-detail';
 type Failure =
     | 'read-missing'
@@ -82,20 +52,11 @@ function replyHistory(
             409
         );
     if (mode === 'disabled')
-        return reply(
-            { code: 'profiles_disabled', message: rawDetail },
-            409
-        );
+        return reply({ code: 'profiles_disabled', message: rawDetail }, 409);
     if (mode === 'outage')
-        return reply(
-            { code: 'profile_missing', message: rawDetail },
-            503
-        );
+        return reply({ code: 'profile_missing', message: rawDetail }, 503);
     if (mode === 'unknown')
-        return reply(
-            { code: 'unknown_refusal', message: rawDetail },
-            409
-        );
+        return reply({ code: 'unknown_refusal', message: rawDetail }, 409);
     if (mode === 'malformed') {
         response.writeHead(409, { 'Content-Type': 'text/plain' });
         return response.end(rawDetail);
@@ -242,7 +203,7 @@ async function refusalServer(t: TestContext, failure: Failure) {
     };
 }
 
-async function fixture(t: TestContext, failure: Failure) {
+async function fixture(t: TestContext, failure: Failure, native = false) {
     fakeIndexedDb(t);
     const { library, setMode, requests } = await refusalServer(t, failure);
     const consent = (scope: PersonalScope): HistoryReadConsent => ({
@@ -295,7 +256,7 @@ async function fixture(t: TestContext, failure: Failure) {
             status: (value) => statuses.push(value),
             remember: async () => undefined,
         },
-        stores[0]
+        native ? history(memory().reopen(), consent(a.scope)) : stores[0]
     );
     t.after(() => writer.dispose());
     return {
@@ -310,6 +271,40 @@ async function fixture(t: TestContext, failure: Failure) {
         requests,
     };
 }
+
+test('native history retries a local-only first checkpoint once its snapshot is verified', async (t) => {
+    const { writer, requests, statuses } = await fixture(t, 'healthy', true);
+    const item = {
+        id: 'synthetic',
+        kind: 'movie' as const,
+        title: 'Synthetic item',
+        sourceId: sources[0].id,
+        providerId: '202',
+        raw: {},
+    };
+    const playback = writer.playback(item, {
+        owns: () => true,
+        save: async (_, afterLocal) => {
+            await afterLocal?.();
+        },
+    });
+    const save = (seconds: number) =>
+        playback.save({
+            item,
+            seconds,
+            duration: 120,
+            updated: seconds * 1000,
+        });
+    await save(1);
+    assert.equal(statuses.at(-1), 'local-only');
+    assert.equal(requests().applyRequests, 0);
+    await writer.refresh();
+    await save(2);
+    await writer.refresh();
+    await save(3);
+    await writer.refresh();
+    assert.equal(requests().applyRequests, 1);
+});
 
 for (const mode of ['read-missing', 'apply-missing'] as const) {
     test(`TV history ${mode} drops only deleted profile queues through actual HTTP transport`, async (t) => {

@@ -86,7 +86,7 @@ export function useVodSequence(tv: TvModel) {
             tv.data.activeId,
             tv.home,
             tv.data.favorites,
-            tv.data.sharedFavorites,
+            tv.favoritesSync.projectionEntries,
             tv.data.favoritesMode,
             tv.selected,
         ]

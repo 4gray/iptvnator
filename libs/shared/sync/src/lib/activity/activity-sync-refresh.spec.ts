@@ -65,8 +65,15 @@ function harness() {
             states.set(key, structuredClone(result.state));
         return { status: 200, body: structuredClone(result) };
     });
-    function device(deviceId: string) {
+    function device(deviceId: string, native = false) {
         const store = new MemoryActivityStore();
+        const receive = {
+            beginReceive: jest.fn(async (_sourceId: string) => undefined),
+            observeReceive: jest.fn(),
+            finishReceive: jest.fn(async (_sourceId: string) => undefined),
+            receive: jest.fn(store.mutate.bind(store)),
+        };
+        if (native) Object.assign(store, receive);
         const read = jest.spyOn(store, 'read');
         const mutate = jest.spyOn(store, 'mutate');
         const changed = jest.fn();
@@ -81,7 +88,7 @@ function harness() {
         });
         const reset = () =>
             [read, mutate, changed].forEach((mock) => mock.mockClear());
-        return { client, read, mutate, changed, reset };
+        return { client, read, mutate, changed, reset, receive };
     }
     return {
         device,
@@ -182,6 +189,40 @@ describe('activity refresh', () => {
         b.reset();
         await b.client.refresh('source');
         expect(b.changed).not.toHaveBeenCalled();
+    });
+
+    it('publishes native receive evidence only after a complete verified listing', async () => {
+        const h = harness();
+        const a = h.device('a');
+        const b = h.device('b', true);
+        const position = movie(1, 'session-1');
+        await a.client.begin('source', position);
+        await a.client.save('source', position);
+        await a.client.flush();
+
+        h.failSecondPage(true);
+        await b.client.refresh('source');
+        expect(b.receive.beginReceive).toHaveBeenCalledWith('source');
+        expect(b.receive.observeReceive).toHaveBeenCalledTimes(1);
+        expect(b.receive.receive).toHaveBeenCalledTimes(1);
+        expect(b.mutate).not.toHaveBeenCalled();
+        expect(b.receive.finishReceive).not.toHaveBeenCalled();
+        expect(b.client.completeRefreshes.has('source')).toBe(false);
+
+        // Current records still provide evidence for receipt cleanup.
+        h.failSecondPage(false);
+        b.receive.observeReceive.mockClear();
+        b.receive.receive.mockClear();
+        await b.client.refresh('source');
+        expect(b.receive.observeReceive).toHaveBeenCalledTimes(1);
+        expect(b.receive.receive).not.toHaveBeenCalled();
+        expect(b.receive.finishReceive).toHaveBeenCalledWith('source');
+        expect(b.client.completeRefreshes.has('source')).toBe(true);
+
+        // A native receipt readback/cleanup refusal cannot publish completion.
+        b.receive.finishReceive.mockRejectedValueOnce(new Error('quota'));
+        await b.client.refresh('source');
+        expect(b.client.completeRefreshes.has('source')).toBe(false);
     });
 
     it('announces a replaced account even when its listing is empty', async () => {
