@@ -153,9 +153,19 @@ and added, so 1% touches 3,000 rows):
 At 1% the merge spends about a quarter each on reading the saved rows,
 comparing, writing and committing.
 `XtreamCatalogFetchService.all` asks for the categories and the content of one
-type together and takes the types in turn, because panels limit the
-connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
-= 'off'` restores one request at a time. Browser backup tests
+type together; `localStorage['iptvnator.xtreamParallelCatalogFetch'] = 'off'`
+restores one request at a time. Movies and series, the two long lists, are
+asked for together and live after them, so a refresh holds four requests at
+most, because panels limit the connections of an account
+(`localStorage['iptvnator.xtreamParallelSectionFetch'] = 'off'` takes the
+types in turn again). When the two sections fail together, or a saved one
+comes back empty, every type is asked in turn once all open requests have
+settled. If that succeeds, the source ID is kept in
+`localStorage['iptvnator.xtreamSectionsInTurn']` and the source is asked in
+turn from then on; if it fails as well, the refresh fails as before and
+nothing is kept. Measured on three real panels (one pass, lists of 12,000 to
+155,000 rows): 10.8 to 11.7 s in turn, 7.2 to 8.3 s with two sections
+together; the movie list alone takes 5 to 7 s. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices
 through `DatabaseService` on desktop. The browser stores changed provider IDs

@@ -14,6 +14,7 @@ describe('XtreamCatalogFetchService.all', () => {
     let service: XtreamCatalogFetchService;
     let pending: { action: string; resolve(rows: unknown[]): void }[];
     let failing: Set<string>;
+    let failingOnce: Set<string>;
 
     const settle = async () => {
         for (let turn = 0; turn < 10; turn++) await Promise.resolve();
@@ -29,6 +30,7 @@ describe('XtreamCatalogFetchService.all', () => {
         localStorage.clear();
         pending = [];
         failing = new Set();
+        failingOnce = new Set();
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -39,7 +41,10 @@ describe('XtreamCatalogFetchService.all', () => {
                             request: { params: { action: string } }
                         ) => {
                             const { action } = request.params;
-                            if (failing.has(action))
+                            if (
+                                failing.has(action) ||
+                                failingOnce.delete(action)
+                            )
                                 return Promise.resolve({ type: 'ERROR' });
                             return new Promise((resolve) =>
                                 pending.push({
@@ -114,6 +119,100 @@ describe('XtreamCatalogFetchService.all', () => {
         expect(open()).toEqual(['get_live_streams']);
         await answer('get_live_streams');
         expect(await result).toBe('The source did not return a valid catalog.');
+    });
+
+    const PAIRS = {
+        movie: ['get_vod_categories', 'get_vod_streams'],
+        live: ['get_live_categories', 'get_live_streams'],
+        series: ['get_series_categories', 'get_series'],
+    };
+    const answerPair = async (type: keyof typeof PAIRS) => {
+        expect(open()).toEqual(PAIRS[type]);
+        for (const action of PAIRS[type]) await answer(action);
+    };
+    const ALL = ['movie', 'live', 'series'] as const;
+
+    it('asks for movies and series together and for live after them', async () => {
+        const result = service.all(playlist, [...ALL], jest.fn());
+        await settle();
+
+        expect(open()).toEqual([...PAIRS.movie, ...PAIRS.series]);
+        for (const action of [...PAIRS.series, ...PAIRS.movie])
+            await answer(action);
+        await answerPair('live');
+
+        expect((await result).map((catalog) => catalog.type)).toEqual(ALL);
+    });
+
+    it('takes the sections in turn behind the section kill switch', async () => {
+        localStorage.setItem('iptvnator.xtreamParallelSectionFetch', 'off');
+        const result = service.all(playlist, [...ALL], jest.fn());
+        await settle();
+
+        for (const type of ALL) await answerPair(type);
+        await expect(result).resolves.toHaveLength(3);
+    });
+
+    it('asks a panel in turn from then on once it failed two sections together', async () => {
+        failingOnce.add('get_series');
+        const result = service.all(playlist, [...ALL], jest.fn());
+        await settle();
+
+        // The failed pair still waits for the other one before the retry.
+        expect(open()).toEqual([...PAIRS.movie, 'get_series_categories']);
+        await answer('get_series_categories');
+        for (const action of PAIRS.movie) await answer(action);
+        for (const type of ALL) await answerPair(type);
+        expect((await result).map((catalog) => catalog.type)).toEqual(ALL);
+
+        const next = service.all(playlist, [...ALL], jest.fn());
+        await settle();
+        for (const type of ALL) await answerPair(type);
+        await expect(next).resolves.toHaveLength(3);
+    });
+
+    it('keeps asking together when the panel fails in turn as well', async () => {
+        failing.add('get_series');
+        const result = service
+            .all(playlist, [...ALL], jest.fn())
+            .catch((error: Error) => error.message);
+        await settle();
+        await answer('get_series_categories');
+        for (const action of PAIRS.movie) await answer(action);
+        await answerPair('movie');
+        await answerPair('live');
+        await answer('get_series_categories');
+        expect(await result).toBe('The source did not return a valid catalog.');
+
+        failing.clear();
+        const next = service.all(playlist, [...ALL], jest.fn());
+        await settle();
+        expect(open()).toEqual([...PAIRS.movie, ...PAIRS.series]);
+        for (const action of [...PAIRS.movie, ...PAIRS.series])
+            await answer(action);
+        await answerPair('live');
+        await expect(next).resolves.toHaveLength(3);
+    });
+
+    it('retries in turn when a saved section comes back empty together', async () => {
+        const result = service.all(playlist, ['movie', 'series'], jest.fn(), {
+            isSaved: async () => true,
+        });
+        const outcome = expect(result).rejects.toMatchObject({
+            name: 'XtreamCatalogEmptiedError',
+        });
+        await settle();
+        await answer('get_vod_categories');
+        await answer('get_vod_streams', []);
+        for (const action of PAIRS.series) await answer(action);
+        // In turn the movie list is empty again: the refresh fails as before.
+        await answer('get_vod_categories');
+        await answer('get_vod_streams', []);
+
+        await outcome;
+        expect(
+            localStorage.getItem('iptvnator.xtreamSectionsInTurn')
+        ).toBeNull();
     });
 
     it('stops before the replacement when the saved catalog is unchanged', async () => {
