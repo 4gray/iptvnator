@@ -16,6 +16,8 @@ interface ChannelHint {
     tvgId?: string;
 }
 
+type AddressRow = ChannelHint & { url: string };
+
 const nameInCategory = (channel: ChannelHint) =>
     `${channel.category}\n${channel.name}`;
 
@@ -48,16 +50,19 @@ export function m3uAddressCarrier(
     before: readonly M3uChannel[],
     after: readonly M3uChannel[]
 ): (url: string, hint?: ChannelHint) => string {
-    const sameAddress = (a: { url: string }, b: { url: string }) =>
-        a.url === b.url;
-    const rows = after.map((channel) => ({
+    const sameAddress = (a: AddressRow, b: AddressRow) => a.url === b.url;
+    const rows: AddressRow[] = after.map((channel) => ({
         ...m3uChannelIdentity(channel),
         url: (channel.url ?? '').trim(),
     }));
     const live = new Set(rows.map((row) => row.url));
-    const byName = indexUnique(rows, nameInCategory, sameAddress);
-    const byGuide = indexUnique(rows, (row) => row.tvgId, sameAddress);
-    const known = indexUnique(
+    const byName = indexUnique<AddressRow>(rows, nameInCategory, sameAddress);
+    const byGuide = indexUnique<AddressRow>(
+        rows,
+        (row) => row.tvgId,
+        sameAddress
+    );
+    const known = indexUnique<AddressRow>(
         before.map((channel) => ({
             ...m3uChannelIdentity(channel),
             url: (channel.url ?? '').trim(),
@@ -70,7 +75,7 @@ export function m3uAddressCarrier(
         if (!address || live.has(address)) return url;
         const channel = known.get(address) ?? hint;
         if (!channel) return url;
-        const match =
+        const match: AddressRow | null | undefined =
             byName.get(nameInCategory(channel)) ??
             (channel.tvgId ? byGuide.get(channel.tvgId) : undefined);
         return match?.url || url;
@@ -79,7 +84,7 @@ export function m3uAddressCarrier(
 
 /** The first entry of an address wins; the order is kept. */
 export function carryM3uFavorites<T>(
-    favorites: readonly T[] | undefined,
+    favorites: T[] | undefined,
     carry: (url: string) => string
 ): T[] | undefined {
     if (!favorites) return favorites;
@@ -97,11 +102,11 @@ export function carryM3uFavorites<T>(
         seen.add(moved);
         next.push(moved as T);
     }
-    return changed ? next : (favorites as T[]);
+    return changed ? next : favorites;
 }
 
 export function carryM3uHistory(
-    history: readonly PlaylistRecentlyViewedItem[] | undefined,
+    history: PlaylistRecentlyViewedItem[] | undefined,
     carry: (url: string, hint?: ChannelHint) => string
 ): PlaylistRecentlyViewedItem[] | undefined {
     if (!history) return history;
@@ -129,5 +134,5 @@ export function carryM3uHistory(
         seen.add(url);
         next.push({ ...item, url, id: item.id === item.url ? url : item.id });
     }
-    return changed ? next : (history as PlaylistRecentlyViewedItem[]);
+    return changed ? next : history;
 }
