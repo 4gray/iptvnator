@@ -148,17 +148,23 @@ export class XtreamCatalogFetchService {
         let refused = false;
         if (together.length > 1) {
             // Every request settles before a retry adds new ones.
-            const results = await Promise.allSettled(together.map(section));
-            refused = results.some((result) => {
-                if (result.status === 'fulfilled') return false;
-                if ((result.reason as Error | null)?.name === 'AbortError')
-                    throw result.reason;
-                return true;
-            });
+            const failures: unknown[] = [];
+            const results = await Promise.all(
+                together.map((type) =>
+                    section(type).catch((error: unknown) => {
+                        failures.push(error);
+                        return null;
+                    })
+                )
+            );
+            const aborted = failures.find(
+                (error) => (error as Error | null)?.name === 'AbortError'
+            );
+            if (aborted) throw aborted;
+            refused = failures.length > 0;
             if (!refused)
                 for (const result of results)
-                    if (result.status === 'fulfilled')
-                        fetched.set(result.value.type, result.value);
+                    if (result) fetched.set(result.type, result);
         }
         for (const type of types)
             if (!fetched.has(type)) fetched.set(type, await section(type));
