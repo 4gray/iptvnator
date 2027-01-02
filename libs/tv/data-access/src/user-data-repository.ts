@@ -1,5 +1,4 @@
 import {
-    libraryCredentialKey,
     retireAccessRenewal,
     validateAccess,
 } from './cloudflare-access-session';
@@ -7,126 +6,40 @@ import {
     initialData,
     LatestRequest,
     type UserData,
-    type Progress,
     type LibrarySettings,
+    type Progress,
     type TvAccessSession,
-    type ProfilePersonalState,
 } from '@iptvnator/tv/util';
 import {
     DEFAULT_PROFILE_ID,
-    type ServerProfile,
+    DEFAULT_PERSONAL_SCOPE,
 } from '@iptvnator/shared/interfaces/profiles';
 import { ServerLibrary } from './library';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
-import { favoriteContextKey } from './favorites-scope';
-import { applyCheckpoint, checkpointFingerprint } from './playback-journal';
+import { checkpointFingerprint } from './playback-journal';
+import {
+    applyProfileSync,
+    ensureProfileSyncDevices,
+    retainPersonalSyncOverrides,
+    validProfileSyncGrant,
+} from './server-profile-sync';
 
 type Storage = Pick<UserDataStorage, 'read' | 'write'> &
     Partial<Pick<UserDataStorage, 'readProfileState' | 'updateProfileState'>>;
-type NamedSession = {
-    profile: ServerProfile;
-    state: ProfilePersonalState;
-};
+import {
+    sameDevice,
+    sameSession,
+    personal,
+    namedEdit,
+    sameConnection,
+    visibleProfileData,
+    preserveDormantSync,
+    withFreshCapabilities,
+    type NamedSession,
+    initializeNamedSync,
+} from './profile-repository-projection';
 
-function sameDevice(a: TvAccessSession, b: TvAccessSession) {
-    return (
-        a.deviceKey === b.deviceKey &&
-        a.origin === b.origin &&
-        a.instanceId === b.instanceId
-    );
-}
-
-function sameSession(a: TvAccessSession, b: TvAccessSession) {
-    return (
-        sameDevice(a, b) &&
-        a.refreshToken === b.refreshToken &&
-        a.accessToken === b.accessToken &&
-        a.provider === b.provider &&
-        a.clientId === b.clientId
-    );
-}
-
-function personal(data: UserData): ProfilePersonalState {
-    return {
-        ...local(data),
-        favoritesMode: data.favoritesMode,
-        favoritesConsent: data.favoritesConsent,
-        activityReadConsent: data.activityReadConsent,
-        historyReadConsent: data.historyReadConsent,
-        sharedFavorites: data.sharedFavorites,
-        sharedFavoriteContexts: data.sharedFavoriteContexts,
-    };
-}
-function local(
-    data: Pick<
-        UserData,
-        'favorites' | 'favoriteScope' | 'history' | 'positions'
-    >
-) {
-    return {
-        favorites: data.favorites,
-        favoriteScope: data.favoriteScope,
-        history: data.history,
-        positions: data.positions,
-    };
-}
-function mergePersonalChanges(
-    state: ProfilePersonalState,
-    before: ProfilePersonalState,
-    viewing: ProfilePersonalState
-): ProfilePersonalState {
-    const next = { ...state };
-    for (const key of Object.keys(viewing) as (keyof ProfilePersonalState)[]) {
-        if (viewing[key] !== before[key])
-            Object.assign(next, { [key]: viewing[key] });
-    }
-    return next;
-}
-const personalKeys = new Set(Object.keys(personal(initialData())));
-function sameConnection(
-    a: LibrarySettings | undefined,
-    b: LibrarySettings | undefined
-) {
-    return (
-        !!a &&
-        !!b &&
-        a.url === b.url &&
-        a.instanceId === b.instanceId &&
-        libraryCredentialKey(a) === libraryCredentialKey(b)
-    );
-}
-/** Legacy PR8 context keys are safe only within this validated named partition.
- * Normalize them to scoped keys, preferring an already revalidated scoped row. */
-function namedContexts(named: NamedSession, instanceId: string) {
-    const contexts: UserData['sharedFavoriteContexts'] = {};
-    for (const [key, context] of Object.entries(
-        named.state.sharedFavoriteContexts
-    )) {
-        const scoped = favoriteContextKey(
-            instanceId,
-            context.sourceId,
-            named.profile.scope
-        );
-        if (!contexts[scoped] || key === scoped) contexts[scoped] = context;
-    }
-    return contexts;
-}
-function projection(data: UserData, named?: NamedSession): UserData {
-    if (!named || !data.library) return { ...data };
-    return {
-        ...data,
-        ...named.state,
-        activityReadConsent: named.state.activityReadConsent,
-        historyReadConsent: named.state.historyReadConsent,
-        sharedFavoriteContexts: namedContexts(named, data.library.instanceId),
-    };
-}
-function differs(a: object, b: object, keys: string[]) {
-    const left = a as Record<string, unknown>;
-    const right = b as Record<string, unknown>;
-    return keys.some((key) => left[key] !== right[key]);
-}
 const stale = () => new Error('This profile session is no longer active.');
 
 /** Serializes edits and verified scope changes; publishes only committed state. */
@@ -139,9 +52,11 @@ export class UserDataRepository {
     private selection = new LatestRequest();
     private session = 0;
     private marker = {};
+    private defaultAuthorized?: LibrarySettings;
     constructor(
         private storage: Storage,
-        private changed: (data: UserData) => void
+        private changed: (data: UserData) => void,
+        private readonly serverClient = false
     ) {}
     get owner() {
         return this.session;
@@ -160,17 +75,66 @@ export class UserDataRepository {
         if (this.named)
             throw new Error('Return to Default before reloading TV data.');
         this.defaultData = await this.storage.read();
+        this.defaultAuthorized = undefined;
         this.loaded = true;
         this.publish();
     }
     private publish() {
+        const current = visibleProfileData(
+            this.defaultData,
+            this.named,
+            this.serverClient,
+            this.defaultAuthorized
+        );
         this.data = markUserDataOwner(
-            projection(this.defaultData, this.named),
+            current,
             this.marker,
             this.named?.profile.scope
         );
         this.changed(this.data);
     }
+    private async persistVerifiedDefaultSync(
+        library: LibrarySettings | undefined,
+        verified: boolean
+    ) {
+        if (
+            !this.serverClient ||
+            !library ||
+            !sameConnection(library, this.defaultData.library)
+        )
+            return;
+        const current = withFreshCapabilities(this.defaultData, verified);
+        const prepared = applyProfileSync(
+            ensureProfileSyncDevices(current),
+            DEFAULT_PERSONAL_SCOPE
+        );
+        if (prepared !== this.defaultData)
+            this.defaultData = (await this.storage.write(prepared)) ?? prepared;
+    }
+
+    /** Called after successful discovery says Default is available without PIN,
+     * or by explicit verified Default selection. No inactive profile writes. */
+    confirmDefaultSync(
+        library: LibrarySettings,
+        signal: AbortSignal,
+        verified: boolean
+    ) {
+        const owner = this.owner;
+        return this.enqueue(async () => {
+            if (
+                signal.aborted ||
+                !this.owns(owner) ||
+                this.named ||
+                !sameConnection(library, this.defaultData.library)
+            )
+                throw stale();
+            await this.persistVerifiedDefaultSync(library, verified);
+            if (signal.aborted || !this.owns(owner)) throw stale();
+            this.defaultAuthorized = library;
+            this.publish();
+        });
+    }
+
     private transition(named?: NamedSession) {
         this.named = named;
         this.session++;
@@ -263,19 +227,52 @@ export class UserDataRepository {
                 library.instanceId,
                 library.access
             );
-            const profile = await client.selectProfile(id, pin, job.signal);
+            const profile = await client.selectProfile(
+                id,
+                pin,
+                job.signal,
+                this.serverClient && library.profileSync?.choice === 'all'
+            );
+            const verified = client.supportsPersonalSync(library.instanceId);
             check();
             // Commit the old player checkpoint before switching its owner.
             await checkpoint();
             check();
             await this.enqueue(async () => {
                 check();
-                const state =
+                let state =
                     profile.id === DEFAULT_PROFILE_ID
                         ? undefined
                         : await readProfile(library, profile);
                 check();
+                // Only the exact successful selection may initialize its
+                // partition. Read-only/local overrides remain per profile.
+                if (state && this.serverClient) {
+                    const next = withFreshCapabilities(
+                        this.defaultData,
+                        verified
+                    );
+                    if (next !== this.defaultData) {
+                        this.defaultData =
+                            (await this.storage.write(next)) ?? next;
+                        this.publish();
+                        check();
+                    }
+                    state = await initializeNamedSync(
+                        this.storage,
+                        library,
+                        this.defaultData,
+                        { profile, state },
+                        check
+                    );
+                    check();
+                }
+                if (!state) {
+                    await this.persistVerifiedDefaultSync(library, verified);
+                    check();
+                }
                 retire();
+                this.defaultAuthorized = state ? undefined : library;
                 this.transition(state ? { profile, state } : undefined);
             });
         } finally {
@@ -285,7 +282,7 @@ export class UserDataRepository {
     async returnToDefault(
         checkpoint: () => unknown,
         retire: () => void = () => undefined,
-        verify?: () => Promise<void>,
+        verify?: () => Promise<void | boolean>,
         signal?: AbortSignal
     ) {
         if (signal?.aborted) throw stale();
@@ -307,11 +304,14 @@ export class UserDataRepository {
         check();
         // Verification can renew Access and must await the serialized durable
         // credential write; never hold that queue while making network requests.
-        await verify?.();
+        const verified = await verify?.();
         check();
         await this.enqueue(async () => {
             check();
+            await this.persistVerifiedDefaultSync(library, verified === true);
+            check();
             retire();
+            this.defaultAuthorized = library;
             this.transition();
         });
     }
@@ -327,8 +327,24 @@ export class UserDataRepository {
             );
         return this.enqueue(async () => {
             if (!this.owns(owner)) throw stale();
-            const next = change(this.data);
+            let next = change(this.data);
             if (next === this.data) return;
+            if (this.serverClient) {
+                next = retainPersonalSyncOverrides(this.data, next);
+                if (!this.named) {
+                    if (!sameConnection(this.defaultAuthorized, next.library))
+                        this.defaultAuthorized = undefined;
+                    next = ensureProfileSyncDevices(next);
+                    if (this.defaultAuthorized)
+                        next = applyProfileSync(next, DEFAULT_PERSONAL_SCOPE);
+                    else
+                        next = preserveDormantSync(
+                            this.defaultData,
+                            this.data,
+                            next
+                        );
+                }
+            }
             const source =
                 progress &&
                 this.data.sources.find((s) => s.id === progress.item.sourceId);
@@ -350,49 +366,46 @@ export class UserDataRepository {
         named: NamedSession,
         checkpoint?: { progress: Progress; fingerprint: string }
     ) {
-        const before = this.data;
         const library = this.defaultData.library;
         if (!library || !sameConnection(library, next.library))
             throw new Error(
                 'Return to Default before changing the library connection.'
             );
-        const viewing = personal(next);
-        const localChanged = differs(
-            viewing,
-            personal(before),
-            Object.keys(viewing)
-        );
-        const globalChanged = differs(
-            next,
-            before,
-            [...new Set([...Object.keys(next), ...Object.keys(before)])].filter(
-                (key) => !personalKeys.has(key)
-            )
-        );
-        // Until the two-part global/source mutation is implemented, refuse it
-        // atomically rather than committing one half or deleting Default data.
-        if (localChanged && globalChanged)
-            throw new Error(
-                'Return to Default to change sources and viewing data together.'
-            );
-        if (localChanged) {
+        const edit = namedEdit(this.data, next, checkpoint?.progress);
+        if (typeof edit === 'function') {
             if (!this.storage.updateProfileState) throw stale();
             named.state = await this.storage.updateProfileState(
                 library,
                 named.profile,
-                (state) =>
-                    checkpoint
-                        ? applyCheckpoint(state, checkpoint.progress)
-                        : mergePersonalChanges(
-                              state,
-                              personal(before),
-                              viewing
-                          ),
+                edit,
                 checkpoint
             );
-        } else if (globalChanged) {
+        } else if (edit === 'global') {
+            const previousGrant = validProfileSyncGrant(
+                this.defaultData.library
+            );
             const settings = { ...next, ...personal(this.defaultData) };
             this.defaultData = (await this.storage.write(settings)) ?? settings;
+            const grant = validProfileSyncGrant(this.defaultData.library);
+            if (
+                this.serverClient &&
+                (previousGrant?.generation !== grant?.generation ||
+                    previousGrant?.verified !== grant?.verified)
+            ) {
+                // Global grant retirement is durable before a new personal
+                // generation is attempted. Publish the fail-closed view first.
+                this.publish();
+                const defaults = ensureProfileSyncDevices(this.defaultData);
+                if (defaults !== this.defaultData)
+                    this.defaultData =
+                        (await this.storage.write(defaults)) ?? defaults;
+                named.state = await initializeNamedSync(
+                    this.storage,
+                    library,
+                    this.defaultData,
+                    named
+                );
+            }
         }
     }
 }

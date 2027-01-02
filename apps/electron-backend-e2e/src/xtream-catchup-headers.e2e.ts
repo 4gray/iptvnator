@@ -164,6 +164,9 @@ test("@epg @xtream @electron probes and plays catch-up with the playlist's heade
                 playback: portal.archiveRequests.some((seen) => !seen.probe),
             }))
             .toEqual({ probe: true, playback: true });
+        await expect(
+            page.getByTestId('playlist-switcher-trigger')
+        ).toContainText('Playback started');
         expect(
             portal.archiveRequests.filter(
                 (seen) =>

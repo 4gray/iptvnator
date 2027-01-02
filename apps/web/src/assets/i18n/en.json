@@ -1401,6 +1401,13 @@
             "TITLE": "The browser player could not decode this stream",
             "DESCRIPTION": "Playback started but the media pipeline failed while decoding. An external player may handle this stream better."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Part of this stream couldn’t be loaded. Try another source or try again later.",
+        "HTTP_NOT_FOUND": "The server couldn’t find this stream. Try another source or try again later.",
+        "HTTP_DENIED": "The server denied access to this stream. Check your access with your provider.",
+        "HTTP_NETWORK_AUTH": "Network sign-in may be required. Check your connection or contact your provider.",
+        "HTTP_RATE_LIMIT": "Too many requests. Wait a moment and try again.",
+        "HTTP_SERVER": "The stream server encountered an error. Try again later.",
+        "HTTP_REJECTED": "The server rejected the stream request. Check with your provider.",
         "NETWORK_ERROR": {
             "TITLE": "The stream could not be loaded",
             "DESCRIPTION": "The player reported a network or provider loading error. Check the stream URL, headers, or provider availability."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Check again",
+        "XTREAM_ACCOUNT_ACTIVE": "Account active. Stream availability is checked separately.",
+        "PLAYBACK_FAILED": "Playback failed",
+        "PLAYING": "Playback started",
         "M3U_SCOPE": "Playlist URL, not individual channels",
         "REASON": {
             "available": "Available",

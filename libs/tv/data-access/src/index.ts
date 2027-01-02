@@ -136,6 +136,7 @@ export * from './server-activity';
 export * from './activity-projection';
 
 export * from './tv-activity-writer';
+export { TvActivityTransport } from './tv-activity-transport';
 export * from './tv-activity-position';
 export * from './tv-activity-store';
 export * from './activity-episode-identity';
@@ -145,6 +146,7 @@ export * from './history-projection';
 
 export * from './tv-history-store';
 export * from './tv-history-writer';
+export { TvHistoryTransport } from './tv-history-transport';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
 export {
@@ -221,3 +223,5 @@ export {
     verifyResumePage,
     type ResumePreviewPage,
 } from './activity-resume-preview';
+
+export * from './server-profile-sync';

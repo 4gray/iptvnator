@@ -91,6 +91,14 @@
         font-size: var(--app-text-2xs);
         line-height: 1.3;
         color: var(--app-body-color);
+
+        &[data-playback='failed'] {
+            color: color-mix(
+                in srgb,
+                var(--app-status-danger) 80%,
+                var(--app-heading-color)
+            );
+        }
     }
 }
 

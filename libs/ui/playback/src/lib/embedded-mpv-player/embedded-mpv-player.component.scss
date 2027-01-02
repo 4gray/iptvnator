@@ -235,6 +235,18 @@
     color: var(--embedded-mpv-text-muted);
 }
 
+.embedded-mpv-player__http-error {
+    white-space: pre-line;
+    line-height: 1.45;
+    text-wrap: balance;
+
+    &::first-line {
+        color: var(--embedded-mpv-text);
+        font-weight: 600;
+        line-height: 1.85;
+    }
+}
+
 // The kit's secondary button, in the scrim's fixed white pair: the overlay
 // is black in both themes.
 .embedded-mpv-player__retry {

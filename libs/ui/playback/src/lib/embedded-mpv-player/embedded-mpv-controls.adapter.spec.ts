@@ -526,6 +526,19 @@ describe('EmbeddedMpvControlsAdapter', () => {
         controller.session.set(session({ status: 'error', error: undefined }));
         expect(adapter.state().statusMessage).toBe('Playback failed');
 
+        controller.session.set(session({ status: 'error', error: 'HTTP 511' }));
+        expect(adapter.state().statusMessage).toBe(
+            'HTTP 511\nPLAYBACK_DIAGNOSTICS.HTTP_NETWORK_AUTH'
+        );
+        for (const error of [
+            'HTTP 404 provider details',
+            'HTTP 200',
+            'Failed to open https://media.test/movie',
+        ]) {
+            controller.session.set(session({ status: 'error', error }));
+            expect(adapter.state().statusMessage).toBe('Playback failed');
+        }
+
         playback.set({ ...LIVE_PLAYBACK, isLive: true });
         controller.session.set(session({ status: 'ended' }));
         expect(adapter.state()).toMatchObject({
