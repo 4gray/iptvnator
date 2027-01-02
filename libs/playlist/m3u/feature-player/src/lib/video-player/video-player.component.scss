@@ -9,6 +9,15 @@
     background: var(--app-content-bg);
 }
 
+// The Groups view puts its 164px rail beside the channels: under the shared
+// 36vw cap a 720px window left them about 86px, less than the header's
+// buttons. 330px keeps the pane near the 150px it has at 900px.
+@include bp.width-above(phone) {
+    .sidebar.sidebar--groups {
+        max-width: clamp(330px, 36vw, 600px);
+    }
+}
+
 .sidebar {
     > app-channel-list-loading-state {
         flex: 1;
