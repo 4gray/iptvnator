@@ -1,4 +1,8 @@
-<nav class="rail-links" [attr.aria-label]="label()">
+<nav
+    class="rail-links"
+    [class.rail-links--labelled]="labelled()"
+    [attr.aria-label]="label()"
+>
     @for (link of links(); track link.path.join('/')) {
         <a
             #railTooltip="matTooltip"
@@ -6,6 +10,7 @@
             [routerLink]="link.path"
             [matTooltip]="link.tooltip"
             [matTooltipPosition]="'right'"
+            [matTooltipDisabled]="labelled()"
             (click)="railTooltip.hide(0)"
             [attr.aria-label]="link.tooltip"
             [attr.aria-current]="isActive(link) ? 'page' : null"
@@ -13,6 +18,12 @@
             [class.is-active]="activeClass() === 'is-active' && isActive(link)"
         >
             <mat-icon aria-hidden="true">{{ resolveIcon(link) }}</mat-icon>
+            @if (labelled()) {
+                @let shortKey = shortLabelKey(link);
+                <span class="rail-link-label" aria-hidden="true">{{
+                    shortKey ? (shortKey | translate) : link.tooltip
+                }}</span>
+            }
         </a>
     }
 </nav>

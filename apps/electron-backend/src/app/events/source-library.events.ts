@@ -19,6 +19,7 @@ import {
     getHostedServerAccessCode,
     HOSTED_SERVER_LOCAL_URL,
 } from '../services/hosted-server-session';
+import { discoverSourceServers } from '../services/source-server-discovery';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
 import type { SourceServerTransport } from './source-server-transport';
 import type { sourceServerRequest } from './source-sync.events';
@@ -55,6 +56,9 @@ export function registerLibraryEvents(
         app.relaunch();
         app.exit();
     }
+    handleBridgeInvoke(ipcMain, 'sourceSyncDiscover', () =>
+        discoverSourceServers()
+    );
     handleBridgeInvoke(ipcMain, 'sourceSyncLibrary', async (_event, change) => {
         if (!['inspect', 'remove', 'save', 'select'].includes(change.action))
             throw new Error('SOURCE_SYNC.REQUEST_FAILED');

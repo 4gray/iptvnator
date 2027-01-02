@@ -1,0 +1,123 @@
+@use '../../../../../ui/styles/app-controls' as controls;
+
+// A kit floating panel in the corner of the update notification. The two
+// never show together: that one is for an update to install, this one for an
+// update that has just been installed.
+.whats-new {
+    @include controls.floating-panel;
+    position: fixed;
+    right: 20px;
+    bottom: calc(
+        20px + var(--app-tab-bar-height, 0px) + env(safe-area-inset-bottom, 0px)
+    );
+    z-index: calc(var(--app-z-floating) + 1);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 368px;
+    max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+}
+
+.whats-new__header {
+    @include controls.floating-panel-header;
+}
+
+.whats-new__heading {
+    @include controls.floating-panel-title;
+    margin: 0;
+}
+
+.whats-new__close {
+    @include controls.ghost-icon-button(28px, 18px);
+}
+
+.whats-new__art {
+    flex: none;
+    height: 196px;
+}
+
+// Room for a title and three lines of text, so the buttons stay in
+// place from step to step.
+.whats-new__body {
+    min-height: 98px;
+    box-sizing: border-box;
+    padding: var(--app-space-3) var(--app-space-4) var(--app-space-1);
+
+    h3 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-lg);
+        font-weight: 600;
+        line-height: 22px;
+    }
+
+    p {
+        margin: var(--app-space-1) 0 0;
+        font-size: var(--app-text-sm);
+        line-height: 18px;
+    }
+}
+
+.whats-new__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--app-space-2);
+    padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-3)
+        var(--app-space-4);
+}
+
+.whats-new__dots {
+    display: flex;
+    gap: var(--app-space-1-5);
+    margin-inline-end: auto;
+
+    span {
+        width: 6px;
+        height: 6px;
+        border-radius: var(--app-radius-full);
+        background: color-mix(in srgb, var(--app-on-surface) 24%, transparent);
+    }
+
+    .whats-new__dot--current {
+        background: var(--app-selection-color);
+    }
+}
+
+.whats-new__all {
+    @include controls.ghost-button(sm);
+}
+
+.whats-new__next {
+    @include controls.accent-button(sm);
+}
+
+@media (pointer: coarse) {
+    .whats-new__header {
+        padding-block: 0;
+    }
+
+    .whats-new__close {
+        @include controls.ghost-icon-button(44px, 18px);
+    }
+}
+
+@media (max-width: 560px) {
+    .whats-new {
+        right: 12px;
+        bottom: calc(
+            12px + var(--app-tab-bar-height, 0px) +
+                env(safe-area-inset-bottom, 0px)
+        );
+        left: 12px;
+        width: auto;
+        max-width: none;
+    }
+
+    .whats-new__art {
+        height: 160px;
+    }
+}

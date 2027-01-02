@@ -364,6 +364,7 @@
         "Server profiles are unavailable.": "Los perfiles del servidor no están disponibles.",
         "Viewing history and favorites stay separate on this TV. Each profile can choose whether to share favorites with the server.": "El historial y los favoritos se guardan por separado en este televisor. Cada perfil puede elegir si comparte sus favoritos con el servidor.",
         "Opening profile.": "Abriendo perfil.",
+        "Opening profile:": "Abriendo perfil:",
         "Retry server profiles": "Reintentar perfiles del servidor",
         "Not available on this TV": "No disponible en este televisor",
         "PIN required": "Se requiere PIN",

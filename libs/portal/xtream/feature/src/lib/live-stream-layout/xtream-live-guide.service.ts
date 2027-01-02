@@ -65,7 +65,7 @@ export class XtreamLiveGuideService {
             const action = {
                 id: ACTION,
                 owner: { provider: 'xtreams', playlistId, section: 'live' },
-                icon: 'grid_view',
+                icon: 'view_timeline',
                 tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
                 ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
                 active: this.isOpen,

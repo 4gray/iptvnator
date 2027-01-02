@@ -106,6 +106,8 @@ export async function start(page: Page) {
     await expect(
         page.getByRole('heading', { name: 'Sources', exact: true })
     ).toBeVisible();
+    // The view can be mounted before the remote is handed to it.
+    await expect(page.locator('#tv-boot-splash')).toBeHidden();
 }
 export async function addSource(
     page: Page,

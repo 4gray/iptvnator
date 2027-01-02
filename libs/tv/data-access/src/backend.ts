@@ -151,24 +151,29 @@ export async function localNetwork(
             !!(network as Network).ipAddress
     );
 }
+/**
+ * Published ports, most likely first: the Docker app, its TV companion, then
+ * a backend started by hand. The desktop-hosted server (4334) is left out on
+ * purpose: it accepts paired devices only, and the TV app cannot pair yet.
+ */
+const DISCOVERY_PORTS = ['4333/api', '4335/api', '3333', '3335'];
+const DISCOVERY_PARALLEL = 48;
+const isPrivateIpv4 = ([first, second]: number[]) =>
+    first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168);
 /** At most one RFC1918 /24, narrowed further for smaller subnets. Never scan public addresses. */
 export function discoveryCandidates(network?: Network) {
-    const candidates = [
-        'http://iptvnator.local:3333',
-        'http://iptvnator.local:3335',
-        'http://iptvnator.local:4333/api',
-    ];
+    const candidates = DISCOVERY_PORTS.map(
+        (port) => `http://iptvnator.local:${port}`
+    );
     const ip = network?.ipAddress?.split('.').map(Number);
     const mask = network?.netmask?.split('.').map(Number);
     if (
         !ip ||
         ip.length !== 4 ||
         ip.some((v) => !Number.isInteger(v) || v < 0 || v > 255) ||
-        !(
-            ip[0] === 10 ||
-            (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) ||
-            (ip[0] === 192 && ip[1] === 168)
-        )
+        !isPrivateIpv4(ip)
     )
         return candidates;
     if (
@@ -180,15 +185,11 @@ export function discoveryCandidates(network?: Network) {
         return candidates;
     const start = ip[3] & mask[3];
     const end = start + 255 - mask[3];
-    for (let host = start + 1; host < end; host++) {
-        if (host === ip[3]) continue;
-        const address = `${ip.slice(0, 3).join('.')}.${host}`;
-        candidates.push(
-            `http://${address}:3333`,
-            `http://${address}:3335`,
-            `http://${address}:4333/api`
-        );
-    }
+    const subnet = ip.slice(0, 3).join('.');
+    for (const port of DISCOVERY_PORTS)
+        for (let host = start + 1; host < end; host++)
+            if (host !== ip[3])
+                candidates.push(`http://${subnet}.${host}:${port}`);
     return candidates;
 }
 export async function discoverBackends(
@@ -199,7 +200,7 @@ export async function discoverBackends(
     let next = 0;
     const deadline = Date.now() + 55_000;
     await Promise.all(
-        Array.from({ length: 12 }, async () => {
+        Array.from({ length: DISCOVERY_PARALLEL }, async () => {
             while (
                 !signal.aborted &&
                 Date.now() < deadline &&
