@@ -58,6 +58,29 @@ describe('ForYouPreferencesService', () => {
         expect(create().muted()).toEqual([{ key: 'movie:a', title: 'A' }]);
     });
 
+    it('rebuilds a saved mute key from its title under the current rule', () => {
+        localStorage.setItem(
+            'iptvnator.for-you.v1.shared',
+            JSON.stringify({
+                muted: [
+                    // Saved when a tag after a space stayed in the key.
+                    {
+                        key: 'movie:en glass harbour',
+                        title: ' EN | Glass Harbour',
+                    },
+                    { key: 'movie:glass harbour', title: 'Glass Harbour' },
+                    { key: 'series:north quay', title: 'North Quay' },
+                ],
+            })
+        );
+        const muted = create().muted();
+        expect(muted.map((entry) => entry.key)).toEqual([
+            forYouSeedKey({ type: 'movie', title: ' EN | Glass Harbour' }),
+            'series:north quay',
+        ]);
+        expect(muted[0].key).toBe('movie:glass harbour');
+    });
+
     it('keys a muted title by type and normalized title', () => {
         expect(forYouSeedKey({ type: 'movie', title: 'Glass  Harbour!' })).toBe(
             forYouSeedKey({ type: 'movie', title: 'glass harbour' })
