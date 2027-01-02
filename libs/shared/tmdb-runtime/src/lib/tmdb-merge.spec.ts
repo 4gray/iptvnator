@@ -393,9 +393,9 @@ describe('mergeSerieInfoWithTmdb', () => {
             'https://image.tmdb.org/t/p/w500/dark-s2.jpg'
         );
         // Several seasons inside outweigh the title
-        expect(mergeSerieInfoWithTmdb(info, details, 2).cover).toBe(
-            'https://image.tmdb.org/t/p/w500/dark-poster.jpg'
-        );
+        expect(
+            mergeSerieInfoWithTmdb(info, details, { 1: [], 2: [] }).cover
+        ).toBe('https://image.tmdb.org/t/p/w500/dark-poster.jpg');
     });
 
     it('keeps provider values for missing TMDB fields', () => {

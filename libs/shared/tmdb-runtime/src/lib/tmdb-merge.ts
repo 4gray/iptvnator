@@ -190,8 +190,8 @@ export function mergeVodInfoWithTmdb(
 export function mergeSerieInfoWithTmdb(
     info: XtreamSerieInfo,
     details: TmdbTvDetails,
-    /** Seasons the provider entry holds; several keep the show poster */
-    seasonCount = 1
+    /** The entry's episodes by season; several seasons keep the show poster */
+    seasons?: object
 ): XtreamSerieInfo {
     const seriesCast = limitCast(unifiedTvCast(details));
     const tmdbCast = enrichedCast(seriesCast);
@@ -208,7 +208,7 @@ export function mergeSerieInfoWithTmdb(
     const { poster } = pickSeriesPoster(
         details,
         info.cover,
-        seasonCount > 1 ? [] : [info.name]
+        Object.keys(seasons ?? {}).length > 1 ? [] : [info.name]
     );
 
     return {
@@ -236,6 +236,26 @@ export function mergeSerieInfoWithTmdb(
         ...logoField(details),
         ...(tmdbGenres.length > 0 ? { tmdb_genres: tmdbGenres } : {}),
         ...(tmdbCountries.length > 0 ? { tmdb_countries: tmdbCountries } : {}),
+    };
+}
+
+function stalkerPosterFields(
+    info: StalkerVodInfo,
+    details: TmdbMovieDetails | TmdbTvDetails,
+    mediaType: TmdbMediaType
+): Pick<StalkerVodInfo, 'movie_image' | 'tmdb_show_poster'> {
+    if (mediaType === 'movie') {
+        const poster = tmdbPosterUrl(details.poster_path);
+        return { movie_image: prefer(poster, info.movie_image) };
+    }
+    const { poster, showPoster } = pickSeriesPoster(
+        details as TmdbTvDetails,
+        info.movie_image,
+        [info.name, info.o_name, info.listed_name]
+    );
+    return {
+        movie_image: poster,
+        ...(showPoster ? { tmdb_show_poster: showPoster } : {}),
     };
 }
 
@@ -274,19 +294,7 @@ export function mergeStalkerInfoWithTmdb(
     const tmdbGenres = genreFacets(details);
     const tmdbCountries = countryFacets(details);
     const rating = tmdbRating(details);
-    const { poster, showPoster }: SeriesPosterChoice =
-        mediaType === 'tv'
-            ? pickSeriesPoster(details as TmdbTvDetails, info.movie_image, [
-                  info.name,
-                  info.o_name,
-                  info.listed_name,
-              ])
-            : {
-                  poster: prefer(
-                      tmdbPosterUrl(details.poster_path),
-                      info.movie_image
-                  ),
-              };
+    const posterFields = stalkerPosterFields(info, details, mediaType);
     const backdrop = tmdbBackdropUrl(details.backdrop_path);
     const releaseDate =
         mediaType === 'movie'
@@ -302,8 +310,7 @@ export function mergeStalkerInfoWithTmdb(
         genre: prefer(genre, info.genre),
         releasedate: info.releasedate || (releaseDate ?? ''),
         ...(info.releasedate ? {} : { tmdb_supplied_release_date: true }),
-        movie_image: poster,
-        ...(showPoster ? { tmdb_show_poster: showPoster } : {}),
+        ...posterFields,
         rating_imdb:
             info.rating_imdb || (rating !== null ? String(rating) : ''),
         tmdb_id: details.id,

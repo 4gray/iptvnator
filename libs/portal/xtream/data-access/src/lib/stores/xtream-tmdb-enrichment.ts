@@ -241,10 +241,7 @@ export async function enrichSerialSelectionWithTmdb<
                 mergers.mergeSerieInfoWithTmdb(
                     currentInfo,
                     details,
-                    Object.keys(
-                        (current as unknown as XtreamSerieDetails).episodes ??
-                            {}
-                    ).length
+                    (current as unknown as XtreamSerieDetails).episodes
                 ),
                 !!matchIdentity &&
                     matches?.read(matchIdentity)?.mode === 'manual'
