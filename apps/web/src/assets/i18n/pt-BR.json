@@ -1401,6 +1401,13 @@
             "TITLE": "O reprodutor do navegador não conseguiu decodificar este stream",
             "DESCRIPTION": "A reprodução começou, mas o pipeline de mídia falhou durante a decodificação. Um reprodutor externo pode lidar melhor com este stream."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Não foi possível carregar parte da transmissão. Escolha outra fonte ou tente novamente mais tarde.",
+        "HTTP_NOT_FOUND": "O servidor não encontrou este stream. Escolha outra fonte ou tente novamente mais tarde.",
+        "HTTP_DENIED": "O servidor negou acesso a este stream. Confirme com seu provedor se você tem acesso.",
+        "HTTP_NETWORK_AUTH": "Talvez seja necessário fazer login na rede. Verifique sua conexão ou entre em contato com seu provedor.",
+        "HTTP_RATE_LIMIT": "Muitas solicitações. Aguarde um momento e tente novamente.",
+        "HTTP_SERVER": "Ocorreu um erro no servidor de streaming. Tente novamente mais tarde.",
+        "HTTP_REJECTED": "O servidor recusou a solicitação de reprodução. Consulte seu provedor.",
         "NETWORK_ERROR": {
             "TITLE": "Não foi possível carregar o stream",
             "DESCRIPTION": "O reprodutor informou um erro de rede ou de carregamento do provedor. Verifique a URL do stream, os cabeçalhos ou a disponibilidade do provedor."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Verificar novamente",
+        "XTREAM_ACCOUNT_ACTIVE": "Conta ativa. A disponibilidade dos streams é verificada separadamente.",
+        "PLAYBACK_FAILED": "Falha na reprodução",
+        "PLAYING": "Reprodução iniciada",
         "M3U_SCOPE": "URL da lista de reprodução, não canais individuais",
         "REASON": {
             "available": "Disponível",

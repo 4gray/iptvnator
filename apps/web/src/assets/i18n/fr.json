@@ -1401,6 +1401,13 @@
             "TITLE": "Le lecteur du navigateur n’a pas pu décoder ce flux",
             "DESCRIPTION": "La lecture a commencé, mais le pipeline multimédia a échoué pendant le décodage. Un lecteur externe peut mieux gérer ce flux."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Impossible de charger une partie du flux. Choisissez une autre source ou réessayez plus tard.",
+        "HTTP_NOT_FOUND": "Le serveur n’a pas trouvé ce flux. Choisissez une autre source ou réessayez plus tard.",
+        "HTTP_DENIED": "Le serveur a refusé l’accès à ce flux. Vérifiez vos droits d’accès auprès de votre fournisseur.",
+        "HTTP_NETWORK_AUTH": "Le réseau peut nécessiter une authentification. Vérifiez votre connexion ou contactez votre fournisseur.",
+        "HTTP_RATE_LIMIT": "Trop de requêtes. Patientez un instant et réessayez.",
+        "HTTP_SERVER": "Une erreur est survenue sur le serveur de diffusion. Réessayez plus tard.",
+        "HTTP_REJECTED": "Le serveur a rejeté la demande de lecture. Contactez votre fournisseur.",
         "NETWORK_ERROR": {
             "TITLE": "Impossible de charger le flux",
             "DESCRIPTION": "Le lecteur a signalé une erreur réseau ou de chargement côté fournisseur. Vérifiez l’URL du flux, les en-têtes ou la disponibilité du fournisseur."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Vérifier à nouveau",
+        "XTREAM_ACCOUNT_ACTIVE": "Compte actif. La disponibilité des flux est vérifiée séparément.",
+        "PLAYBACK_FAILED": "Échec de la lecture",
+        "PLAYING": "Lecture démarrée",
         "M3U_SCOPE": "URL de la playlist, pas chaque chaîne",
         "REASON": {
             "available": "Disponible",

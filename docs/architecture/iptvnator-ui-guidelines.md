@@ -2930,7 +2930,13 @@ check's cause (`SourceStatus.reason`: access denied, account disabled,
 timeout…, kept with the history) and check time; M3U checks say they
 cover the playlist URL, not its channels. Retry and Check
 again rerun the check; they are not a playlist refresh. The browser build
-keeps the Xtream portal status only.
+checks only Xtream accounts.
+
+For Xtream, the dot's accessible label describes the account check. The
+switcher subtitle independently reports the current inline playback result
+for the active source. It returns to the source type while loading, on
+close or when playback belongs to another source. A failed movie or
+channel leaves the account check, filters and cleanup eligibility unchanged.
 
 ### Inactive-source cleanup dialog
 
