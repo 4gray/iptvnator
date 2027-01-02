@@ -8,55 +8,24 @@ import {
     TvHistoryWriter,
     tvHistoryStore,
 } from '@iptvnator/tv/data-access';
-import {
-    initialData,
-    type Source,
-    type HistoryReadConsent,
-} from '@iptvnator/tv/util';
+import { initialData, type HistoryReadConsent } from '@iptvnator/tv/util';
 import { type PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     emptyHistoryRecord,
     emptyHistoryState,
-    type HistoryScope,
-    type HistoryOperation,
     type HistoryRecord,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { a, aId, b, signal } from './profile-runtime-fixture';
 import { fakeIndexedDb } from './fake-idb';
 import { history, memory } from './native-personal-outbox-fixture';
 
-type LinkedSource = Source & { libraryId: string };
-const sources: LinkedSource[] = ['first', 'second'].map((id) => ({
-    id: `local-${id}`,
-    libraryId: `server-${id}`,
-    name: `Synthetic ${id}`,
-    provider: 'xtream',
-    url: 'https://provider.test/',
-    username: 'synthetic-user',
-    password: 'synthetic-password',
-}));
-const binding = (source: LinkedSource) => ({
-    localId: source.id,
-    sourceId: source.libraryId,
-    sourceIncarnation: `inc-${source.id}`,
-});
-const historyScope = (
-    source: LinkedSource,
-    personalScope: PersonalScope
-): HistoryScope => ({
-    ...binding(source),
-    instanceId: 'synthetic-instance',
-    provider: 'xtream',
-    ...(personalScope === 'shared' ? {} : { personalScope }),
-});
-const operation: HistoryOperation = {
-    kind: 'touch',
-    operationId: 'synthetic-operation',
-    deviceId: 'synthetic-device',
-    baseRevision: 0,
-    reference: { provider: 'xtream', kind: 'movie', id: '101' },
-    viewedAt: 10,
-};
+import {
+    type LinkedSource,
+    sources,
+    binding,
+    historyScope,
+    operation,
+} from './history-refusal-fixture';
 const rawDetail = 'synthetic-private-response-detail';
 type Failure =
     | 'read-missing'
