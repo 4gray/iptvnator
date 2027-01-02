@@ -1774,18 +1774,20 @@ radio use the portal for browsing.
   A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
   read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
   a page an earlier pass had stored, and after two pages in a row of known
-  titles the pass ends when the portal's `total_items` has grown by exactly
-  the new titles since the last pass. The count is compared with the stored
-  `total` of that pass, not with the size of the copy, because portals count
-  titles their list never delivers (a repeated id, a hidden title) and a
-  complete copy then stays a few titles short for good; a copy more than 1%
-  (and more than 10 titles) short of its count is not trusted and is read in
-  full. It is then saved with `keepUnseen`, which
+  titles the pass ends unless the portal's `total_items` promises more new
+  titles than the pass has met. The count is compared with the stored
+  `total` of the last pass, not with the size of the copy alone, because
+  portals count titles their list never delivers (a repeated id, a hidden
+  title) and a complete copy then stays a few titles short for good. A lower
+  count means removed titles: portals replace titles daily, so the refresh
+  still ends early and the removed titles stay in the copy until the next
+  full pass, which also comes at once when more than 1% of the count (and
+  more than 10 titles) is waiting to be removed.
+  It is then saved with `keepUnseen`, which
   moves the unseen titles into the pass instead of deleting them and leaves
   `completed_at` at the last FULL pass (the state's `checkedAt`, its
-  `updated_at`, is what the sync panel shows for a finished copy). Any other
-  count (a removed title, a portal that does not order by date or reports no
-  total), a refresh continued after an interruption and a refresh more than
+  `updated_at`, is what the sync panel shows for a finished copy). A higher
+  count (a portal that does not order by date), no total at all, a refresh continued after an interruption and a refresh more than
   seven days after the last full pass run to the end as a full pass; the
   weekly one also picks up titles the portal renamed or moved without
   changing their date. Kill switch: `localStorage`

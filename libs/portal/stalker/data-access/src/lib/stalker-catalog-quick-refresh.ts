@@ -19,19 +19,26 @@ const FULL_PASS_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * The catalog is read newest first, so a refresh meets the titles added since
  * the last pass and then the ones the copy already holds. Two pages in a row
- * of known titles mark that point. Ending there is only right when nothing
- * was removed meanwhile, which the portal's own count tells: it has to have
- * grown by exactly the new titles since the pass before. Any other count
- * (a removed title, a portal that does not order by date or does not count)
- * lets the pass run to its end as before, where unseen titles are dropped.
+ * of known titles mark that point. Ending there is only right when no new
+ * title lies further down, which the portal's own count tells: it must not
+ * promise more titles than the copy and the new ones make. A count that does
+ * (a portal that does not order by date) or no count at all lets the pass
+ * run to its end as before, where unseen titles are dropped.
+ *
+ * A count that is lower means the portal has removed titles. Portals replace
+ * titles every day, so a refresh that read everything for each removal would
+ * never be quick: it ends early all the same and the removed titles stay in
+ * the copy until the next full pass. That is a week after the last one at
+ * the latest, and at once when more than `MAX_DRIFT_SHARE` of the copy is
+ * waiting to be removed.
  *
  * The count is compared with the one the last pass saw, not with the size of
- * the copy: portals count titles the list never delivers (the same id twice,
- * a hidden title), so a complete copy can stay a few titles short of
- * `total_items` for good. Only a copy far short of its count is not trusted.
+ * the copy alone: portals count titles the list never delivers (the same id
+ * twice, a hidden title), so a complete copy can stay a few titles short of
+ * `total_items` for good.
  *
  * A title the portal renamed or moved without touching its date is beyond
- * such a refresh, so a week after the last full pass the next one is full.
+ * such a refresh too; the weekly full pass picks it up.
  */
 export interface StalkerCatalogFastSync {
     readonly pacing: Pick<StalkerCatalogCrawlOptions<never>, 'minDelayMs'>;
@@ -65,16 +72,26 @@ function mayEndEarly(state: StalkerCatalogTypeState, now: number): boolean {
     );
 }
 
-/** A complete copy may miss this share of the portal's count, or 10 titles. */
-const MAX_UNDELIVERED_SHARE = 0.01;
+/** Share of the portal's count (or 10 titles) a copy may be off by. */
+const MAX_DRIFT_SHARE = 0.01;
+
+const allowance = (total: number | null): number =>
+    Math.max(10, (total ?? 0) * MAX_DRIFT_SHARE);
 
 /** The count the portal reports when only `added` titles are new. */
 function expectedTotal(state: StalkerCatalogTypeState, added: number): number {
     const undelivered = (state.total ?? state.stored) - state.stored;
-    const isTrusted =
-        undelivered >= 0 &&
-        undelivered <= Math.max(10, (state.total ?? 0) * MAX_UNDELIVERED_SHARE);
+    const isTrusted = undelivered >= 0 && undelivered <= allowance(state.total);
     return state.stored + added + (isTrusted ? undelivered : 0);
+}
+
+/** True when the count leaves no new title unmet and few removed ones. */
+function fits(expected: number, total: number | null): boolean {
+    return (
+        total !== null &&
+        total <= expected &&
+        expected - total <= allowance(total)
+    );
 }
 
 export function createStalkerCatalogFastSync(
@@ -105,7 +122,7 @@ export function createStalkerCatalogFastSync(
             }
             // Decided once: a count that does not fit means a full pass.
             isOpen = false;
-            caughtUp = total !== null && total === expectedTotal(state, added);
+            caughtUp = fits(expectedTotal(state, added), total);
             return caughtUp ? 'stop' : undefined;
         },
     };

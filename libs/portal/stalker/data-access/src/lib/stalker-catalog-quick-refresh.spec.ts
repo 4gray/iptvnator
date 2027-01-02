@@ -50,10 +50,30 @@ describe('createStalkerCatalogFastSync', () => {
         expect(fast.caughtUp).toBe(true);
     });
 
+    it('ends early when the portal has removed titles, and keeps them for the full pass', () => {
+        // 4 new titles and 5 removed ones since the last pass
+        const state = refresh({ stored: 4_996, total: 5_000 });
+        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+
+        expect(fast.afterPage(14, 10, { total: 4_999 })).toBeUndefined();
+        expect(fast.afterPage(14, 14, { total: 4_999 })).toBeUndefined();
+        expect(fast.afterPage(14, 14, { total: 4_999 })).toBe('stop');
+        expect(fast.caughtUp).toBe(true);
+    });
+
+    it('ends early over a copy that still holds removed titles', () => {
+        const state = refresh({ stored: 5_004, total: 4_999 });
+        const fast = createStalkerCatalogFastSync(state, NOW, storage(null));
+
+        fast.afterPage(14, 12, { total: 5_001 });
+        fast.afterPage(14, 14, { total: 5_001 });
+        expect(fast.afterPage(14, 14, { total: 5_001 })).toBe('stop');
+    });
+
     it.each([
-        ['a removed title', { stored: 4_996, total: 5_000 }, 4_999],
+        ['a new title further down', { stored: 4_996, total: 5_000 }, 5_001],
         ['a copy far short of its count', { stored: 90, total: 120 }, 120],
-        ['a copy larger than its count', { stored: 100, total: 90 }, 90],
+        ['too many removed titles', { stored: 5_000, total: 5_000 }, 4_900],
     ])('reads %s to its end', (_name, overrides, total) => {
         const fast = createStalkerCatalogFastSync(
             refresh(overrides),
@@ -80,7 +100,7 @@ describe('createStalkerCatalogFastSync', () => {
     });
 
     it.each([
-        ['a removed title', 99],
+        ['a new title further down', 101],
         ['an unknown total', null],
     ])('decides for a full pass once on %s', (_name, total) => {
         const fast = createStalkerCatalogFastSync(
