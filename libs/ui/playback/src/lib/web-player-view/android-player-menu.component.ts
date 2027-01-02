@@ -28,20 +28,40 @@ export class AndroidPlayerMenuComponent {
     readonly actions = inject(ANDROID_PLAYBACK_ACTIONS);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private focusOrigin: FocusOrigin = null;
-    // A remote (no-hover) device keeps keyboard focus on the menu button while
-    // watching, so latching "engaged" there would pin the controls forever.
-    // Let them auto-hide instead; an actually-open menu still pins via menuOpen.
     onFocusChange(origin: FocusOrigin): void {
         this.focusOrigin = origin;
-        // Read live, never cached: a TV WebView may report hover support during
-        // early init, so a cached value can stick false and pin the controls.
-        const noHover =
-            typeof window !== 'undefined' &&
-            window.matchMedia?.('(hover: none)').matches === true;
-        this.actions.engaged.set(
-            (origin === 'keyboard' || origin === 'program') && !noHover
-        );
+        const focusPins = origin === 'keyboard' || origin === 'program';
+        if (this.noHover) {
+            // A remote keeps focus on this button the whole session, so never
+            // pin: let the controls auto-hide, and let a keyboard/program focus
+            // land reveal them and re-arm the idle hide instead.
+            this.actions.engaged.set(false);
+            if (focusPins) this.actions.revealPulse.update((n) => n + 1);
+        } else {
+            this.actions.engaged.set(focusPins);
+        }
         this.releasePointerFocus();
+    }
+
+    // A remote press on the menu button reveals the controls and re-arms the
+    // idle hide, matching the control bar. It must not pin, and it clears any
+    // stale `engaged` latched from an early hover-capable reading of matchMedia.
+    onKeyDown(): void {
+        if (!this.noHover) return;
+        this.actions.engaged.set(false);
+        this.actions.revealPulse.update((n) => n + 1);
+    }
+
+    /**
+     * Read live, never cached: an Android TV WebView can report a hover-capable
+     * pointer during early init and settle on `hover: none` only afterwards, so
+     * a cached value can stick and pin the controls open on the remote.
+     */
+    private get noHover(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            window.matchMedia?.('(hover: none)').matches === true
+        );
     }
 
     onMenuClosed(): void {

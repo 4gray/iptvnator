@@ -79,6 +79,7 @@ describe('PlayerControlsComponent', () => {
                         visible: signal(true),
                         menuOpen: androidMenuOpen,
                         engaged: androidEngaged,
+                        revealPulse: signal(0),
                         controlsVisible: androidControlsVisible,
                     },
                 },
