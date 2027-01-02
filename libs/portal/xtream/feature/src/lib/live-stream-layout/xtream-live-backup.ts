@@ -65,6 +65,8 @@ export class XtreamLiveBackup {
     private readonly urls = inject(XtreamUrlService);
     private readonly lock = inject(ParentalLockService, { optional: true });
     private readonly base = signal<Signal<Playback> | null>(null);
+    /** Address of the tuned channel on its own source. */
+    private readonly ownUrl = computed(() => this.base()?.()?.streamUrl);
     private readonly active = signal<ActiveCopy | null>(null);
     private readonly found = signal<{
         key: string;
@@ -98,9 +100,7 @@ export class XtreamLiveBackup {
     /** The copy that is playing; null on the channel's own stream. */
     readonly activeCopy = computed(() => {
         const active = this.active();
-        return active && active.baseUrl === this.base()?.()?.streamUrl
-            ? active
-            : null;
+        return active && active.baseUrl === this.ownUrl() ? active : null;
     });
     readonly activeKey = computed(() => {
         const active = this.activeCopy();
@@ -125,7 +125,7 @@ export class XtreamLiveBackup {
     /** Position in the running search for a copy that plays. */
     readonly searchProgress = computed(() => {
         const search = this.searching();
-        return search && search.baseUrl === this.base()?.()?.streamUrl
+        return search && search.baseUrl === this.ownUrl()
             ? { index: search.index, total: search.total }
             : null;
     });
@@ -135,7 +135,7 @@ export class XtreamLiveBackup {
         return total > 0
             ? {
                   total,
-                  exhausted: this.exhaustedFor() === this.base()?.()?.streamUrl,
+                  exhausted: this.exhaustedFor() === this.ownUrl(),
               }
             : null;
     });
@@ -154,7 +154,7 @@ export class XtreamLiveBackup {
         // A new tune or an archive start ends the copy for good: returning
         // to the channel later starts on its own source again.
         effect(() => {
-            const url = this.base()?.()?.streamUrl;
+            const url = this.ownUrl();
             untracked(() => {
                 if (this.active() && this.active()?.baseUrl !== url) {
                     this.active.set(null);
@@ -193,7 +193,7 @@ export class XtreamLiveBackup {
      * that played since the layout opened go first, failed ones last.
      */
     findWorking(reliableOnly = false): void {
-        const baseUrl = this.base()?.()?.streamUrl;
+        const baseUrl = this.ownUrl();
         if (!baseUrl || this.copies().length === 0) return;
         this.tried = new Set();
         this.exhaustedFor.set('');
@@ -203,7 +203,7 @@ export class XtreamLiveBackup {
 
     /** The player reports that the current stream does not play. */
     onPlaybackFailed(): void {
-        const baseUrl = this.base()?.()?.streamUrl;
+        const baseUrl = this.ownUrl();
         if (!baseUrl) return;
         const active = this.activeCopy();
         if (active) this.health.set(active.copy.playlistId, false);
@@ -259,7 +259,7 @@ export class XtreamLiveBackup {
         await this.select(next);
         if (this.searching()?.baseUrl !== baseUrl) return;
         if (this.activeKey() !== liveCopyKey(next)) {
-            if (this.base()?.()?.streamUrl === baseUrl)
+            if (this.ownUrl() === baseUrl)
                 await this.tryNext(baseUrl, reliableOnly);
             else this.searching.set(null);
             return;
@@ -293,7 +293,7 @@ export class XtreamLiveBackup {
 
     /** Switches to a copy; `null` returns to the channel's own stream. */
     private async select(copy: LiveChannelCopy | null): Promise<void> {
-        const baseUrl = this.base()?.()?.streamUrl;
+        const baseUrl = this.ownUrl();
         if (!copy || !baseUrl) {
             this.pendingKey.set('');
             this.active.set(null);
@@ -304,7 +304,7 @@ export class XtreamLiveBackup {
         const playlist = await this.playlist(copy.playlistId);
         if (this.pendingKey() !== key) return;
         this.pendingKey.set('');
-        if (this.base()?.()?.streamUrl !== baseUrl) return;
+        if (this.ownUrl() !== baseUrl) return;
         const streamUrl =
             playlist?.serverUrl && playlist.username
                 ? this.urls.constructLiveUrl(playlist, copy.xtreamId)
@@ -362,10 +362,7 @@ export class XtreamLiveBackup {
             this.endSearch();
             this.active.set(null);
         }
-        if (
-            this.failedEarly &&
-            this.failedEarly === this.base()?.()?.streamUrl
-        ) {
+        if (this.failedEarly && this.failedEarly === this.ownUrl()) {
             this.failedEarly = '';
             this.onPlaybackFailed();
         } else {

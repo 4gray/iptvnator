@@ -13,6 +13,7 @@ import {
     LIVE_COPY_START_TIMEOUT_MS,
     XtreamLiveBackup,
 } from './xtream-live-backup';
+import { liveSourceLabel } from './xtream-live-backup-order';
 
 const copy: LiveChannelCopy = {
     playlistId: 'north',
@@ -30,6 +31,15 @@ const live = (id: number, streamUrl: string): ResolvedPortalPlayback => ({
     isLive: true,
     userAgent: 'own-agent',
     catalogIdentity: { playlistId: 'harbor', type: 'live', id },
+});
+
+const playlistOf = (id: string) => ({
+    id,
+    name: id === 'north' ? 'Northline' : 'Harbor TV',
+    serverUrl: `http://${id}.test`,
+    username: 'user',
+    password: 'pass',
+    userAgent: `${id}-agent`,
 });
 
 describe('XtreamLiveBackup', () => {
@@ -77,14 +87,11 @@ describe('XtreamLiveBackup', () => {
                 {
                     provide: XTREAM_DATA_SOURCE,
                     useValue: {
-                        getPlaylist: async (id: string) => ({
-                            id,
-                            name: id === 'north' ? 'Northline' : 'Harbor TV',
-                            serverUrl: `http://${id}.test`,
-                            username: 'user',
-                            password: 'pass',
-                            userAgent: `${id}-agent`,
-                        }),
+                        getPlaylist: async (id: string) => {
+                            if (id === 'gone') return null;
+                            if (id === 'broken') throw new Error('db');
+                            return playlistOf(id);
+                        },
                     },
                 },
                 {
@@ -197,6 +204,36 @@ describe('XtreamLiveBackup', () => {
         expect(updateSettings).toHaveBeenLastCalledWith({
             labs: { liveBackupStreamOptions: { autoSwitch: true } },
         });
+    });
+
+    it('skips a source that is gone and ends when none is left', async () => {
+        find.mockResolvedValue([
+            { ...copy, playlistId: 'gone' },
+            { ...copy, playlistId: 'broken' },
+            copy,
+        ]);
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+        backup.findWorking();
+        await settle();
+        await settle();
+        expect(backup.activeCopy()?.copy.playlistId).toBe('north');
+
+        find.mockResolvedValue([{ ...copy, playlistId: 'gone' }]);
+        base.set(live(2, 'http://harbor.test/live/2.m3u8'));
+        await settle();
+        backup.findWorking();
+        await settle();
+        expect(backup.activeCopy()).toBeNull();
+        expect(backup.searchProgress()).toBeNull();
+    });
+
+    it('names a source given by its address by the host only', () => {
+        expect(liveSourceLabel('Harbor TV')).toBe('Harbor TV');
+        expect(liveSourceLabel('http://user:pass@harbor.test:8080/get')).toBe(
+            'harbor.test'
+        );
+        expect(liveSourceLabel('http://')).toBe('http://');
     });
 
     it('gives up on a copy that shows nothing in time', async () => {
