@@ -186,8 +186,7 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   the stream fails and the lab option `liveBackupStreamOptions.autoSwitch`
   is on (the default; the panel carries the switch). The automatic search
   runs once per tuned channel and tries `reliable` copies only; the manual
-  one tries every copy. The search listens to the web players' events, so
-  Embedded MPV and external players take no part in it. A source named by
+  one tries every copy. The web players report through the player view's events; Embedded MPV reports its session status to the same token (`connectEmbeddedMpvSourceSearch`) and offers the search on its own error overlay. External players take no part. A source named by
   its URL is shown by host name only (`liveSourceLabel`), so a login in the
   address never reaches the screen.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
