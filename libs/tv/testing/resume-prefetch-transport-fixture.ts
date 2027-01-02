@@ -99,4 +99,3 @@ export const client = (value: unknown = reply) => ({
     catalogueSource: async () => ({ source, etag }),
     prefetch: async () => value,
 });
-

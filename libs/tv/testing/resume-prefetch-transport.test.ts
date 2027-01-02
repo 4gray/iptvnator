@@ -144,4 +144,3 @@ test('pre-profile capability denial never reads a credentialed source document',
     );
     assert.equal(sourceReads, 0);
 });
-

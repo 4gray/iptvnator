@@ -302,4 +302,3 @@ test('full display and compact projection agree that latest reset commit superse
         0
     );
 });
-
