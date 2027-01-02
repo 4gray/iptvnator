@@ -1,5 +1,5 @@
-import { SEASON_WORD_ALTERNATIVES } from '@iptvnator/shared/interfaces';
-import { hasSeasonRangeInTitle } from './stalker-season-range.util';
+import { SEASON_WORD_ALTERNATIVES } from './season-marker.util';
+import { hasSeasonRangeInTitle } from './season-range.util';
 
 describe('hasSeasonRangeInTitle', () => {
     it.each(SEASON_WORD_ALTERNATIVES.split('|'))(

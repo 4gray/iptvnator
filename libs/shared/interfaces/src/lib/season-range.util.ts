@@ -1,4 +1,5 @@
-// Keep provider-only matching off the shared startup import graph.
+// Imported through its own subpath: not re-exported from the barrel, which is
+// part of the startup import graph.
 
 // Keep the literal vocabulary aligned with season-marker.util.ts for compile-time Unicode lowering.
 const SEASON_RANGE_PATTERNS = [
