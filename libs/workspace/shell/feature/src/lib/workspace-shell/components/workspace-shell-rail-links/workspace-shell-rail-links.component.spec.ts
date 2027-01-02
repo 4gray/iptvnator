@@ -85,7 +85,7 @@ describe('WorkspaceShellRailLinksComponent', () => {
         // No translations are loaded: the short name shows as its key.
         expect(labels()).toEqual([
             'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
-            'Recently viewed',
+            'PORTALS.SIDEBAR.RECENT',
         ]);
         // Screen readers keep the link's full name, once.
         const first = element.querySelector('a');
