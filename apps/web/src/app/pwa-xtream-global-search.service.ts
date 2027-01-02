@@ -3,6 +3,8 @@ import {
     PwaXtreamDataSource,
     type XtreamContentItem,
 } from '@iptvnator/portal/xtream/data-access';
+import { DataService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 
 export type PwaXtreamSearchType = 'live' | 'movie' | 'series';
@@ -53,6 +55,7 @@ export const PWA_XTREAM_GLOBAL_SEARCH_ROW_BUDGET = 300_000;
 @Injectable({ providedIn: 'root' })
 export class PwaXtreamGlobalSearchService {
     private readonly dataSource = inject(PwaXtreamDataSource);
+    private readonly dataService = inject(DataService);
     private readonly state = signal<readonly PwaXtreamGlobalSearchGroup[]>([]);
     /** Rows held only because this search loaded them, per source. */
     private readonly ownedRows = new Map<string, number>();
@@ -112,6 +115,12 @@ export class PwaXtreamGlobalSearchService {
 
     async retry(playlistId: string): Promise<void> {
         this.patch(playlistId, { state: 'loading' });
+        // The person asked for a real attempt: drop the pause the backend
+        // keeps for a host that failed to connect.
+        const playlist = await this.dataSource
+            .getPlaylist(playlistId)
+            .catch(() => null);
+        await resetHostConnectivityGuard(this.dataService, playlist?.serverUrl);
         await this.run(this.generation, [playlistId], true);
     }
 
@@ -218,6 +227,9 @@ export class PwaXtreamGlobalSearchService {
             password: playlist.password,
             userAgent: playlist.userAgent?.trim() || undefined,
         };
+        // A source the person opened keeps its catalogs: releasing it would
+        // also drop the parts the search did not download.
+        const owned = loaded.length === 0;
         for (const type of types) {
             if (loaded.includes(type)) {
                 continue;
@@ -233,11 +245,13 @@ export class PwaXtreamGlobalSearchService {
                 (total) => (held = total),
                 { signal, includeHidden: true }
             );
-            this.ownedRows.set(
-                playlistId,
-                (this.ownedRows.get(playlistId) ?? 0) +
-                    Math.max(held, rows.length)
-            );
+            if (owned) {
+                this.ownedRows.set(
+                    playlistId,
+                    (this.ownedRows.get(playlistId) ?? 0) +
+                        Math.max(held, rows.length)
+                );
+            }
         }
     }
 

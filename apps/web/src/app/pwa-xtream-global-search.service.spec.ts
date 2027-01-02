@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { DataService } from '@iptvnator/services';
+import {
+    CONNECTIVITY_GUARD_RESET,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import {
     PWA_XTREAM_GLOBAL_SEARCH_ROW_BUDGET,
     PWA_XTREAM_GLOBAL_SEARCH_SOURCE_CAP,
@@ -56,7 +60,10 @@ describe('PwaXtreamGlobalSearchService', () => {
     const group = (id: string) =>
         service.groups().find(({ playlistId }) => playlistId === id);
 
+    const sendIpcEvent = jest.fn(async () => undefined);
+
     beforeEach(() => {
+        sendIpcEvent.mockClear();
         cache = new Map();
         remote = new Map();
         withheld = new Set();
@@ -108,6 +115,7 @@ describe('PwaXtreamGlobalSearchService', () => {
             providers: [
                 PwaXtreamGlobalSearchService,
                 { provide: PwaXtreamDataSource, useValue: dataSource },
+                { provide: DataService, useValue: { sendIpcEvent } },
             ],
         });
         service = TestBed.inject(PwaXtreamGlobalSearchService);
@@ -189,8 +197,13 @@ describe('PwaXtreamGlobalSearchService', () => {
         expect(service.waiting()).toEqual([]);
 
         remote.set('a-movie', rows(2));
+        expect(sendIpcEvent).not.toHaveBeenCalled();
         await service.retry('a');
 
+        // Retry lifts the backend's pause for a host that failed to connect.
+        expect(sendIpcEvent).toHaveBeenCalledWith(CONNECTIVITY_GUARD_RESET, {
+            url: 'http://provider.example.test',
+        });
         expect(group('a')).toMatchObject({ state: 'done', waiting: false });
         expect(group('a')?.items).toHaveLength(2);
     });
@@ -240,6 +253,19 @@ describe('PwaXtreamGlobalSearchService', () => {
         await service.search(context([source('a')]));
 
         expect(dataSource.clearSessionCache).not.toHaveBeenCalled();
+    });
+
+    it('keeps a source the person opened when the search adds to it', async () => {
+        cache.set('a-live', rows(1));
+        remote.set('a-movie', rows(PWA_XTREAM_GLOBAL_SEARCH_ROW_BUDGET + 1));
+        await service.search(
+            context([source('a')], { types: ['live', 'movie'] })
+        );
+
+        await service.loadWaiting();
+
+        expect(dataSource.clearSessionCache).not.toHaveBeenCalled();
+        expect(cache.has('a-live')).toBe(true);
     });
 
     it('stops and empties the list when cleared', async () => {

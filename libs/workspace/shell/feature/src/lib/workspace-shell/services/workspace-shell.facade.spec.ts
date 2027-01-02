@@ -847,15 +847,14 @@ describe('WorkspaceShellFacade', () => {
     });
 
     it('keeps the global search rail link in the web runtime', () => {
-        runtime.isElectron = false;
+        runtime.supportsXtreamSqliteDataSource = false;
         showDashboardSignal.set(false);
+        const paths = () => facade.workspaceLinks().map((link) => link.path);
 
-        expect(facade.workspaceLinks().map((link) => link.path)).toEqual([
-            ['/workspace/sources'],
-            ['/workspace/search'],
-            ['/workspace/global-favorites'],
-            ['/workspace/global-recent'],
-        ]);
+        expect(paths()).toContainEqual(['/workspace/search']);
+        // Only M3U is left: a browser has nothing to search there.
+        playlistsSignal.set([createPlaylistMeta('m3u', 'Local list')]);
+        expect(paths()).not.toContainEqual(['/workspace/search']);
     });
 
     it('persists the last restorable route from navigation events', () => {
